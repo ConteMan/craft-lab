@@ -4,10 +4,12 @@ import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
-import { defineConfig, type Plugin } from 'vite';
+import { randomUUID } from 'node:crypto';
+import { defineConfig, normalizePath, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { version } from './package.json';
+import type { StudyManifest, StudyViewDef } from './src/types';
 
 const ROOT_DIR = process.cwd();
 
@@ -36,9 +38,10 @@ function resolveStudiesDir(): string {
 
 const STUDIES_DIR = resolveStudiesDir();
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
+const STUDIES_MODULE_ID = '\0virtual:craft-lab-studies';
 
-function isSafeSlug(slug: string): boolean {
-  return SLUG_RE.test(slug);
+function isSafeSlug(slug: unknown): slug is string {
+  return typeof slug === 'string' && SLUG_RE.test(slug);
 }
 
 async function readJsonFile<T>(filePath: string, fallback: T): Promise<T> {
@@ -52,9 +55,13 @@ async function readJsonFile<T>(filePath: string, fallback: T): Promise<T> {
 
 async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.${Date.now()}.tmp`;
-  await fs.writeFile(tmpPath, JSON.stringify(data, null, 2) + '\n', 'utf8');
-  await fs.rename(tmpPath, filePath);
+  const tmpPath = `${filePath}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(tmpPath, JSON.stringify(data, null, 2) + '\n', 'utf8');
+    await fs.rename(tmpPath, filePath);
+  } finally {
+    await fs.rm(tmpPath, { force: true });
+  }
 }
 
 function readRequestBody(req: NodeJS.ReadableStream): Promise<string> {
@@ -70,6 +77,118 @@ function sendJson(res: import('node:http').ServerResponse, status: number, paylo
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(payload));
+}
+
+class StudyRequestError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) {
+    super(message);
+  }
+}
+
+const manifestTextFields = [
+  'title', 'subtitle', 'category', 'platform', 'status', 'statusColor', 'version', 'liveUrl', 'sourceRepo',
+] as const;
+
+function isValidLiveUrl(value: string): boolean {
+  if (!value || /^\/(?:_local|_live)\//.test(value)) return true;
+  try {
+    return ['http:', 'https:', 'file:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
+
+function parseManifestFields(body: Record<string, unknown>): Partial<StudyManifest> {
+  const fields: Partial<StudyManifest> = {};
+  for (const key of manifestTextFields) {
+    const value = body[key];
+    if (value === undefined) continue;
+    if (typeof value !== 'string') throw new StudyRequestError(400, 'invalidField', `Invalid ${key}`);
+    fields[key] = value.trim();
+  }
+  if (fields.title === '') throw new StudyRequestError(400, 'invalidTitle', 'Title is required');
+  if (fields.liveUrl !== undefined && !isValidLiveUrl(fields.liveUrl)) {
+    throw new StudyRequestError(400, 'invalidLiveUrl', 'Invalid live URL');
+  }
+  if (body.kind !== undefined) {
+    if (body.kind !== 'study' && body.kind !== 'upgrade') {
+      throw new StudyRequestError(400, 'invalidField', 'Invalid kind');
+    }
+    fields.kind = body.kind;
+  }
+  if (body.tags !== undefined) {
+    if (!Array.isArray(body.tags) || !body.tags.every((tag): tag is string => typeof tag === 'string')) {
+      throw new StudyRequestError(400, 'invalidField', 'Invalid tags');
+    }
+    fields.tags = [...new Set(body.tags.map((tag) => tag.trim()).filter(Boolean))];
+  }
+  return fields;
+}
+
+function studyDirectory(slug: unknown): string {
+  if (isSafeSlug(slug)) {
+    const directory = path.resolve(STUDIES_DIR, slug);
+    if (path.dirname(directory) === STUDIES_DIR) return directory;
+  }
+  throw new StudyRequestError(400, 'invalidSlug', 'Invalid slug');
+}
+
+async function statIfPresent(filePath: string) {
+  try {
+    return await fs.lstat(filePath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+}
+
+async function readStudyRequest(req: NodeJS.ReadableStream): Promise<Record<string, unknown>> {
+  try {
+    const body: unknown = JSON.parse(await readRequestBody(req));
+    if (body && typeof body === 'object' && !Array.isArray(body)) return body as Record<string, unknown>;
+  } catch {
+    throw new StudyRequestError(400, 'invalidRequest', 'Invalid JSON body');
+  }
+  throw new StudyRequestError(400, 'invalidRequest', 'Expected a JSON object');
+}
+
+async function createStudy(directory: string, manifest: StudyManifest): Promise<void> {
+  if (await statIfPresent(directory)) throw new StudyRequestError(409, 'slugExists', 'Study already exists');
+  await fs.mkdir(STUDIES_DIR, { recursive: true });
+  const staging = await fs.mkdtemp(path.join(STUDIES_DIR, '.craft-lab-new-'));
+  try {
+    await fs.mkdir(path.join(staging, 'shots'));
+    await fs.writeFile(path.join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+    await fs.writeFile(path.join(staging, 'callouts.json'), '[]\n');
+    await fs.writeFile(path.join(staging, 'annotations.json'), '[]\n');
+    try {
+      if (fsSync.lstatSync(directory, { throwIfNoEntry: false })) {
+        throw new StudyRequestError(409, 'slugExists', 'Study already exists');
+      }
+      fsSync.renameSync(staging, directory);
+    } catch (error) {
+      if (['EEXIST', 'ENOTEMPTY'].includes((error as NodeJS.ErrnoException).code ?? '')) {
+        throw new StudyRequestError(409, 'slugExists', 'Study already exists');
+      }
+      throw error;
+    }
+  } finally {
+    await fs.rm(staging, { recursive: true, force: true });
+  }
+}
+
+function syncLiveView(views: StudyViewDef[], liveUrl: string): StudyViewDef[] {
+  const liveIndex = views.findIndex((view) => view.id === 'live');
+  const first = liveIndex === -1 ? views.findIndex((view) => Boolean(view.liveUrl)) : liveIndex;
+  if (first === -1) return liveUrl ? [{ id: 'live', label: 'Live', liveUrl }, ...views] : views;
+  return views.map((view, index) => index === first ? { ...view, liveUrl: liveUrl || undefined } : view);
+}
+
+function invalidateStudies(server: ViteDevServer, filePath: string): boolean {
+  server.moduleGraph.onFileChange(normalizePath(filePath));
+  const module = server.moduleGraph.getModuleById(STUDIES_MODULE_ID);
+  if (!module) return false;
+  server.moduleGraph.invalidateModule(module);
+  return true;
 }
 
 async function resolveLiveOrigin(slug: string): Promise<string | null> {
@@ -133,6 +252,7 @@ function proxyRequest(
 
 function craftLabApiPlugin(): Plugin {
   let lastLiveSlug = '';
+  const studyMutations = new Map<string, Promise<void>>();
   return {
     name: 'craft-lab-api',
     configureServer(server) {
@@ -288,28 +408,71 @@ function craftLabApiPlugin(): Plugin {
           }
         }
 
-        // Manifest PATCH: /api/studies/:slug/manifest (status / title / subtitle)
+        const studyMatch = pathname.match(/^\/api\/studies\/([^/]+)$/);
         const manifestMatch = pathname.match(/^\/api\/studies\/([^/]+)\/manifest$/);
-        if (manifestMatch && req.method === 'PATCH') {
-          const slug = manifestMatch[1];
-          if (!isSafeSlug(slug)) return sendJson(res, 400, { error: 'Invalid slug' });
-          const filePath = path.join(STUDIES_DIR, slug, 'manifest.json');
-          const body = JSON.parse((await readRequestBody(req)) || '{}');
-          const current = await readJsonFile<Record<string, unknown>>(filePath, {});
-          const updated = {
-            ...current,
-            ...(body.status !== undefined ? { status: String(body.status).trim() } : {}),
-            ...(body.statusColor !== undefined ? { statusColor: String(body.statusColor).trim() } : {}),
-            ...(body.kind !== undefined ? { kind: String(body.kind).trim() } : {}),
-            ...(body.version !== undefined ? { version: String(body.version).trim() } : {}),
-            ...(body.liveUrl !== undefined ? { liveUrl: String(body.liveUrl).trim() } : {}),
-            ...(body.sourceRepo !== undefined ? { sourceRepo: String(body.sourceRepo).trim() } : {}),
-            ...(body.title !== undefined ? { title: String(body.title) } : {}),
-            ...(body.subtitle !== undefined ? { subtitle: String(body.subtitle) } : {}),
-            updatedAt: new Date().toISOString().slice(0, 10),
-          };
-          await writeJsonAtomic(filePath, updated);
-          return sendJson(res, 200, { manifest: updated });
+        const create = pathname === '/api/studies' && req.method === 'POST';
+        const edit = manifestMatch && req.method === 'PATCH';
+        const remove = studyMatch && req.method === 'DELETE';
+        if (create || edit || remove) {
+          try {
+            const body = remove ? {} : await readStudyRequest(req);
+            const slug = create ? body.slug : (manifestMatch ?? studyMatch)?.[1];
+            const directory = studyDirectory(slug);
+            const filePath = path.join(directory, 'manifest.json');
+            const fields = parseManifestFields(body);
+            const previous = studyMutations.get(directory) ?? Promise.resolve();
+            const mutation = previous.catch(() => {}).then(async () => {
+              const updatedAt = new Date().toISOString().slice(0, 10);
+              if (create) {
+                if (!fields.title) throw new StudyRequestError(400, 'invalidTitle', 'Title is required');
+                if (!fields.kind) throw new StudyRequestError(400, 'invalidField', 'Kind is required');
+                const { liveUrl } = fields;
+                const manifest: StudyManifest = {
+                  subtitle: '', category: '', platform: '', tags: [],
+                  ...fields,
+                  slug: path.basename(directory),
+                  title: fields.title,
+                  kind: fields.kind,
+                  status: fields.status || (fields.kind === 'upgrade' ? '现状诊断' : '拆解中'),
+                  updatedAt,
+                  views: liveUrl ? [{ id: 'live', label: 'Live', liveUrl }] : [{ id: 'overview', label: 'Overview' }],
+                };
+                await createStudy(directory, manifest);
+                invalidateStudies(server, filePath);
+                return sendJson(res, 201, { slug: manifest.slug, manifest });
+              }
+              if (!(await statIfPresent(directory))?.isDirectory()) {
+                throw new StudyRequestError(404, 'studyMissing', 'Study directory not found');
+              }
+              if (remove) {
+                await fs.rm(directory, { recursive: true });
+                invalidateStudies(server, filePath);
+                return sendJson(res, 200, { deleted: slug });
+              }
+              if (!(await statIfPresent(filePath))?.isFile()) {
+                throw new StudyRequestError(404, 'studyMissing', 'Study manifest not found');
+              }
+              const current: StudyManifest = JSON.parse(await fs.readFile(filePath, 'utf8'));
+              const manifest = { ...current, ...fields, updatedAt };
+              if (fields.liveUrl !== undefined) manifest.views = syncLiveView(current.views ?? [], fields.liveUrl);
+              await writeJsonAtomic(filePath, manifest);
+              invalidateStudies(server, filePath);
+              return sendJson(res, 200, { manifest });
+            });
+            studyMutations.set(directory, mutation);
+            try {
+              await mutation;
+            } finally {
+              if (studyMutations.get(directory) === mutation) studyMutations.delete(directory);
+            }
+          } catch (error) {
+            if (error instanceof StudyRequestError) {
+              return sendJson(res, error.status, { error: error.message, code: error.code });
+            }
+            server.config.logger.error(`Study mutation failed: ${error instanceof Error ? error.message : error}`);
+            return sendJson(res, 500, { error: 'Study mutation failed', code: 'requestFailed' });
+          }
+          return;
         }
 
         // Callouts GET / PATCH: /api/studies/:slug/callouts(/:id)
@@ -438,12 +601,11 @@ function craftLabApiPlugin(): Plugin {
 
 function craftLabStudiesPlugin(): Plugin {
   const virtualId = 'virtual:craft-lab-studies';
-  const resolvedId = '\0' + virtualId;
 
   return {
     name: 'craft-lab-studies',
     async resolveId(id, importer) {
-      if (id === virtualId) return resolvedId;
+      if (id === virtualId) return STUDIES_MODULE_ID;
       if (
         importer &&
         importer.startsWith(STUDIES_DIR) &&
@@ -455,7 +617,7 @@ function craftLabStudiesPlugin(): Plugin {
       }
     },
     async load(id) {
-      if (id !== resolvedId) return;
+      if (id !== STUDIES_MODULE_ID) return;
       let entries: import('node:fs').Dirent[] = [];
       try {
         entries = await fs.readdir(STUDIES_DIR, { withFileTypes: true });
@@ -515,10 +677,9 @@ function craftLabStudiesPlugin(): Plugin {
     configureServer(server) {
       server.watcher.add(STUDIES_DIR);
       const reloadStudies = (filePath: string) => {
-        if (!filePath.startsWith(STUDIES_DIR)) return;
-        const mod = server.moduleGraph.getModuleById(resolvedId);
-        if (mod) {
-          server.moduleGraph.invalidateModule(mod);
+        const [slug] = path.relative(STUDIES_DIR, filePath).split(path.sep);
+        if (!isSafeSlug(slug) || filePath.endsWith('.tmp')) return;
+        if (invalidateStudies(server, filePath)) {
           server.ws.send({ type: 'full-reload' });
         }
       };
