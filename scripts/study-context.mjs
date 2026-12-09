@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { resolveStudiesDir } from './lib/studies-dir.mjs';
+import { CRAFT_LAB_ROOT, resolveStudiesDir } from './lib/studies-dir.mjs';
 
+const ROOT_DIR = CRAFT_LAB_ROOT;
 const STUDIES_DIR = resolveStudiesDir();
 
 const args = process.argv.slice(2);
