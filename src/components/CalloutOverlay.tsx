@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { RefObject } from 'react';
 import { Check, Copy, Pencil, X } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import type { CalloutItem } from '../types';
 
 interface MeasuredCallout {
@@ -59,6 +60,7 @@ export function CalloutOverlay({
   onUpdateCallout,
     zoom = 1,
 }: CalloutOverlayProps) {
+  const { t } = useI18n();
   const [measured, setMeasured] = useState<MeasuredCallout[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState<string>('');
@@ -426,6 +428,7 @@ export function CalloutOverlay({
                   <input
                     autoFocus
                     type="text"
+                    aria-label={t('callout.titleField')}
                     value={draftTitle}
                     onChange={(e) => setDraftTitle(e.target.value)}
                     onKeyDown={(e) => {
@@ -436,6 +439,7 @@ export function CalloutOverlay({
                   />
                   <textarea
                     rows={3}
+                    aria-label={t('callout.noteField')}
                     value={draftNote}
                     onChange={(e) => setDraftNote(e.target.value)}
                     onKeyDown={(e) => {
@@ -450,7 +454,7 @@ export function CalloutOverlay({
                       onClick={() => setEditingId(null)}
                       className="rounded px-2 py-0.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle) hover:bg-(--cl-hover)"
                     >
-                      取消
+                      {t('callout.cancel')}
                     </button>
                     <button
                       type="button"
@@ -458,7 +462,7 @@ export function CalloutOverlay({
                       onClick={() => void saveEdit()}
                       className="rounded bg-(--cl-inverse) px-2 py-0.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text) hover:opacity-90 disabled:opacity-40"
                     >
-                      {saving ? '保存…' : '保存'}
+                      {t(saving ? 'callout.saving' : 'callout.save')}
                     </button>
                   </div>
                 </div>
@@ -479,7 +483,7 @@ export function CalloutOverlay({
                         type="button"
                         onClick={() => handleCopy(item)}
                         className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                        title="复制标注内容"
+                        title={t('callout.copyTitle')}
                       >
                         {copiedId === item.id ? (
                           <Check className="h-3 w-3 text-(color:--cl-success-text)" />
@@ -492,7 +496,7 @@ export function CalloutOverlay({
                           type="button"
                           onClick={() => startEdit(item)}
                           className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                          title="编辑标题与内容"
+                          title={t('callout.editTitle')}
                         >
                           <Pencil className="h-3 w-3" />
                         </button>
