@@ -233,16 +233,16 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   // Keyboard shortcuts: 1-5 modes, D doc drawer, Space pan, 0/F reset/fit, +/- zoom
   useEffect(() => {
     const isTyping = (target: EventTarget | null) => {
-      const el = target as HTMLElement | null;
-      return Boolean(
-        el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
-      );
+      if (!(target instanceof Element)) return false;
+      const editable = target instanceof HTMLElement ? target : target.closest<HTMLElement>('[contenteditable]');
+      return Boolean(target.closest('input, textarea, select') || editable?.isContentEditable);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
 
       if (e.code === 'Space') {
+        if (e.target instanceof Element && e.target.closest('button, [role="button"]')) return;
         e.preventDefault();
         setSpacePressed(true);
         return;
@@ -254,22 +254,6 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         return;
       }
 
-      if (e.metaKey || e.ctrlKey) {
-        if (e.key === '=' || e.key === '+') {
-          e.preventDefault();
-          setZoom((z) => clampZoom(z + 0.1));
-        } else if (e.key === '-') {
-          e.preventDefault();
-          setZoom((z) => clampZoom(z - 0.1));
-        } else if (e.key === '0') {
-          e.preventDefault();
-          setZoom(1);
-          setPan({ x: 0, y: 0 });
-        }
-        return;
-      }
-
-      if (e.altKey) return;
       if (e.key === '1') setMode('interact');
       else if (e.key === '2') setMode('spec');
       else if (e.key === '3') setMode('annotate');
@@ -277,17 +261,26 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       else if (e.key === '5') setMode('bench');
       else if (e.key === 'd' || e.key === 'D') setDocDrawerOpen((v) => !v);
       else if (e.key === 'f' || e.key === 'F') fitToScreen();
+      else if (e.key === '=' || e.key === '+') setZoom((z) => clampZoom(z + 0.1));
+      else if (e.key === '-') setZoom((z) => clampZoom(z - 0.1));
+      else if (e.key === '0') {
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
+      }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space') setSpacePressed(false);
     };
+    const onBlur = () => setSpacePressed(false);
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [fitToScreen]);
 
@@ -378,6 +371,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       return activeLiveUrl;
     }
   }, [activeLiveUrl, manifest.slug]);
+  const iframeKey = `${proxiedLiveUrl}-${iframeNonce}`;
+  const canvasLayoutKey = `${windowHeight}:${fullPageHeight}:${windowWidth}:${view}:${iframeKey}`;
 
   const handleChangeStatus = async (next: StudyStatus) => {
     setStatus(next);
@@ -862,6 +857,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     style={{ height: windowHeight }}
                   >
                     <div
+                      data-annotation-ui="true"
                       className="flex h-8 shrink-0 items-center justify-between border-b px-3 text-(length:--cl-font-caption) border-(--cl-border) bg-(--cl-surface-solid) text-(color:--cl-text-subtle)"
                     >
                       <div className="flex items-center gap-2 font-mono">
@@ -906,7 +902,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     <iframe
                       ref={iframeRef}
                       data-live-specimen
-                      key={`${proxiedLiveUrl}-${iframeNonce}`}
+                      key={iframeKey}
                       src={proxiedLiveUrl}
                       onLoad={handleIframeLoad}
                       title={manifest.title}
@@ -947,11 +943,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 {/* Live DOM Annotation Layer */}
                 <AnnotationLayer
                   windowRef={windowRef}
+                  viewportRef={viewportRef}
                   iframeRef={activeLiveUrl ? iframeRef : undefined}
-                  active={mode === 'annotate' && !spacePressed}
+                  iframeKey={iframeKey}
+                  active={mode === 'annotate'}
+                  suspended={spacePressed}
                   showPins={mode === 'annotate' || drawerOpen}
                   view={view}
                   zoom={zoom}
+                  pan={pan}
                   annotations={annotations}
                   selectedId={selectedAnnId}
                   onSelectId={setSelectedAnnId}
@@ -998,7 +998,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 activeId={hoverCalloutId}
                 onHoverId={setHoverCalloutId}
                 onUpdateCallout={handleUpdateCallout}
-                                zoom={zoom}
+                zoom={zoom}
+                layoutKey={canvasLayoutKey}
               />
             )}
           </div>
@@ -1242,7 +1243,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             type="button"
             onClick={() => setZoom((z) => clampZoom(z - 0.1))}
             className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-            title={t('stage.zoomOutTitle')}
+            title={t('stage.zoomOutTitle').replace('⌘', '')}
           >
             <Minus className="h-3 w-3" />
           </button>
@@ -1253,7 +1254,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               setPan({ x: 0, y: 0 });
             }}
             className="rounded px-1 font-mono font-medium text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-            title={t('stage.zoomResetTitle')}
+            title={t('stage.zoomResetTitle').replace('⌘', '')}
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -1261,7 +1262,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             type="button"
             onClick={() => setZoom((z) => clampZoom(z + 0.1))}
             className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-            title={t('stage.zoomInTitle')}
+            title={t('stage.zoomInTitle').replace('⌘', '')}
           >
             <Plus className="h-3 w-3" />
           </button>

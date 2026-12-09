@@ -28,13 +28,107 @@ interface CalloutOverlayProps {
   activeId: string | null;
   onHoverId: (id: string | null) => void;
   onUpdateCallout?: (id: string, patch: { title: string; note: string }) => Promise<void>;
-    zoom?: number;
+  zoom?: number;
+  layoutKey?: string | number;
 }
 
 const CARD_WIDTH = 244;
 const HORIZ_GAP = 18;
 const CARD_HEIGHT_EST = 108;
 const VERT_GAP = 16;
+
+export function getIframeTargetClip(target: Element, iframeEl: HTMLIFrameElement) {
+  const clip = { left: 0, top: 0, right: iframeEl.clientWidth, bottom: iframeEl.clientHeight };
+  const iframeWin = target.ownerDocument.defaultView;
+  if (!iframeWin) return clip;
+
+  for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+    if (parent === target.ownerDocument.documentElement) break;
+    const style = iframeWin.getComputedStyle(parent);
+    if (style.display === 'contents') continue;
+    const clipsX = style.overflowX !== 'visible';
+    const clipsY = style.overflowY !== 'visible';
+    if (!clipsX && !clipsY) continue;
+
+    const rect = parent.getBoundingClientRect();
+    if (clipsX) {
+      clip.left = Math.max(clip.left, rect.left + parent.clientLeft);
+      clip.right = Math.min(clip.right, rect.left + parent.clientLeft + parent.clientWidth);
+    }
+    if (clipsY) {
+      clip.top = Math.max(clip.top, rect.top + parent.clientTop);
+      clip.bottom = Math.min(clip.bottom, rect.top + parent.clientTop + parent.clientHeight);
+    }
+  }
+
+  return clip;
+}
+
+export function observeCanvasContent(
+  winEl: HTMLDivElement,
+  iframeEl: HTMLIFrameElement | null | undefined,
+  onScroll: () => void
+) {
+  const resizeObserver = new ResizeObserver(onScroll);
+  const mutationObserver = new MutationObserver(onScroll);
+  const mutationOptions = { subtree: true, childList: true, attributes: true, characterData: true };
+  resizeObserver.observe(winEl);
+  winEl.addEventListener('scroll', onScroll, { passive: true, capture: true });
+  winEl.addEventListener('load', onScroll, true);
+
+  let detachIframe = () => {};
+  const attachIframe = () => {
+    detachIframe();
+    onScroll();
+
+    const iframeDoc = iframeEl?.contentDocument;
+    const iWin = iframeDoc?.defaultView;
+    if (!iframeDoc || !iWin) return;
+
+    const body = iframeDoc.body;
+    iframeDoc.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    iframeDoc.addEventListener('load', onScroll, true);
+    iWin.addEventListener('resize', onScroll);
+    if (body) {
+      resizeObserver.observe(body);
+      mutationObserver.observe(body, mutationOptions);
+    }
+    detachIframe = () => {
+      iframeDoc.removeEventListener('scroll', onScroll, true);
+      iframeDoc.removeEventListener('load', onScroll, true);
+      iWin.removeEventListener('resize', onScroll);
+      if (body) resizeObserver.unobserve(body);
+      mutationObserver.disconnect();
+    };
+  };
+
+  const observeSpecimen = () => {
+    mutationObserver.disconnect();
+    const specimen = winEl.querySelector(':scope > [data-specimen-content]');
+    if (specimen) mutationObserver.observe(specimen, mutationOptions);
+    onScroll();
+  };
+  const specimenObserver = new MutationObserver(observeSpecimen);
+
+  if (iframeEl) {
+    resizeObserver.observe(iframeEl);
+    iframeEl.addEventListener('load', attachIframe);
+    attachIframe();
+  } else {
+    specimenObserver.observe(winEl, { childList: true });
+    observeSpecimen();
+  }
+
+  return () => {
+    iframeEl?.removeEventListener('load', attachIframe);
+    detachIframe();
+    winEl.removeEventListener('scroll', onScroll, true);
+    winEl.removeEventListener('load', onScroll, true);
+    resizeObserver.disconnect();
+    mutationObserver.disconnect();
+    specimenObserver.disconnect();
+  };
+}
 
 function resolve1D(positions: number[], minSpacing: number): number[] {
   if (positions.length <= 1) return [...positions];
@@ -58,7 +152,8 @@ export function CalloutOverlay({
   activeId,
   onHoverId,
   onUpdateCallout,
-    zoom = 1,
+  zoom = 1,
+  layoutKey,
 }: CalloutOverlayProps) {
   const { t } = useI18n();
   const [measured, setMeasured] = useState<MeasuredCallout[]>([]);
@@ -125,15 +220,19 @@ export function CalloutOverlay({
             const iTarget = iframeDoc.querySelector(item.selector);
             if (!iTarget) continue;
             const tRect = iTarget.getBoundingClientRect();
-            if (tRect.width === 0 && tRect.height === 0) continue;
-            if (tRect.bottom < 0 || tRect.top > iframeEl.clientHeight) continue;
+            const clip = getIframeTargetClip(iTarget, iframeEl);
+            const left = Math.max(tRect.left, clip.left);
+            const top = Math.max(tRect.top, clip.top);
+            const width = Math.min(tRect.right, clip.right) - left;
+            const height = Math.min(tRect.bottom, clip.bottom) - top;
+            if (width <= 0 || height <= 0) continue;
             next.push({
               item,
               box: {
-                left: iframeOffsetX + tRect.left,
-                top: iframeOffsetY + tRect.top,
-                width: tRect.width,
-                height: tRect.height,
+                left: iframeOffsetX + left,
+                top: iframeOffsetY + top,
+                width,
+                height,
               },
               windowRect: relWin,
             });
@@ -145,49 +244,33 @@ export function CalloutOverlay({
       setMeasured(next);
     };
 
-    const raf = requestAnimationFrame(measure);
-    const resizeObs = new ResizeObserver(() => requestAnimationFrame(measure));
-    resizeObs.observe(stageEl);
-    resizeObs.observe(winEl);
+    let frame: number | null = null;
+    const scheduleMeasure = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        measure();
+      });
+    };
+    const stopObserving = observeCanvasContent(winEl, iframeRef?.current, scheduleMeasure);
+    const resizeObserver = new ResizeObserver(scheduleMeasure);
+    resizeObserver.observe(stageEl);
+    window.addEventListener('resize', scheduleMeasure);
 
-    const mutObs = new MutationObserver(() => requestAnimationFrame(measure));
-    mutObs.observe(winEl, {
-      subtree: true,
-      childList: true,
-      attributes: true,
+    const followUpFrame = requestAnimationFrame(() => {
+      scheduleMeasure();
     });
+    const settleTimeout = window.setTimeout(scheduleMeasure, 120);
 
-    const iframeEl = iframeRef?.current;
-    let detachIframeScroll: (() => void) | null = null;
-    const attachIframeListeners = () => {
-      detachIframeScroll?.();
-      try {
-        const win = iframeEl?.contentWindow;
-        if (!win) return;
-        const onScroll = () => requestAnimationFrame(measure);
-        win.addEventListener('scroll', onScroll, { passive: true });
-        detachIframeScroll = () => win.removeEventListener('scroll', onScroll);
-      } catch {
-        // ignore cross-origin
-      }
-      requestAnimationFrame(measure);
-    };
-
-    if (iframeEl) {
-      iframeEl.addEventListener('load', attachIframeListeners);
-      attachIframeListeners();
-    }
-
-    window.addEventListener('resize', measure);
     return () => {
-      cancelAnimationFrame(raf);
-      resizeObs.disconnect();
-      mutObs.disconnect();
-      detachIframeScroll?.();
-      if (iframeEl) iframeEl.removeEventListener('load', attachIframeListeners);
-      window.removeEventListener('resize', measure);
+      cancelAnimationFrame(followUpFrame);
+      if (frame !== null) cancelAnimationFrame(frame);
+      window.clearTimeout(settleTimeout);
+      stopObserving();
+      resizeObserver.disconnect();
+      window.removeEventListener('resize', scheduleMeasure);
     };
-  }, [stageRef, windowRef, iframeRef, callouts, zoom]);
+  }, [stageRef, windowRef, iframeRef, callouts, zoom, layoutKey]);
 
   const positioned = useMemo<PositionedCallout[]>(() => {
     if (measured.length === 0) return [];
@@ -413,7 +496,7 @@ export function CalloutOverlay({
                 if (!isEditing) onHoverId(null);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className="group pointer-events-auto absolute rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface) px-3 py-2 text-left transition-all duration-150 backdrop-blur-md"
+              className="group pointer-events-auto absolute rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface) px-3 py-2 text-left transition-opacity duration-150 backdrop-blur-md"
               style={{
                 ...cardStyle,
                 opacity: dimmed ? 0.25 : 1,

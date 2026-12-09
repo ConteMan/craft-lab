@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import type { RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
 import type { AnnotationItem, AnnotationTag } from '../types';
+import { getIframeTargetClip, observeCanvasContent } from './CalloutOverlay';
 
 const TAG_META: Record<AnnotationTag, { color: string; bg: string }> = {
   tweak: { color: 'text-(color:--cl-danger-text)', bg: 'bg-(--cl-danger)/10 border-(--cl-danger)/25' },
@@ -11,21 +12,27 @@ const TAG_META: Record<AnnotationTag, { color: string; bg: string }> = {
   pattern: { color: 'text-(color:--cl-accent-text)', bg: 'bg-(--cl-accent-soft) border-(--cl-accent)/25' },
 };
 
-function cssEscapeSimple(str: string): string {
-  return str.replace(/([^a-zA-Z0-9_-])/g, '\\$1');
+function findUniqueTarget(root: HTMLElement | Document, selector: string) {
+  if (!selector) return null;
+  try {
+    const matches = root.querySelectorAll(selector);
+    return matches.length === 1 ? matches[0] : null;
+  } catch {
+    return null;
+  }
 }
 
 function buildUniqueSelector(
   el: HTMLElement,
   root: HTMLElement | Document
-): { selector: string; label: string } {
+): { selector: string; label: string; anchor: HTMLElement } {
   const calloutEl = el.closest('[data-callout]') as HTMLElement | null;
-  if (calloutEl && (root === document || root.contains(calloutEl))) {
+  if (calloutEl && root.contains(calloutEl)) {
     const key = calloutEl.getAttribute('data-callout') || '';
-    return {
-      selector: `[data-callout="${key}"]`,
-      label: key,
-    };
+    const selector = `[data-callout="${CSS.escape(key)}"]`;
+    if (findUniqueTarget(root, selector) === calloutEl) {
+      return { selector, label: key, anchor: calloutEl };
+    }
   }
 
   const tag = el.tagName.toLowerCase();
@@ -37,27 +44,26 @@ function buildUniqueSelector(
   const label = text ? `${shortDesc} · "${text}"` : shortDesc;
 
   if (el.id) {
-    return { selector: `#${cssEscapeSimple(el.id)}`, label: `${tag}#${el.id}` };
+    const selector = `#${CSS.escape(el.id)}`;
+    if (findUniqueTarget(root, selector) === el) {
+      return { selector, label: `${tag}#${el.id}`, anchor: el };
+    }
   }
 
   // Walk up to build a unique CSS selector within root
   const parts: string[] = [];
   let cur: HTMLElement | null = el;
-  const stopNode = root instanceof Document ? root.body : root;
+  const stopNode = 'body' in root ? root.documentElement : root;
 
   while (cur && cur !== stopNode && cur.tagName !== 'HTML') {
     const curTag = cur.tagName.toLowerCase();
-    if (cur.id) {
-      parts.unshift(`#${cssEscapeSimple(cur.id)}`);
-      break;
-    }
-
     const cls = Array.from(cur.classList)
       .filter((c) => c && !c.startsWith('__') && c.length < 32)
       .slice(0, 2)
-      .map(cssEscapeSimple);
+      .map(CSS.escape);
 
-    let seg = cls.length > 0 ? `${curTag}.${cls.join('.')}` : curTag;
+    const id = cur.id && `#${CSS.escape(cur.id)}`;
+    let seg = id || (cls.length > 0 ? `${curTag}.${cls.join('.')}` : curTag);
 
     const parent: HTMLElement | null = cur.parentElement;
     if (parent) {
@@ -72,24 +78,21 @@ function buildUniqueSelector(
 
     parts.unshift(seg);
     const candidate = parts.join(' > ');
-    try {
-      if (root.querySelectorAll(candidate).length === 1) {
-        return { selector: candidate, label };
-      }
-    } catch {
-      // keep walking
-    }
+    if (findUniqueTarget(root, candidate) === el) return { selector: candidate, label, anchor: el };
     cur = parent;
-    if (parts.length >= 6) break;
   }
 
-  return { selector: parts.join(' > ') || shortDesc, label };
+  return { selector: parts.join(' > ') || shortDesc, label, anchor: el };
 }
 
 interface AnnotationLayerProps {
   windowRef: RefObject<HTMLDivElement | null>;
+  viewportRef: RefObject<HTMLDivElement | null>;
   iframeRef?: RefObject<HTMLIFrameElement | null>;
+  iframeKey: string;
+  pan: { x: number; y: number };
   active: boolean;
+  suspended: boolean;
   showPins: boolean;
   view: string;
   zoom?: number;
@@ -114,30 +117,109 @@ interface AnnotationLayerProps {
   onDelete: (id: string) => Promise<void>;
 }
 
-interface DraftPin {
-  xPct: number;
-  yPct: number;
-  docX?: number;
-  docY?: number;
-  elXPct?: number;
-  elYPct?: number;
-  scrollY?: number;
-  selector: string;
+type PinAnchor = Pick<AnnotationItem, 'selector' | 'xPct' | 'yPct' | 'docX' | 'docY' | 'elXPct' | 'elYPct'>;
+
+interface DraftPin extends PinAnchor, PinPosition {
   targetLabel: string;
+  scrollY?: number;
 }
 
 interface PinPosition {
-  leftPx?: number;
-  topPx?: number;
-  xPct: number;
-  yPct: number;
+  leftPx: number;
+  topPx: number;
   visible: boolean;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+export function computeClampedPopoverPosition(
+  pinX: number, pinY: number, boxW: number, boxH: number, popW: number, popH: number, margin = 12
+) {
+  const maxLeft = boxW - popW - margin;
+  const maxTop = boxH - popH - margin;
+  const left = pinX + 18 <= maxLeft ? pinX + 18 : pinX - 18 - popW;
+  const top = pinY - 12 <= maxTop ? pinY - 12 : pinY + 12 - popH;
+  return {
+    left: clamp(left, margin, Math.max(margin, maxLeft)),
+    top: clamp(top, margin, Math.max(margin, maxTop)),
+  };
+}
+
+function getElementAnchorPoint(rect: DOMRect, clientX: number, clientY: number) {
+  return {
+    elXPct: rect.width > 0 ? clamp((clientX - rect.left) / rect.width, 0, 1) : 0.5,
+    elYPct: rect.height > 0 ? clamp((clientY - rect.top) / rect.height, 0, 1) : 0.5,
+  };
+}
+
+interface AnnotationPopoverProps {
+  layerRef: RefObject<HTMLDivElement | null>;
+  viewportRef: AnnotationLayerProps['viewportRef'];
+  position: PinPosition;
+  pan: AnnotationLayerProps['pan'];
+  zoom: number;
+  width: 256 | 288;
+  children: ReactNode;
+}
+
+function AnnotationPopover({ layerRef, viewportRef, position, pan, zoom, width, children }: AnnotationPopoverProps) {
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const layer = layerRef.current;
+    const viewport = viewportRef.current;
+    const popover = popoverRef.current;
+    if (!layer || !popover) return;
+
+    const place = () => {
+      const layerRect = layer.getBoundingClientRect();
+      const clipRect = viewport?.getBoundingClientRect() ?? layerRect;
+      const left = Math.max(0, (clipRect.left - layerRect.left) / zoom);
+      const top = Math.max(0, (clipRect.top - layerRect.top) / zoom);
+      const boxW = Math.max(0, Math.min(layer.clientWidth, (clipRect.right - layerRect.left) / zoom) - left);
+      const boxH = Math.max(0, Math.min(layer.clientHeight, (clipRect.bottom - layerRect.top) / zoom) - top);
+      const margin = Math.min(12, boxW / 4, boxH / 4);
+      popover.style.maxWidth = `${boxW - 2 * margin}px`;
+      popover.style.maxHeight = `${boxH - 2 * margin}px`;
+      const clamped = computeClampedPopoverPosition(
+        position.leftPx - left, position.topPx - top, boxW, boxH, popover.offsetWidth, popover.offsetHeight, margin
+      );
+      popover.style.left = `${left + clamped.left}px`;
+      popover.style.top = `${top + clamped.top}px`;
+    };
+
+    place();
+    const resizeObserver = new ResizeObserver(place);
+    resizeObserver.observe(layer);
+    resizeObserver.observe(popover);
+    if (viewport) resizeObserver.observe(viewport);
+    return () => resizeObserver.disconnect();
+  }, [layerRef, viewportRef, position.leftPx, position.topPx, pan, zoom]);
+
+  return (
+    <div
+      ref={popoverRef}
+      data-annotation-ui="true"
+      data-floating-ui="true"
+      onClick={(event) => event.stopPropagation()}
+      className="pointer-events-auto absolute z-50 overflow-auto overscroll-contain rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-3 text-(color:--cl-text) shadow-(--cl-shadow-float)"
+      style={{ width }}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function AnnotationLayer({
   windowRef,
+  viewportRef,
   iframeRef,
+  iframeKey,
+  pan,
   active,
+  suspended,
   showPins,
   view,
   zoom = 1,
@@ -161,166 +243,137 @@ export function AnnotationLayer({
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [pinPositions, setPinPositions] = useState<Record<string, PinPosition>>({});
+  const [measuredDraft, setMeasuredDraft] = useState<{ draft: DraftPin; position: PinPosition } | null>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const selectedFromPin = useRef<string | null>(null);
+  const focusNote = useCallback((element: HTMLTextAreaElement | null) => {
+    element?.focus({ preventScroll: true });
+  }, []);
 
-  const viewAnnotations = annotations.filter((a) => a.view === view);
+  const viewAnnotations = useMemo(() => annotations.filter((item) => item.view === view), [annotations, view]);
+  const selectedItem = viewAnnotations.find((item) => item.id === selectedId);
+  const selectedSelector = selectedItem?.selector;
+  const selectedDocY = selectedItem?.docY;
+  const selectedPosition = selectedId ? pinPositions[selectedId] : undefined;
+  const draftPosition = measuredDraft && measuredDraft.draft === draft ? measuredDraft.position : draft;
 
   // Compute scroll-aware pin positions for all annotations in this view
   useEffect(() => {
     const winEl = windowRef.current;
     if (!winEl) return;
+    const iframeEl = iframeRef?.current;
 
     const recompute = () => {
-      const iframeEl = iframeRef?.current ?? null;
       const wRect = winEl.getBoundingClientRect();
       const inv = zoom > 0 ? 1 / zoom : 1;
+      const iframeDoc = iframeEl?.contentDocument;
+      const iframeWin = iframeDoc?.defaultView;
+      const iframeRect = iframeEl?.getBoundingClientRect();
 
-      let iframeDoc: Document | null = null;
-      let iframeWin: Window | null = null;
-      let iframeOffsetX = 0;
-      let iframeOffsetY = 0;
-
-      if (iframeEl) {
-        try {
-          iframeDoc = iframeEl.contentDocument;
-          iframeWin = iframeEl.contentWindow;
-          const iRect = iframeEl.getBoundingClientRect();
-          iframeOffsetX = (iRect.left - wRect.left) * inv;
-          iframeOffsetY = (iRect.top - wRect.top) * inv;
-        } catch {
-          iframeDoc = null;
-          iframeWin = null;
-        }
-      }
-
-      const next: Record<string, PinPosition> = {};
-      for (const item of viewAnnotations) {
-        // 1. Live iframe DOM-anchored or document-coordinate positioning
-        if (iframeDoc && iframeWin && iframeEl) {
-          let placed = false;
-
-          // Priority A: Anchor directly to the DOM element if selector matches uniquely
-          if (item.selector) {
-            try {
-              const matches = iframeDoc.querySelectorAll(item.selector);
-              if (matches.length === 1) {
-                const el = matches[0] as HTMLElement;
-                const r = el.getBoundingClientRect();
-                const pxX = r.left + r.width * (item.elXPct ?? 0.5);
-                const pxY = r.top + r.height * (item.elYPct ?? 0.5);
-                const inViewport = pxY >= -8 && pxY <= iframeEl.clientHeight + 8;
-                next[item.id] = {
-                  leftPx: iframeOffsetX + pxX,
-                  topPx: iframeOffsetY + pxY,
-                  xPct: item.xPct,
-                  yPct: item.yPct,
-                  visible: inViewport,
-                };
-                placed = true;
-              }
-            } catch {
-              // invalid selector, fall through
-            }
+      const locate = (item: PinAnchor): PinPosition => {
+        if (iframeEl && iframeRect && iframeDoc && iframeWin) {
+          const target = findUniqueTarget(iframeDoc, item.selector);
+          const rect = target?.getBoundingClientRect();
+          let localX: number | undefined;
+          let localY: number | undefined;
+          if (rect) {
+            localX = rect.left + rect.width * (item.elXPct ?? 0.5);
+            localY = rect.top + rect.height * (item.elYPct ?? 0.5);
+          } else if (item.docX !== undefined && item.docY !== undefined) {
+            localX = item.docX - iframeWin.scrollX;
+            localY = item.docY - iframeWin.scrollY;
           }
 
-          // Priority B: Document coordinates (docX / docY) minus current iframe scroll
-          if (!placed && item.docX !== undefined && item.docY !== undefined) {
-            const pxX = item.docX - iframeWin.scrollX;
-            const pxY = item.docY - iframeWin.scrollY;
-            const inViewport = pxY >= -8 && pxY <= iframeEl.clientHeight + 8;
-            next[item.id] = {
-              leftPx: iframeOffsetX + pxX,
-              topPx: iframeOffsetY + pxY,
-              xPct: item.xPct,
-              yPct: item.yPct,
-              visible: inViewport,
+          if (localX !== undefined && localY !== undefined) {
+            const clip = target ? getIframeTargetClip(target, iframeEl) : {
+              left: 0, top: 0, right: iframeEl.clientWidth, bottom: iframeEl.clientHeight,
             };
-            placed = true;
+            return {
+              leftPx: (iframeRect.left - wRect.left) * inv + localX,
+              topPx: (iframeRect.top - wRect.top) * inv + localY,
+              visible: localX >= clip.left && localX <= clip.right &&
+                localY >= clip.top && localY <= clip.bottom &&
+                (!rect || rect.width > 0 || rect.height > 0),
+            };
           }
-
-          if (placed) continue;
+        } else if (!iframeEl && item.elXPct !== undefined && item.elYPct !== undefined) {
+          const target = findUniqueTarget(winEl, item.selector);
+          if (target) {
+            const rect = target.getBoundingClientRect();
+            const leftPx = (rect.left + rect.width * item.elXPct - wRect.left) * inv;
+            const topPx = (rect.top + rect.height * item.elYPct - wRect.top) * inv;
+            return {
+              leftPx,
+              topPx,
+              visible: leftPx >= 0 && leftPx <= winEl.clientWidth &&
+                topPx >= 0 && topPx <= winEl.clientHeight && (rect.width > 0 || rect.height > 0),
+            };
+          }
         }
 
-        // 2. Fallback: percentage coordinates relative to windowRef
-        next[item.id] = {
-          xPct: item.xPct,
-          yPct: item.yPct,
+        return {
+          leftPx: item.xPct * winEl.clientWidth,
+          topPx: item.yPct * winEl.clientHeight,
           visible: true,
         };
-      }
-      setPinPositions(next);
+      };
+
+      setPinPositions(Object.fromEntries(viewAnnotations.map((item) => [item.id, locate(item)])));
+      setMeasuredDraft(draft ? { draft, position: locate(draft) } : null);
     };
 
-    const raf = requestAnimationFrame(recompute);
-    const resizeObs = new ResizeObserver(() => requestAnimationFrame(recompute));
-    resizeObs.observe(winEl);
-
-    const iframeEl = iframeRef?.current;
-    let detachScroll: (() => void) | null = null;
-    const attachIframe = () => {
-      detachScroll?.();
-      try {
-        const iWin = iframeEl?.contentWindow;
-        if (!iWin) return;
-        const onScroll = () => requestAnimationFrame(recompute);
-        iWin.addEventListener('scroll', onScroll, { passive: true });
-        iWin.addEventListener('resize', onScroll, { passive: true });
-        detachScroll = () => {
-          iWin.removeEventListener('scroll', onScroll);
-          iWin.removeEventListener('resize', onScroll);
-        };
-      } catch {
-        // ignore
-      }
-      requestAnimationFrame(recompute);
+    let frame: number | null = null;
+    const onScroll = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        recompute();
+      });
     };
-
-    if (iframeEl) {
-      iframeEl.addEventListener('load', attachIframe);
-      attachIframe();
-    }
+    const stopObserving = observeCanvasContent(winEl, iframeEl, onScroll);
 
     return () => {
-      cancelAnimationFrame(raf);
-      resizeObs.disconnect();
-      detachScroll?.();
-      if (iframeEl) iframeEl.removeEventListener('load', attachIframe);
+      stopObserving();
+      if (frame !== null) cancelAnimationFrame(frame);
     };
-  }, [windowRef, iframeRef, annotations, view, zoom]);
+  }, [windowRef, iframeRef, iframeKey, viewAnnotations, draft, zoom]);
 
   // Auto-scroll iframe to selected annotation when picked from the right-side inbox drawer
   useEffect(() => {
-    if (!selectedId) return;
+    const clickedPin = selectedFromPin.current;
+    selectedFromPin.current = null;
+    if (!selectedId || clickedPin === selectedId) return;
     const iframeEl = iframeRef?.current;
     if (!iframeEl) return;
-    const item = viewAnnotations.find((a) => a.id === selectedId);
-    if (!item) return;
 
     try {
       const iframeDoc = iframeEl.contentDocument;
       const iframeWin = iframeEl.contentWindow;
       if (!iframeDoc || !iframeWin) return;
 
-      if (item.selector) {
-        const matches = iframeDoc.querySelectorAll(item.selector);
-        if (matches.length === 1) {
-          (matches[0] as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
-          return;
-        }
+      const target = findUniqueTarget(iframeDoc, selectedSelector ?? '');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
       }
-      if (item.docY !== undefined) {
-        const targetTop = Math.max(0, item.docY - iframeEl.clientHeight * 0.4);
+      if (selectedDocY !== undefined) {
+        const targetTop = Math.max(0, selectedDocY - iframeEl.clientHeight * 0.4);
         iframeWin.scrollTo({ top: targetTop, behavior: 'smooth' });
       }
     } catch {
       // ignore cross-origin
     }
-  }, [selectedId, iframeRef, viewAnnotations]);
+  }, [selectedId, iframeRef, selectedSelector, selectedDocY]);
 
   // Hover & click inspection in annotate mode
   useEffect(() => {
     if (!active) {
       setHoverBox(null);
       setDraft(null);
+      return;
+    }
+    if (suspended) {
+      setHoverBox(null);
       return;
     }
 
@@ -351,21 +404,16 @@ export function AnnotationLayer({
             const iy = (clientY - iRect.top) * scaleY;
             const hit = iframeDoc.elementFromPoint(ix, iy) as HTMLElement | null;
             if (hit && hit.tagName !== 'HTML') {
-              const hRect = hit.getBoundingClientRect();
+              const { selector, label, anchor } = buildUniqueSelector(hit, iframeDoc);
+              const hRect = anchor.getBoundingClientRect();
               const offsetX = (iRect.left - wRect.left) * inv;
               const offsetY = (iRect.top - wRect.top) * inv;
-              const { selector, label } = buildUniqueSelector(hit, iframeDoc);
-              const elXPct =
-                hRect.width > 0 ? Math.max(0, Math.min(1, (ix - hRect.left) / hRect.width)) : 0.5;
-              const elYPct =
-                hRect.height > 0 ? Math.max(0, Math.min(1, (iy - hRect.top) / hRect.height)) : 0.5;
               return {
                 selector,
                 label,
                 docX: Math.round(ix + iframeWin.scrollX),
                 docY: Math.round(iy + iframeWin.scrollY),
-                elXPct: Math.round(elXPct * 1000) / 1000,
-                elYPct: Math.round(elYPct * 1000) / 1000,
+                ...getElementAnchorPoint(hRect, ix, iy),
                 scrollY: Math.round(iframeWin.scrollY),
                 box: {
                   left: offsetX + hRect.left,
@@ -382,15 +430,16 @@ export function AnnotationLayer({
         }
       }
 
-      const tRect = fallbackTarget.getBoundingClientRect();
-      const { selector, label } = buildUniqueSelector(fallbackTarget, winEl);
+      const { selector, label, anchor } = buildUniqueSelector(fallbackTarget, winEl);
+      const tRect = anchor.getBoundingClientRect();
+      const elementPoint = iframeEl ? null : getElementAnchorPoint(tRect, clientX, clientY);
       return {
         selector,
         label,
         docX: undefined,
         docY: undefined,
-        elXPct: undefined,
-        elYPct: undefined,
+        elXPct: elementPoint?.elXPct,
+        elYPct: elementPoint?.elYPct,
         scrollY: undefined,
         box: {
           left: (tRect.left - wRect.left) * inv,
@@ -421,13 +470,16 @@ export function AnnotationLayer({
       e.preventDefault();
       e.stopPropagation();
       const wRect = winEl.getBoundingClientRect();
-      const xPct = Math.max(0.02, Math.min(0.98, (e.clientX - wRect.left) / wRect.width));
-      const yPct = Math.max(0.02, Math.min(0.98, (e.clientY - wRect.top) / wRect.height));
+      const xPct = clamp((e.clientX - wRect.left) / wRect.width, 0, 1);
+      const yPct = clamp((e.clientY - wRect.top) / wRect.height, 0, 1);
       const res = inspectAtPoint(e.clientX, e.clientY, target);
       onSelectId(null);
       setDraft({
         xPct,
         yPct,
+        leftPx: xPct * winEl.clientWidth,
+        topPx: yPct * winEl.clientHeight,
+        visible: true,
         docX: res.docX,
         docY: res.docY,
         elXPct: res.elXPct,
@@ -447,10 +499,10 @@ export function AnnotationLayer({
       winEl.removeEventListener('mousemove', handleMove, true);
       winEl.removeEventListener('click', handleClick, true);
     };
-  }, [active, draft, windowRef, iframeRef, onSelectId, zoom]);
+  }, [active, suspended, draft, windowRef, iframeRef, onSelectId, zoom]);
 
   const handleSave = async () => {
-    if (!draft || !note.trim()) return;
+    if (!draft || saving || !note.trim()) return;
     setSaving(true);
     try {
       await onCreate({
@@ -474,8 +526,11 @@ export function AnnotationLayer({
     }
   };
 
+  const selectedMeta = selectedItem ? TAG_META[selectedItem.tag] || TAG_META.tweak : null;
+  const selectedIsResolved = selectedItem?.status === 'resolved';
+
   return (
-    <div className="pointer-events-none absolute inset-0 z-30">
+    <div ref={layerRef} className="pointer-events-none absolute inset-0 z-30">
       {/* Hover element highlight in annotate mode */}
       {active && hoverBox && (
         <div
@@ -487,7 +542,7 @@ export function AnnotationLayer({
             height: hoverBox.height,
           }}
         >
-          <span className="absolute -top-5 left-0 max-w-[320px] truncate rounded bg-(--cl-accent-text) px-1.5 py-0.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text) shadow-(--cl-shadow-small) whitespace-nowrap">
+          <span className={`absolute ${hoverBox.top < 24 ? 'top-1' : '-top-5'} left-0 max-w-[320px] truncate rounded bg-(--cl-accent-text) px-1.5 py-0.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text) shadow-(--cl-shadow-small) whitespace-nowrap`}>
             {hoverBox.label}
           </span>
         </div>
@@ -496,32 +551,24 @@ export function AnnotationLayer({
       {/* Existing pins (scroll-aware) */}
       {showPins &&
         viewAnnotations.map((item, idx) => {
-          const pos = pinPositions[item.id] ?? {
-            xPct: item.xPct,
-            yPct: item.yPct,
-            visible: true,
-          };
-          if (!pos.visible) return null;
+          const pos = pinPositions[item.id];
+          if (!pos?.visible) return null;
 
           const isSelected = selectedId === item.id;
           const isResolved = item.status === 'resolved';
-          const meta = TAG_META[item.tag] || TAG_META.tweak;
           return (
             <div
               key={item.id}
               data-annotation-ui="true"
               className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2"
-              style={
-                pos.leftPx !== undefined && pos.topPx !== undefined
-                  ? { left: pos.leftPx, top: pos.topPx }
-                  : { left: `${pos.xPct * 100}%`, top: `${pos.yPct * 100}%` }
-              }
+              style={{ left: pos.leftPx, top: pos.topPx }}
             >
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   setDraft(null);
+                  selectedFromPin.current = isSelected ? null : item.id;
                   onSelectId(isSelected ? null : item.id);
                 }}
                 className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-(--cl-surface-solid) text-(length:--cl-font-caption) font-semibold text-(color:--cl-inverse-text) shadow-(--cl-shadow-float) transition-transform hover:scale-110 ${
@@ -535,148 +582,156 @@ export function AnnotationLayer({
               >
                 {isResolved ? <Check className="h-3 w-3" /> : idx + 1}
               </button>
-
-              {isSelected && (
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="absolute left-8 top-0 z-40 w-64 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-3 text-(color:--cl-text) shadow-(--cl-shadow-float)"
-                >
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span
-                      className={`rounded-md border px-1.5 py-0.5 text-(length:--cl-font-caption) font-medium ${meta.bg} ${meta.color}`}
-                    >
-                      {t(annotationTagKeys[item.tag] ?? annotationTagKeys.tweak)}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onToggleStatus(item)}
-                        className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-success-text)"
-                        title={t(isResolved ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDelete(item.id)}
-                        className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-danger-text)"
-                        title={t('annotation.deleteTitle')}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onSelectId(null)}
-                        aria-label={t('app.close')}
-                        className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                  {item.targetLabel && (
-                    <div className="mb-1 truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-                      {item.targetLabel}
-                    </div>
-                  )}
-                  <p className="text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text)">{item.note}</p>
-                  {item.resolution && (
-                    <div className="mt-2 rounded-md bg-(--cl-success)/10 p-2 text-(length:--cl-font-caption) text-(color:--cl-success-text)">
-                      <span className="font-medium">{t('annotation.resolutionPrefix')}</span>
-                      {item.resolution}
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
           );
         })}
 
-      {/* New pin composer */}
-      {active && draft && (
-        <div
-          data-annotation-ui="true"
-          className="pointer-events-auto absolute z-50 -translate-x-1/2 -translate-y-1/2"
-          style={{
-            left: `${draft.xPct * 100}%`,
-            top: `${draft.yPct * 100}%`,
-          }}
+      {showPins && selectedItem && selectedMeta && selectedPosition?.visible && (
+        <AnnotationPopover
+          layerRef={layerRef}
+          viewportRef={viewportRef}
+          position={selectedPosition}
+          pan={pan}
+          zoom={zoom}
+          width={256}
         >
-          <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-(--cl-surface-solid) bg-(--cl-accent-text) text-(length:--cl-font-caption) font-bold text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)">
-            +
-          </div>
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="absolute left-8 top-0 w-72 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-3 text-(color:--cl-text) shadow-(--cl-shadow-float)"
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <span className="truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-                {draft.targetLabel}
-              </span>
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <span
+              className={`rounded-md border px-1.5 py-0.5 text-(length:--cl-font-caption) font-medium ${selectedMeta.bg} ${selectedMeta.color}`}
+            >
+              {t(annotationTagKeys[selectedItem.tag] ?? annotationTagKeys.tweak)}
+            </span>
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setDraft(null)}
+                onClick={() => onToggleStatus(selectedItem)}
+                className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-success-text)"
+                title={t(selectedIsResolved ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}
+              >
+                <Check className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onDelete(selectedItem.id)}
+                className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-danger-text)"
+                title={t('annotation.deleteTitle')}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectId(null)}
                 aria-label={t('app.close')}
-                className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
+                className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="mb-2 flex flex-wrap gap-1">
-              {(Object.keys(TAG_META) as AnnotationTag[]).map((k) => {
-                const m = TAG_META[k];
-                const isOn = tag === k;
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setTag(k)}
-                    className={`rounded-md border px-2 py-0.5 text-(length:--cl-font-caption) font-medium transition ${
-                      isOn
-                        ? `${m.bg} ${m.color}`
-                        : 'border-(--cl-border) text-(color:--cl-text-subtle) hover:bg-(--cl-bg)'
-                    }`}
-                  >
-                    {t(annotationTagKeys[k])}
-                  </button>
-                );
-              })}
+          </div>
+          {selectedItem.targetLabel && (
+            <div className="mb-1 truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
+              {selectedItem.targetLabel}
             </div>
-            <textarea
-              autoFocus
-              rows={3}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                  e.preventDefault();
-                  void handleSave();
-                } else if (e.key === 'Escape') {
-                  setDraft(null);
-                }
-              }}
-              placeholder={t('annotation.notePlaceholder')}
-              className="w-full resize-none rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg) p-2 text-(length:--cl-font-body) text-(color:--cl-text) outline-none focus:border-(--cl-accent) focus:bg-(--cl-surface-solid)"
-            />
-            <div className="mt-2 flex items-center justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={() => setDraft(null)}
-                className="rounded-md px-2.5 py-1 text-(length:--cl-font-body) text-(color:--cl-text-subtle) hover:bg-(--cl-hover)"
-              >
-                {t('annotation.cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={saving || !note.trim()}
-                onClick={() => void handleSave()}
-                className="rounded-md bg-(--cl-inverse) px-3 py-1 text-(length:--cl-font-body) font-medium text-(color:--cl-inverse-text) hover:opacity-90 disabled:opacity-40"
-              >
-                {t(saving ? 'annotation.saving' : 'annotation.save')}
-              </button>
+          )}
+          <p className="[overflow-wrap:anywhere] text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text)">
+            {selectedItem.note}
+          </p>
+          {selectedItem.resolution && (
+            <div className="mt-2 rounded-md bg-(--cl-success)/10 p-2 [overflow-wrap:anywhere] text-(length:--cl-font-caption) text-(color:--cl-success-text)">
+              <span className="font-medium">{t('annotation.resolutionPrefix')}</span>
+              {selectedItem.resolution}
             </div>
+          )}
+        </AnnotationPopover>
+      )}
+
+      {/* New pin composer */}
+      {active && draftPosition?.visible && (
+        <div
+          data-annotation-ui="true"
+          className="absolute -translate-x-1/2 -translate-y-1/2"
+          style={{ left: draftPosition.leftPx, top: draftPosition.topPx }}
+        >
+          <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-(--cl-surface-solid) bg-(--cl-accent-text) text-(length:--cl-font-caption) font-bold text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)">
+            +
           </div>
         </div>
+      )}
+      {active && draft && draftPosition && (
+        <AnnotationPopover
+          layerRef={layerRef}
+          viewportRef={viewportRef}
+          position={draftPosition}
+          pan={pan}
+          zoom={zoom}
+          width={288}
+        >
+          <div className="mb-2 flex items-center justify-between">
+            <span className="truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
+              {draft.targetLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => setDraft(null)}
+              aria-label={t('app.close')}
+              className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="mb-2 flex flex-wrap gap-1">
+            {(Object.keys(TAG_META) as AnnotationTag[]).map((tagOption) => {
+              const meta = TAG_META[tagOption];
+              return (
+                <button
+                  key={tagOption}
+                  type="button"
+                  onClick={() => setTag(tagOption)}
+                  className={`rounded-md border px-2 py-0.5 text-(length:--cl-font-caption) font-medium transition ${
+                    tag === tagOption
+                      ? `${meta.bg} ${meta.color}`
+                      : 'border-(--cl-border) text-(color:--cl-text-subtle) hover:bg-(--cl-bg)'
+                  }`}
+                >
+                  {t(annotationTagKeys[tagOption])}
+                </button>
+              );
+            })}
+          </div>
+          <textarea
+            ref={focusNote}
+            rows={3}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault();
+                void handleSave();
+              } else if (e.key === 'Escape') {
+                setDraft(null);
+              }
+            }}
+            placeholder={t('annotation.notePlaceholder')}
+            className="w-full resize-none rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg) p-2 text-(length:--cl-font-body) text-(color:--cl-text) outline-none focus:border-(--cl-accent) focus:bg-(--cl-surface-solid)"
+          />
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setDraft(null)}
+              className="rounded-md px-2.5 py-1 text-(length:--cl-font-body) text-(color:--cl-text-subtle) hover:bg-(--cl-hover)"
+            >
+              {t('annotation.cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={saving || !note.trim()}
+              onClick={() => void handleSave()}
+              className="rounded-md bg-(--cl-inverse) px-3 py-1 text-(length:--cl-font-body) font-medium text-(color:--cl-inverse-text) hover:opacity-90 disabled:opacity-40"
+            >
+              {t(saving ? 'annotation.saving' : 'annotation.save')}
+            </button>
+          </div>
+        </AnnotationPopover>
       )}
     </div>
   );
