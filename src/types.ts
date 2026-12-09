@@ -1,0 +1,142 @@
+import type { ComponentType } from 'react';
+
+export type StudyKind = 'study' | 'upgrade';
+
+export type StudyStatus = string;
+
+export type StageMode = 'interact' | 'spec' | 'annotate' | 'diff' | 'bench';
+
+export type AnnotationTag = 'tweak' | 'adopt' | 'question' | 'pattern';
+
+export interface IterationEntry {
+  version: string;
+  date: string;
+  summary: string;
+}
+
+export interface StudyViewDef {
+  id: string;
+  label: string;
+  liveUrl?: string;
+}
+
+export interface TokenControlDef {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  defaultValue: number;
+  unit?: string;
+}
+
+export interface StudyManifest {
+  slug: string;
+  kind?: StudyKind;
+  title: string;
+  subtitle: string;
+  category: string;
+  platform: string;
+  status: StudyStatus;
+  statusColor?: string;
+  version?: string;
+  sourceRepo?: string;
+  liveUrl?: string;
+  references?: string[];
+  iterations?: IterationEntry[];
+  tags: string[];
+  updatedAt: string;
+  defaultWidth?: number;
+  defaultTheme?: 'light' | 'dark';
+  designFile?: string;
+  views: StudyViewDef[];
+  tokens?: TokenControlDef[];
+}
+
+export interface CalloutItem {
+  id: string;
+  layer: string;
+  layerLabel?: string;
+  views?: string[];
+  selector: string;
+  title: string;
+  note: string;
+  placement?: 'top' | 'bottom' | 'left' | 'right';
+  accent?: string;
+}
+
+export interface AnnotationItem {
+  id: string;
+  view: string;
+  selector: string;
+  targetLabel?: string;
+  xPct: number;
+  yPct: number;
+  docX?: number;
+  docY?: number;
+  elXPct?: number;
+  elYPct?: number;
+  scrollY?: number;
+  tag: AnnotationTag;
+  note: string;
+  status: 'pending' | 'resolved';
+  resolution?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface SpecimenProps {
+  view: string;
+  theme: 'light' | 'dark';
+  tokens: Record<string, number | string>;
+  windowFocused: boolean;
+}
+
+export interface DesignColorToken {
+  name: string;
+  light: string;
+  dark?: string;
+  usage: string;
+}
+
+export interface DesignTypeToken {
+  name: string;
+  font: string;
+  size: string;
+  weight: string;
+  lineHeight: string;
+  sample: string;
+  usage: string;
+}
+
+export interface DesignRadiusToken {
+  name: string;
+  value: string;
+  usage: string;
+}
+
+export interface DesignSpacingToken {
+  name: string;
+  value: string;
+  px: number;
+  usage: string;
+}
+
+export interface StudyDesignSystem {
+  source?: string;
+  notes?: string;
+  fonts?: { ui: string; mono: string };
+  colors?: DesignColorToken[];
+  typography?: DesignTypeToken[];
+  radii?: DesignRadiusToken[];
+  spacing?: DesignSpacingToken[];
+  principles?: string[];
+}
+
+export interface LoadedStudy {
+  manifest: StudyManifest;
+  callouts: CalloutItem[];
+  initialAnnotations: AnnotationItem[];
+  designSystem?: StudyDesignSystem;
+  loadSpecimen: () => Promise<{ default: ComponentType<SpecimenProps> }>;
+}

@@ -1,0 +1,679 @@
+import { useEffect, useState } from 'react';
+import type { RefObject } from 'react';
+import { Check, Trash2, X } from 'lucide-react';
+import type { AnnotationItem, AnnotationTag } from '../types';
+
+const TAG_META: Record<AnnotationTag, { label: string; color: string; bg: string }> = {
+  tweak: { label: '调整', color: 'text-rose-600', bg: 'bg-rose-500/10 border-rose-500/25' },
+  adopt: { label: '采纳', color: 'text-emerald-600', bg: 'bg-emerald-500/10 border-emerald-500/25' },
+  question: { label: '疑问', color: 'text-amber-600', bg: 'bg-amber-500/10 border-amber-500/25' },
+  pattern: { label: '沉淀模式', color: 'text-indigo-600', bg: 'bg-indigo-500/10 border-indigo-500/25' },
+};
+
+function cssEscapeSimple(str: string): string {
+  return str.replace(/([^a-zA-Z0-9_-])/g, '\\$1');
+}
+
+function buildUniqueSelector(
+  el: HTMLElement,
+  root: HTMLElement | Document
+): { selector: string; label: string } {
+  const calloutEl = el.closest('[data-callout]') as HTMLElement | null;
+  if (calloutEl && (root === document || root.contains(calloutEl))) {
+    const key = calloutEl.getAttribute('data-callout') || '';
+    return {
+      selector: `[data-callout="${key}"]`,
+      label: key,
+    };
+  }
+
+  const tag = el.tagName.toLowerCase();
+  const text = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+  const shortClasses = Array.from(el.classList)
+    .filter((c) => c && !c.startsWith('__') && c.length < 32)
+    .slice(0, 2);
+  const shortDesc = shortClasses.length > 0 ? `${tag}.${shortClasses.join('.')}` : tag;
+  const label = text ? `${shortDesc} · "${text}"` : shortDesc;
+
+  if (el.id) {
+    return { selector: `#${cssEscapeSimple(el.id)}`, label: `${tag}#${el.id}` };
+  }
+
+  // Walk up to build a unique CSS selector within root
+  const parts: string[] = [];
+  let cur: HTMLElement | null = el;
+  const stopNode = root instanceof Document ? root.body : root;
+
+  while (cur && cur !== stopNode && cur.tagName !== 'HTML') {
+    const curTag = cur.tagName.toLowerCase();
+    if (cur.id) {
+      parts.unshift(`#${cssEscapeSimple(cur.id)}`);
+      break;
+    }
+
+    const cls = Array.from(cur.classList)
+      .filter((c) => c && !c.startsWith('__') && c.length < 32)
+      .slice(0, 2)
+      .map(cssEscapeSimple);
+
+    let seg = cls.length > 0 ? `${curTag}.${cls.join('.')}` : curTag;
+
+    const parent: HTMLElement | null = cur.parentElement;
+    if (parent) {
+      const sameTagSiblings = Array.from(parent.children).filter(
+        (child) => child.tagName === cur!.tagName
+      );
+      if (sameTagSiblings.length > 1) {
+        const idx = sameTagSiblings.indexOf(cur) + 1;
+        seg += `:nth-of-type(${idx})`;
+      }
+    }
+
+    parts.unshift(seg);
+    const candidate = parts.join(' > ');
+    try {
+      if (root.querySelectorAll(candidate).length === 1) {
+        return { selector: candidate, label };
+      }
+    } catch {
+      // keep walking
+    }
+    cur = parent;
+    if (parts.length >= 6) break;
+  }
+
+  return { selector: parts.join(' > ') || shortDesc, label };
+}
+
+interface AnnotationLayerProps {
+  windowRef: RefObject<HTMLDivElement | null>;
+  iframeRef?: RefObject<HTMLIFrameElement | null>;
+  active: boolean;
+  showPins: boolean;
+  view: string;
+  zoom?: number;
+  annotations: AnnotationItem[];
+  selectedId: string | null;
+  onSelectId: (id: string | null) => void;
+  onCreate: (payload: {
+    view: string;
+    selector: string;
+    targetLabel: string;
+    xPct: number;
+    yPct: number;
+    docX?: number;
+    docY?: number;
+    elXPct?: number;
+    elYPct?: number;
+    scrollY?: number;
+    tag: AnnotationTag;
+    note: string;
+  }) => Promise<void>;
+  onToggleStatus: (item: AnnotationItem) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+}
+
+interface DraftPin {
+  xPct: number;
+  yPct: number;
+  docX?: number;
+  docY?: number;
+  elXPct?: number;
+  elYPct?: number;
+  scrollY?: number;
+  selector: string;
+  targetLabel: string;
+}
+
+interface PinPosition {
+  leftPx?: number;
+  topPx?: number;
+  xPct: number;
+  yPct: number;
+  visible: boolean;
+}
+
+export function AnnotationLayer({
+  windowRef,
+  iframeRef,
+  active,
+  showPins,
+  view,
+  zoom = 1,
+  annotations,
+  selectedId,
+  onSelectId,
+  onCreate,
+  onToggleStatus,
+  onDelete,
+}: AnnotationLayerProps) {
+  const [hoverBox, setHoverBox] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    label: string;
+  } | null>(null);
+  const [draft, setDraft] = useState<DraftPin | null>(null);
+  const [tag, setTag] = useState<AnnotationTag>('tweak');
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [pinPositions, setPinPositions] = useState<Record<string, PinPosition>>({});
+
+  const viewAnnotations = annotations.filter((a) => a.view === view);
+
+  // Compute scroll-aware pin positions for all annotations in this view
+  useEffect(() => {
+    const winEl = windowRef.current;
+    if (!winEl) return;
+
+    const recompute = () => {
+      const iframeEl = iframeRef?.current ?? null;
+      const wRect = winEl.getBoundingClientRect();
+      const inv = zoom > 0 ? 1 / zoom : 1;
+
+      let iframeDoc: Document | null = null;
+      let iframeWin: Window | null = null;
+      let iframeOffsetX = 0;
+      let iframeOffsetY = 0;
+
+      if (iframeEl) {
+        try {
+          iframeDoc = iframeEl.contentDocument;
+          iframeWin = iframeEl.contentWindow;
+          const iRect = iframeEl.getBoundingClientRect();
+          iframeOffsetX = (iRect.left - wRect.left) * inv;
+          iframeOffsetY = (iRect.top - wRect.top) * inv;
+        } catch {
+          iframeDoc = null;
+          iframeWin = null;
+        }
+      }
+
+      const next: Record<string, PinPosition> = {};
+      for (const item of viewAnnotations) {
+        // 1. Live iframe DOM-anchored or document-coordinate positioning
+        if (iframeDoc && iframeWin && iframeEl) {
+          let placed = false;
+
+          // Priority A: Anchor directly to the DOM element if selector matches uniquely
+          if (item.selector) {
+            try {
+              const matches = iframeDoc.querySelectorAll(item.selector);
+              if (matches.length === 1) {
+                const el = matches[0] as HTMLElement;
+                const r = el.getBoundingClientRect();
+                const pxX = r.left + r.width * (item.elXPct ?? 0.5);
+                const pxY = r.top + r.height * (item.elYPct ?? 0.5);
+                const inViewport = pxY >= -8 && pxY <= iframeEl.clientHeight + 8;
+                next[item.id] = {
+                  leftPx: iframeOffsetX + pxX,
+                  topPx: iframeOffsetY + pxY,
+                  xPct: item.xPct,
+                  yPct: item.yPct,
+                  visible: inViewport,
+                };
+                placed = true;
+              }
+            } catch {
+              // invalid selector, fall through
+            }
+          }
+
+          // Priority B: Document coordinates (docX / docY) minus current iframe scroll
+          if (!placed && item.docX !== undefined && item.docY !== undefined) {
+            const pxX = item.docX - iframeWin.scrollX;
+            const pxY = item.docY - iframeWin.scrollY;
+            const inViewport = pxY >= -8 && pxY <= iframeEl.clientHeight + 8;
+            next[item.id] = {
+              leftPx: iframeOffsetX + pxX,
+              topPx: iframeOffsetY + pxY,
+              xPct: item.xPct,
+              yPct: item.yPct,
+              visible: inViewport,
+            };
+            placed = true;
+          }
+
+          if (placed) continue;
+        }
+
+        // 2. Fallback: percentage coordinates relative to windowRef
+        next[item.id] = {
+          xPct: item.xPct,
+          yPct: item.yPct,
+          visible: true,
+        };
+      }
+      setPinPositions(next);
+    };
+
+    const raf = requestAnimationFrame(recompute);
+    const resizeObs = new ResizeObserver(() => requestAnimationFrame(recompute));
+    resizeObs.observe(winEl);
+
+    const iframeEl = iframeRef?.current;
+    let detachScroll: (() => void) | null = null;
+    const attachIframe = () => {
+      detachScroll?.();
+      try {
+        const iWin = iframeEl?.contentWindow;
+        if (!iWin) return;
+        const onScroll = () => requestAnimationFrame(recompute);
+        iWin.addEventListener('scroll', onScroll, { passive: true });
+        iWin.addEventListener('resize', onScroll, { passive: true });
+        detachScroll = () => {
+          iWin.removeEventListener('scroll', onScroll);
+          iWin.removeEventListener('resize', onScroll);
+        };
+      } catch {
+        // ignore
+      }
+      requestAnimationFrame(recompute);
+    };
+
+    if (iframeEl) {
+      iframeEl.addEventListener('load', attachIframe);
+      attachIframe();
+    }
+
+    return () => {
+      cancelAnimationFrame(raf);
+      resizeObs.disconnect();
+      detachScroll?.();
+      if (iframeEl) iframeEl.removeEventListener('load', attachIframe);
+    };
+  }, [windowRef, iframeRef, annotations, view, zoom]);
+
+  // Auto-scroll iframe to selected annotation when picked from the right-side inbox drawer
+  useEffect(() => {
+    if (!selectedId) return;
+    const iframeEl = iframeRef?.current;
+    if (!iframeEl) return;
+    const item = viewAnnotations.find((a) => a.id === selectedId);
+    if (!item) return;
+
+    try {
+      const iframeDoc = iframeEl.contentDocument;
+      const iframeWin = iframeEl.contentWindow;
+      if (!iframeDoc || !iframeWin) return;
+
+      if (item.selector) {
+        const matches = iframeDoc.querySelectorAll(item.selector);
+        if (matches.length === 1) {
+          (matches[0] as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+      }
+      if (item.docY !== undefined) {
+        const targetTop = Math.max(0, item.docY - iframeEl.clientHeight * 0.4);
+        iframeWin.scrollTo({ top: targetTop, behavior: 'smooth' });
+      }
+    } catch {
+      // ignore cross-origin
+    }
+  }, [selectedId, iframeRef, viewAnnotations]);
+
+  // Hover & click inspection in annotate mode
+  useEffect(() => {
+    if (!active) {
+      setHoverBox(null);
+      setDraft(null);
+      return;
+    }
+
+    const winEl = windowRef.current;
+    if (!winEl) return;
+
+    const inspectAtPoint = (clientX: number, clientY: number, fallbackTarget: HTMLElement) => {
+      const wRect = winEl.getBoundingClientRect();
+      const inv = zoom > 0 ? 1 / zoom : 1;
+      const iframeEl = iframeRef?.current;
+
+      if (iframeEl) {
+        try {
+          const iframeDoc = iframeEl.contentDocument;
+          const iframeWin = iframeEl.contentWindow;
+          const iRect = iframeEl.getBoundingClientRect();
+          if (
+            iframeDoc &&
+            iframeWin &&
+            clientX >= iRect.left &&
+            clientX <= iRect.right &&
+            clientY >= iRect.top &&
+            clientY <= iRect.bottom
+          ) {
+            const scaleX = iRect.width > 0 ? iframeEl.clientWidth / iRect.width : inv;
+            const scaleY = iRect.height > 0 ? iframeEl.clientHeight / iRect.height : inv;
+            const ix = (clientX - iRect.left) * scaleX;
+            const iy = (clientY - iRect.top) * scaleY;
+            const hit = iframeDoc.elementFromPoint(ix, iy) as HTMLElement | null;
+            if (hit && hit.tagName !== 'HTML') {
+              const hRect = hit.getBoundingClientRect();
+              const offsetX = (iRect.left - wRect.left) * inv;
+              const offsetY = (iRect.top - wRect.top) * inv;
+              const { selector, label } = buildUniqueSelector(hit, iframeDoc);
+              const elXPct =
+                hRect.width > 0 ? Math.max(0, Math.min(1, (ix - hRect.left) / hRect.width)) : 0.5;
+              const elYPct =
+                hRect.height > 0 ? Math.max(0, Math.min(1, (iy - hRect.top) / hRect.height)) : 0.5;
+              return {
+                selector,
+                label,
+                docX: Math.round(ix + iframeWin.scrollX),
+                docY: Math.round(iy + iframeWin.scrollY),
+                elXPct: Math.round(elXPct * 1000) / 1000,
+                elYPct: Math.round(elYPct * 1000) / 1000,
+                scrollY: Math.round(iframeWin.scrollY),
+                box: {
+                  left: offsetX + hRect.left,
+                  top: offsetY + hRect.top,
+                  width: hRect.width,
+                  height: hRect.height,
+                  label,
+                },
+              };
+            }
+          }
+        } catch {
+          // Cross-origin iframe fallback
+        }
+      }
+
+      const tRect = fallbackTarget.getBoundingClientRect();
+      const { selector, label } = buildUniqueSelector(fallbackTarget, winEl);
+      return {
+        selector,
+        label,
+        docX: undefined,
+        docY: undefined,
+        elXPct: undefined,
+        elYPct: undefined,
+        scrollY: undefined,
+        box: {
+          left: (tRect.left - wRect.left) * inv,
+          top: (tRect.top - wRect.top) * inv,
+          width: tRect.width * inv,
+          height: tRect.height * inv,
+          label,
+        },
+      };
+    };
+
+    const handleMove = (e: MouseEvent) => {
+      if (draft) return;
+      const target = e.target as HTMLElement | null;
+      if (!target || !winEl.contains(target) || target.closest('[data-annotation-ui]')) {
+        setHoverBox(null);
+        return;
+      }
+      const res = inspectAtPoint(e.clientX, e.clientY, target);
+      setHoverBox(res.box);
+    };
+
+    const handleClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || !winEl.contains(target) || target.closest('[data-annotation-ui]')) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      const wRect = winEl.getBoundingClientRect();
+      const xPct = Math.max(0.02, Math.min(0.98, (e.clientX - wRect.left) / wRect.width));
+      const yPct = Math.max(0.02, Math.min(0.98, (e.clientY - wRect.top) / wRect.height));
+      const res = inspectAtPoint(e.clientX, e.clientY, target);
+      onSelectId(null);
+      setDraft({
+        xPct,
+        yPct,
+        docX: res.docX,
+        docY: res.docY,
+        elXPct: res.elXPct,
+        elYPct: res.elYPct,
+        scrollY: res.scrollY,
+        selector: res.selector,
+        targetLabel: res.label,
+      });
+      setNote('');
+      setTag('tweak');
+      setHoverBox(null);
+    };
+
+    winEl.addEventListener('mousemove', handleMove, true);
+    winEl.addEventListener('click', handleClick, true);
+    return () => {
+      winEl.removeEventListener('mousemove', handleMove, true);
+      winEl.removeEventListener('click', handleClick, true);
+    };
+  }, [active, draft, windowRef, iframeRef, onSelectId, zoom]);
+
+  const handleSave = async () => {
+    if (!draft || !note.trim()) return;
+    setSaving(true);
+    try {
+      await onCreate({
+        view,
+        selector: draft.selector,
+        targetLabel: draft.targetLabel,
+        xPct: draft.xPct,
+        yPct: draft.yPct,
+        docX: draft.docX,
+        docY: draft.docY,
+        elXPct: draft.elXPct,
+        elYPct: draft.elYPct,
+        scrollY: draft.scrollY,
+        tag,
+        note: note.trim(),
+      });
+      setDraft(null);
+      setNote('');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="pointer-events-none absolute inset-0 z-30">
+      {/* Hover element highlight in annotate mode */}
+      {active && hoverBox && (
+        <div
+          className="pointer-events-none absolute rounded border-[1.5px] border-indigo-500 bg-indigo-500/8 transition-all duration-75"
+          style={{
+            left: hoverBox.left,
+            top: hoverBox.top,
+            width: hoverBox.width,
+            height: hoverBox.height,
+          }}
+        >
+          <span className="absolute -top-5 left-0 max-w-[320px] truncate rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-medium text-white shadow-sm whitespace-nowrap">
+            {hoverBox.label}
+          </span>
+        </div>
+      )}
+
+      {/* Existing pins (scroll-aware) */}
+      {showPins &&
+        viewAnnotations.map((item, idx) => {
+          const pos = pinPositions[item.id] ?? {
+            xPct: item.xPct,
+            yPct: item.yPct,
+            visible: true,
+          };
+          if (!pos.visible) return null;
+
+          const isSelected = selectedId === item.id;
+          const isResolved = item.status === 'resolved';
+          const meta = TAG_META[item.tag] || TAG_META.tweak;
+          return (
+            <div
+              key={item.id}
+              data-annotation-ui="true"
+              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2"
+              style={
+                pos.leftPx !== undefined && pos.topPx !== undefined
+                  ? { left: pos.leftPx, top: pos.topPx }
+                  : { left: `${pos.xPct * 100}%`, top: `${pos.yPct * 100}%` }
+              }
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDraft(null);
+                  onSelectId(isSelected ? null : item.id);
+                }}
+                className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-[11px] font-semibold text-white shadow-md transition-transform hover:scale-110 ${
+                  isResolved
+                    ? 'bg-emerald-500'
+                    : isSelected
+                      ? 'scale-110 bg-indigo-600'
+                      : 'bg-rose-500'
+                }`}
+                title={item.note}
+              >
+                {isResolved ? <Check className="h-3 w-3" /> : idx + 1}
+              </button>
+
+              {isSelected && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute left-8 top-0 z-40 w-64 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-800 shadow-xl"
+                >
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span
+                      className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium ${meta.bg} ${meta.color}`}
+                    >
+                      {meta.label}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onToggleStatus(item)}
+                        className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-emerald-600"
+                        title={isResolved ? '重新打开' : '标记已处理'}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(item.id)}
+                        className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-rose-600"
+                        title="删除批注"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSelectId(null)}
+                        className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  {item.targetLabel && (
+                    <div className="mb-1 truncate font-mono text-[10px] text-zinc-400">
+                      {item.targetLabel}
+                    </div>
+                  )}
+                  <p className="text-[12.5px] leading-relaxed text-zinc-700">{item.note}</p>
+                  {item.resolution && (
+                    <div className="mt-2 rounded-md bg-emerald-50 p-2 text-[11px] text-emerald-800">
+                      <span className="font-medium">处理结果：</span>
+                      {item.resolution}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+      {/* New pin composer */}
+      {active && draft && (
+        <div
+          data-annotation-ui="true"
+          className="pointer-events-auto absolute z-50 -translate-x-1/2 -translate-y-1/2"
+          style={{
+            left: `${draft.xPct * 100}%`,
+            top: `${draft.yPct * 100}%`,
+          }}
+        >
+          <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-indigo-600 text-[11px] font-bold text-white shadow-md">
+            +
+          </div>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute left-8 top-0 w-72 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-800 shadow-2xl"
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="truncate font-mono text-[10.5px] text-zinc-400">
+                {draft.targetLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => setDraft(null)}
+                className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="mb-2 flex flex-wrap gap-1">
+              {(Object.keys(TAG_META) as AnnotationTag[]).map((k) => {
+                const m = TAG_META[k];
+                const isOn = tag === k;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setTag(k)}
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                      isOn
+                        ? `${m.bg} ${m.color}`
+                        : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+            <textarea
+              autoFocus
+              rows={3}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleSave();
+                } else if (e.key === 'Escape') {
+                  setDraft(null);
+                }
+              }}
+              placeholder="写下你的批注（⌘+Enter 保存，自动写入 annotations.json）"
+              className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50/70 p-2 text-[12.5px] text-zinc-800 outline-none focus:border-indigo-500 focus:bg-white"
+            />
+            <div className="mt-2 flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => setDraft(null)}
+                className="rounded-md px-2.5 py-1 text-[11.5px] text-zinc-500 hover:bg-zinc-100"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={saving || !note.trim()}
+                onClick={() => void handleSave()}
+                className="rounded-md bg-zinc-900 px-3 py-1 text-[11.5px] font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
+              >
+                {saving ? '保存中…' : '保存批注'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
