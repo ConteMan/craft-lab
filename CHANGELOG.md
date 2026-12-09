@@ -4,11 +4,18 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Added
 
-- GitHub Actions 在 `main` 推送和拉取请求上检查类型与构建，使用本体的 `./studies` 目录。
-- 贡献指南说明双仓开发流程、提交规范和提交前检查。
-- 案例列表页脚显示工作台版本和构建提交的短 SHA。
+- **品牌标识**：定稿 B1 规范版 Logo（64×64u 网格、45° 单轴共线、`+1.5u/-1.5u` 光学补偿、真实 `<mask>` 透明镂空），保留 `design/brand/logo.pen` 可编辑母版，落地 `public/favicon.svg` 与 `BrandLogo` 组件。
+- **设计系统与外壳主题**：落地 `src/styles/tokens.css`（`--cl-*` 语义变量）与 `src/lib/theme.tsx`，支持工作台外壳「跟随系统 / 浅色 / 深色」三态切换，且与画布内 specimen / iframe 主题彻底隔离。
+- **中英双语界面**：新增零依赖 `src/lib/i18n.tsx`（148+ 类型安全词条）与 `LocaleToggle`，画廊、工作台、批注收件箱与文档抽屉全面支持 `zh-CN / en` 实时切换。
+- **文档与工程门禁**：补齐双语 `README.md` / `README.en.md`、`docs/architecture.md`、`docs/study-spec.md`、`docs/design-system.md`、`CONTRIBUTING.md`、GitHub Actions CI（`.github/workflows/ci.yml`）与构建版本页脚注入。
+
+### Fixed
+
+- 修复 `scripts/study-context.mjs` 在 `--json` 或指定 slug 模式下引用未声明 `ROOT_DIR` 的问题。
 
 ## [0.1.0] - 2026-12-09
 
