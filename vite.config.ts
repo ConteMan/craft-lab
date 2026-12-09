@@ -3,12 +3,25 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { version } from './package.json';
 
 const ROOT_DIR = process.cwd();
+
+function resolveCommit(): string {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim() || 'dev';
+  } catch {
+    return 'dev';
+  }
+}
 
 function resolveStudiesDir(): string {
   if (process.env.CRAFT_LAB_STUDIES_DIR) {
@@ -516,6 +529,10 @@ function craftLabStudiesPlugin(): Plugin {
 }
 
 export default defineConfig({
+  define: {
+    __CRAFT_LAB_VERSION__: JSON.stringify(version),
+    __CRAFT_LAB_COMMIT__: JSON.stringify(resolveCommit()),
+  },
   plugins: [react(), tailwindcss(), craftLabStudiesPlugin(), craftLabApiPlugin()],
   resolve: {
     alias: {
