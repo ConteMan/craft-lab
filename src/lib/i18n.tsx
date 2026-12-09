@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import type { AnnotationTag } from '../types';
 
 export type Locale = 'zh-CN' | 'en';
 
@@ -15,6 +16,11 @@ const LOCALE_STORAGE_KEY = 'craft-lab-locale';
 export type MessageParams = Record<string, string | number>;
 
 const zhCN = {
+  'app.title': 'Craft Lab — 桌面端设计拆解与升级工作台',
+  'app.switchToEnglish': '切换到英文',
+  'app.switchToChinese': '切换到中文',
+  'app.close': '关闭',
+
   'gallery.title': 'Craft Lab',
   'gallery.subtitle': '外部产品拆解 · 自有项目诊断升级 · 多 Agent 协同工作台',
   'gallery.cliHint': 'pnpm study:context <slug>',
@@ -31,6 +37,8 @@ const zhCN = {
   'gallery.cardMeta': '{views} 视图 · {callouts} 标注',
   'gallery.cardPending': '{count} 待处理',
   'gallery.footer': 'Craft Lab v{version} · {commit}',
+  'gallery.themeSystem': '工作台主题：跟随系统（{theme}）',
+  'gallery.themeExplicit': '工作台主题：{theme}',
 
   'status.study.deconstructing': '拆解中',
   'status.study.deconstructingDesc': '取证截图、分析结构骨架与空间标注',
@@ -72,9 +80,9 @@ const zhCN = {
   'stage.focusToggleTitle': '模拟 macOS 窗口激活 / 失焦态',
   'stage.focused': '聚焦态',
   'stage.blurred': '失焦态',
-  'stage.themeToggleTitle': '切换深浅色',
-  'stage.themeLight': 'light',
-  'stage.themeDark': 'dark',
+  'stage.themeToggleTitle': '切换标本主题',
+  'stage.themeLight': '浅色',
+  'stage.themeDark': '深色',
   'stage.openDesignTitle': '在 Finder / pen.dev 中打开设计目录',
   'stage.designLabel': '.pen',
   'stage.inboxButton': '批注清单',
@@ -138,6 +146,8 @@ const zhCN = {
   'callout.save': '保存',
   'callout.copyTitle': '复制标注内容',
   'callout.editTitle': '编辑标题与内容',
+  'callout.titleField': '标注标题',
+  'callout.noteField': '标注内容',
 
   'doc.calloutsTab': '标注文档 ({count})',
   'doc.systemTab': '设计系统',
@@ -160,8 +170,8 @@ const zhCN = {
   'doc.fontUi': 'UI Sans',
   'doc.fontMono': 'Monospace',
   'doc.colorsHeading': '颜色与表面层级 · Colors',
-  'doc.colorLightTitle': 'Light: {value}',
-  'doc.colorDarkTitle': 'Dark: {value}',
+  'doc.colorLightTitle': '浅色：{value}',
+  'doc.colorDarkTitle': '深色：{value}',
   'doc.copyLightTitle': '点击复制浅色值',
   'doc.copyDarkTitle': '点击复制深色值',
   'doc.typographyHeading': '字号与字重标尺 · Typography',
@@ -173,6 +183,11 @@ const zhCN = {
 } as const;
 
 const en: { [K in keyof typeof zhCN]: string } = {
+  'app.title': 'Craft Lab — Desktop & Web Design Teardown Workbench',
+  'app.switchToEnglish': 'Switch to English',
+  'app.switchToChinese': 'Switch to Chinese',
+  'app.close': 'Close',
+
   'gallery.title': 'Craft Lab',
   'gallery.subtitle':
     'Product teardowns, project upgrades, and a shared bench for multiple agents',
@@ -190,6 +205,8 @@ const en: { [K in keyof typeof zhCN]: string } = {
   'gallery.cardMeta': '{views} views · {callouts} callouts',
   'gallery.cardPending': '{count} pending',
   'gallery.footer': 'Craft Lab v{version} · {commit}',
+  'gallery.themeSystem': 'Workbench theme: System ({theme})',
+  'gallery.themeExplicit': 'Workbench theme: {theme}',
 
   'status.study.deconstructing': 'Deconstructing',
   'status.study.deconstructingDesc': 'Capture screenshots, map the structure, and place spatial callouts',
@@ -231,9 +248,9 @@ const en: { [K in keyof typeof zhCN]: string } = {
   'stage.focusToggleTitle': 'Simulate a focused or blurred macOS window',
   'stage.focused': 'Focused',
   'stage.blurred': 'Blurred',
-  'stage.themeToggleTitle': 'Toggle light and dark',
-  'stage.themeLight': 'light',
-  'stage.themeDark': 'dark',
+  'stage.themeToggleTitle': 'Toggle specimen theme',
+  'stage.themeLight': 'Light',
+  'stage.themeDark': 'Dark',
   'stage.openDesignTitle': 'Open the design folder in Finder / pen.dev',
   'stage.designLabel': '.pen',
   'stage.inboxButton': 'Annotations',
@@ -297,6 +314,8 @@ const en: { [K in keyof typeof zhCN]: string } = {
   'callout.save': 'Save',
   'callout.copyTitle': 'Copy callout',
   'callout.editTitle': 'Edit title and note',
+  'callout.titleField': 'Callout title',
+  'callout.noteField': 'Callout note',
 
   'doc.calloutsTab': 'Callouts ({count})',
   'doc.systemTab': 'Design system',
@@ -331,6 +350,14 @@ const en: { [K in keyof typeof zhCN]: string } = {
 };
 
 export type MessageKey = keyof typeof zhCN;
+export type Translate = (key: MessageKey, params?: MessageParams) => string;
+
+export const annotationTagKeys = {
+  tweak: 'annotation.tagTweak',
+  adopt: 'annotation.tagAdopt',
+  question: 'annotation.tagQuestion',
+  pattern: 'annotation.tagPattern',
+} as const satisfies Record<AnnotationTag, MessageKey>;
 
 const messages: Record<Locale, { [K in MessageKey]: string }> = {
   'zh-CN': zhCN,
@@ -360,7 +387,7 @@ interface I18nContextValue {
   locale: Locale;
   setLocale: (locale: Locale) => void;
   toggleLocale: () => void;
-  t: (key: MessageKey, params?: MessageParams) => string;
+  t: Translate;
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null);

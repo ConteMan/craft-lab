@@ -9,6 +9,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import type { CalloutItem, StudyDesignSystem } from '../types';
 
 interface SpecDocDrawerProps {
@@ -30,6 +31,7 @@ export function SpecDocDrawer({
     onFocusCallout,
   onUpdateCallout,
 }: SpecDocDrawerProps) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<'callouts' | 'system'>('callouts');
   const [query, setQuery] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -69,11 +71,11 @@ export function SpecDocDrawer({
   };
 
   const copyAllMarkdown = () => {
-    const lines: string[] = [`# ${studyTitle} — 拆解标注`, ''];
+    const lines: string[] = [t('doc.markdownHeading', { title: studyTitle }), ''];
     for (const group of groupedCallouts) {
       lines.push(`## ${group.label}`, '');
       for (const item of group.items) {
-        lines.push(`- **${item.title}**：${item.note}`);
+        lines.push(`- ${t('doc.markdownItem', { title: item.title, note: item.note })}`);
       }
       lines.push('');
     }
@@ -114,7 +116,7 @@ export function SpecDocDrawer({
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span>标注文档 ({callouts.length})</span>
+            <span>{t('doc.calloutsTab', { count: callouts.length })}</span>
           </button>
           <button
             type="button"
@@ -126,13 +128,14 @@ export function SpecDocDrawer({
             }`}
           >
             <Palette className="h-3.5 w-3.5" />
-            <span>设计系统</span>
+            <span>{t('doc.systemTab')}</span>
           </button>
         </div>
 
         <button
           type="button"
           onClick={onClose}
+          aria-label={t('app.close')}
           className="rounded-md p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
         >
           <X className="h-4 w-4" />
@@ -151,7 +154,7 @@ export function SpecDocDrawer({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="筛选标注标题或内容…"
+                placeholder={t('doc.searchPlaceholder')}
                 className="w-full bg-transparent text-(length:--cl-font-body) outline-none placeholder:text-(color:--cl-text-subtle)"
               />
             </div>
@@ -159,17 +162,17 @@ export function SpecDocDrawer({
               type="button"
               onClick={copyAllMarkdown}
               className="inline-flex shrink-0 items-center gap-1 rounded-(--cl-radius-control) border px-2.5 py-1 text-(length:--cl-font-caption) font-medium transition border-(--cl-border) hover:bg-(--cl-hover)"
-              title="将所有标注复制为 Markdown"
+              title={t('doc.copyAllTitle')}
             >
               {copiedKey === 'all-md' ? (
                 <>
                   <Check className="h-3 w-3 text-(color:--cl-success-text)" />
-                  <span>已复制</span>
+                  <span>{t('doc.copied')}</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-3 w-3" />
-                  <span>复制 MD</span>
+                  <span>{t('doc.copyMarkdown')}</span>
                 </>
               )}
             </button>
@@ -178,7 +181,7 @@ export function SpecDocDrawer({
           <div className="flex-1 space-y-5 overflow-y-auto px-4 py-3.5">
             {groupedCallouts.length === 0 ? (
               <div className="py-12 text-center text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
-                没有匹配的标注内容
+                {t('doc.noMatches')}
               </div>
             ) : (
               groupedCallouts.map((group) => (
@@ -202,12 +205,14 @@ export function SpecDocDrawer({
                             <input
                               autoFocus
                               type="text"
+                              aria-label={t('callout.titleField')}
                               value={draftTitle}
                               onChange={(e) => setDraftTitle(e.target.value)}
                               className="w-full rounded-md border px-2 py-1 text-(length:--cl-font-body) font-semibold outline-none border-(--cl-border-strong) bg-(--cl-surface-solid) focus:border-(--cl-accent)"
                             />
                             <textarea
                               rows={3}
+                              aria-label={t('callout.noteField')}
                               value={draftNote}
                               onChange={(e) => setDraftNote(e.target.value)}
                               className="w-full resize-none rounded-md border px-2 py-1 text-(length:--cl-font-body) leading-relaxed outline-none border-(--cl-border-strong) bg-(--cl-surface-solid) focus:border-(--cl-accent)"
@@ -218,7 +223,7 @@ export function SpecDocDrawer({
                                 onClick={() => setEditingId(null)}
                                 className="rounded px-2 py-0.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle) hover:bg-(--cl-hover)"
                               >
-                                取消
+                                {t('doc.cancel')}
                               </button>
                               <button
                                 type="button"
@@ -226,7 +231,7 @@ export function SpecDocDrawer({
                                 onClick={() => void handleSave()}
                                 className="rounded bg-(--cl-inverse) px-2.5 py-0.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text)"
                               >
-                                {saving ? '保存…' : '保存'}
+                                {t(saving ? 'doc.saving' : 'doc.save')}
                               </button>
                             </div>
                           </div>
@@ -247,7 +252,7 @@ export function SpecDocDrawer({
                                   type="button"
                                   onClick={() => onFocusCallout(item)}
                                   className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                                  title="在画布中定位并高亮"
+                                  title={t('doc.focusTitle')}
                                 >
                                   <Crosshair className="h-3.5 w-3.5" />
                                 </button>
@@ -257,7 +262,7 @@ export function SpecDocDrawer({
                                     copyText(item.id, `**${item.title}**\n${item.note}`)
                                   }
                                   className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                                  title="复制该条标注"
+                                  title={t('doc.copyItemTitle')}
                                 >
                                   {copiedKey === item.id ? (
                                     <Check className="h-3.5 w-3.5 text-(color:--cl-success-text)" />
@@ -273,7 +278,7 @@ export function SpecDocDrawer({
                                     setDraftNote(item.note);
                                   }}
                                   className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                                  title="修改标题和内容"
+                                  title={t('doc.editItemTitle')}
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </button>
@@ -299,7 +304,7 @@ export function SpecDocDrawer({
         <div className="flex-1 space-y-6 overflow-y-auto px-4 py-4">
           {!designSystem ? (
             <div className="py-12 text-center text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
-              在 <code className="rounded bg-(--cl-hover) px-1 py-0.5">tokens.json</code> 中补充颜色、字体、圆角与间距定义即可自动渲染标准化设计系统。
+              {t('doc.systemEmpty', { file: 'tokens.json' })}
             </div>
           ) : (
             <>
@@ -315,24 +320,24 @@ export function SpecDocDrawer({
               {designSystem.fonts && (
                 <section className="space-y-2">
                   <h3 className="text-(length:--cl-font-caption) font-semibold uppercase tracking-wider text-(color:--cl-text-subtle)">
-                    字体家族 · Fonts
+                    {t('doc.fontsHeading')}
                   </h3>
                   <div className="grid grid-cols-1 gap-1.5">
                     {[
-                      { label: 'UI Sans', value: designSystem.fonts.ui },
-                      { label: 'Monospace', value: designSystem.fonts.mono },
+                      { id: 'ui', label: t('doc.fontUi'), value: designSystem.fonts.ui },
+                      { id: 'mono', label: t('doc.fontMono'), value: designSystem.fonts.mono },
                     ].map((f) => (
                       <button
-                        key={f.label}
+                        key={f.id}
                         type="button"
-                        onClick={() => copyText(`font-${f.label}`, f.value)}
+                        onClick={() => copyText(`font-${f.id}`, f.value)}
                         className="flex items-center justify-between rounded-(--cl-radius-control) border px-3 py-2 text-left transition border-(--cl-border) bg-(--cl-bg) hover:border-(--cl-border-strong)"
                       >
                         <div>
                           <div className="text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{f.label}</div>
                           <div className="font-mono text-(length:--cl-font-body) font-medium">{f.value}</div>
                         </div>
-                        {copiedKey === `font-${f.label}` ? (
+                        {copiedKey === `font-${f.id}` ? (
                           <Check className="h-3.5 w-3.5 text-(color:--cl-success-text)" />
                         ) : (
                           <Copy className="h-3.5 w-3.5 text-(color:--cl-text-subtle)" />
@@ -347,7 +352,7 @@ export function SpecDocDrawer({
               {designSystem.colors && designSystem.colors.length > 0 && (
                 <section className="space-y-2">
                   <h3 className="text-(length:--cl-font-caption) font-semibold uppercase tracking-wider text-(color:--cl-text-subtle)">
-                    颜色与表面层级 · Colors
+                    {t('doc.colorsHeading')}
                   </h3>
                   <div className="space-y-1.5">
                     {designSystem.colors.map((c) => (
@@ -361,13 +366,13 @@ export function SpecDocDrawer({
                               <span
                                 className="h-5 w-5 rounded-md border border-(--cl-border-strong) shadow-(--cl-shadow-small)"
                                 style={{ backgroundColor: c.light }}
-                                title={`Light: ${c.light}`}
+                                title={t('doc.colorLightTitle', { value: c.light })}
                               />
                               {c.dark && (
                                 <span
                                   className="h-5 w-5 rounded-md border border-(--cl-border-strong) shadow-(--cl-shadow-small)"
                                   style={{ backgroundColor: c.dark }}
-                                  title={`Dark: ${c.dark}`}
+                                  title={t('doc.colorDarkTitle', { value: c.dark })}
                                 />
                               )}
                             </div>
@@ -378,18 +383,18 @@ export function SpecDocDrawer({
                               type="button"
                               onClick={() => copyText(`c-l-${c.name}`, c.light)}
                               className="rounded bg-(--cl-hover) px-1.5 py-0.5 font-mono text-(length:--cl-font-caption) hover:bg-(--cl-hover)"
-                              title="点击复制浅色值"
+                              title={t('doc.copyLightTitle')}
                             >
-                              {copiedKey === `c-l-${c.name}` ? '已复制' : c.light}
+                              {copiedKey === `c-l-${c.name}` ? t('doc.copied') : c.light}
                             </button>
                             {c.dark && (
                               <button
                                 type="button"
                                 onClick={() => copyText(`c-d-${c.name}`, c.dark!)}
                                 className="rounded bg-(--cl-hover) px-1.5 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle) hover:bg-(--cl-hover)"
-                                title="点击复制深色值"
+                                title={t('doc.copyDarkTitle')}
                               >
-                                {copiedKey === `c-d-${c.name}` ? '已复制' : c.dark}
+                                {copiedKey === `c-d-${c.name}` ? t('doc.copied') : c.dark}
                               </button>
                             )}
                           </div>
@@ -405,35 +410,35 @@ export function SpecDocDrawer({
               {designSystem.typography && designSystem.typography.length > 0 && (
                 <section className="space-y-2">
                   <h3 className="text-(length:--cl-font-caption) font-semibold uppercase tracking-wider text-(color:--cl-text-subtle)">
-                    字号与字重标尺 · Typography
+                    {t('doc.typographyHeading')}
                   </h3>
                   <div className="space-y-2">
-                    {designSystem.typography.map((t) => (
+                    {designSystem.typography.map((type) => (
                       <div
-                        key={t.name}
+                        key={type.name}
                         className="rounded-(--cl-radius-window) border p-2.5 border-(--cl-border) bg-(--cl-bg)"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-(length:--cl-font-body) font-semibold">{t.name}</span>
+                          <span className="text-(length:--cl-font-body) font-semibold">{type.name}</span>
                           <button
                             type="button"
                             onClick={() =>
                               copyText(
-                                `ty-${t.name}`,
-                                `font-size: ${t.size}; font-weight: ${t.weight}; line-height: ${t.lineHeight};`
+                                `ty-${type.name}`,
+                                `font-size: ${type.size}; font-weight: ${type.weight}; line-height: ${type.lineHeight};`
                               )
                             }
                             className="rounded bg-(--cl-hover) px-1.5 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle) hover:bg-(--cl-hover)"
                           >
-                            {copiedKey === `ty-${t.name}`
-                              ? '已复制 CSS'
-                              : `${t.size} · ${t.weight} · LH ${t.lineHeight}`}
+                            {copiedKey === `ty-${type.name}`
+                              ? t('doc.typographyCopied')
+                              : t('doc.typographyMetrics', { size: type.size, weight: type.weight, lineHeight: type.lineHeight })}
                           </button>
                         </div>
                         <div className="mt-1 truncate font-mono text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
-                          {t.sample}
+                          {type.sample}
                         </div>
-                        <div className="mt-1 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{t.usage}</div>
+                        <div className="mt-1 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{type.usage}</div>
                       </div>
                     ))}
                   </div>
@@ -444,7 +449,7 @@ export function SpecDocDrawer({
               {designSystem.radii && designSystem.radii.length > 0 && (
                 <section className="space-y-2">
                   <h3 className="text-(length:--cl-font-caption) font-semibold uppercase tracking-wider text-(color:--cl-text-subtle)">
-                    圆角阶梯 · Border Radius
+                    {t('doc.radiiHeading')}
                   </h3>
                   <div className="grid grid-cols-2 gap-2">
                     {designSystem.radii.map((r) => (
@@ -460,7 +465,7 @@ export function SpecDocDrawer({
                         />
                         <div className="min-w-0">
                           <div className="font-mono text-(length:--cl-font-body) font-semibold">
-                            {copiedKey === `rad-${r.name}` ? '已复制' : r.value}
+                            {copiedKey === `rad-${r.name}` ? t('doc.copied') : r.value}
                           </div>
                           <div className="truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{r.name}</div>
                           <div className="mt-0.5 text-(length:--cl-font-caption) leading-snug text-(color:--cl-text-subtle)">{r.usage}</div>
@@ -475,7 +480,7 @@ export function SpecDocDrawer({
               {designSystem.spacing && designSystem.spacing.length > 0 && (
                 <section className="space-y-2">
                   <h3 className="text-(length:--cl-font-caption) font-semibold uppercase tracking-wider text-(color:--cl-text-subtle)">
-                    间距与尺寸 · Spacing
+                    {t('doc.spacingHeading')}
                   </h3>
                   <div className="space-y-1.5">
                     {designSystem.spacing.map((s) => (
@@ -489,7 +494,7 @@ export function SpecDocDrawer({
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-(length:--cl-font-caption) font-semibold">{s.name}</span>
                             <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-danger-text)">
-                              {copiedKey === `sp-${s.name}` ? '已复制' : s.value}
+                              {copiedKey === `sp-${s.name}` ? t('doc.copied') : s.value}
                             </span>
                           </div>
                           <div className="truncate text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{s.usage}</div>
@@ -510,7 +515,7 @@ export function SpecDocDrawer({
               {designSystem.principles && designSystem.principles.length > 0 && (
                 <section className="space-y-2">
                   <h3 className="text-(length:--cl-font-caption) font-semibold uppercase tracking-wider text-(color:--cl-text-subtle)">
-                    提炼规则 · Principles
+                    {t('doc.principlesHeading')}
                   </h3>
                   <ul className="space-y-1.5">
                     {designSystem.principles.map((p, idx) => (

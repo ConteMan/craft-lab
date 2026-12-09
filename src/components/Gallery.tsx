@@ -6,14 +6,16 @@ import {
   MessageSquare,
   Monitor,
   Moon,
-  Sparkles,
   Sun,
   Terminal,
   Wrench,
 } from 'lucide-react';
 import type { LoadedStudy, StudyKind } from '../types';
+import { useI18n } from '../lib/i18n';
 import { getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
+import { BrandLogo } from './BrandLogo';
+import { LocaleToggle } from './LocaleToggle';
 
 interface GalleryProps {
   studies: LoadedStudy[];
@@ -21,12 +23,13 @@ interface GalleryProps {
 }
 
 export function Gallery({ studies, onOpenStudy }: GalleryProps) {
+  const { t } = useI18n();
   const [filterKind, setFilterKind] = useState<'all' | StudyKind>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const { mode, resolved, cycleTheme } = useShellTheme();
   const ThemeIcon = mode === 'system' ? Monitor : mode === 'light' ? Sun : Moon;
-  const themeName = resolved === 'dark' ? '深色' : '浅色';
-  const themeLabel = `工作台主题：${mode === 'system' ? `跟随系统（${themeName}）` : themeName}`;
+  const themeName = t(resolved === 'dark' ? 'stage.themeDark' : 'stage.themeLight');
+  const themeLabel = t(mode === 'system' ? 'gallery.themeSystem' : 'gallery.themeExplicit', { theme: themeName });
 
   const totalPending = studies.reduce(
     (sum, s) => sum + s.initialAnnotations.filter((a) => a.status === 'pending').length,
@@ -58,29 +61,26 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
     <div className="flex min-h-screen flex-col bg-(--cl-bg) text-(color:--cl-text)">
       <header className="sticky top-0 z-20 border-b border-(--cl-border) bg-(--cl-bg)/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-6 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-(--cl-radius-control) bg-(--cl-inverse) text-(color:--cl-inverse-text) shadow-(--cl-shadow-small)">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <div>
-              <h1 className="text-(length:--cl-font-title) font-semibold tracking-tight text-(color:--cl-text)">
-                Craft Lab
-              </h1>
-              <p className="text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
-                外部产品拆解 · 自有项目诊断升级 · 多 Agent 协同工作台
-              </p>
-            </div>
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-[10px] text-(length:--cl-font-title) font-semibold tracking-tight text-(color:--cl-text)">
+              <BrandLogo size={26} className="shrink-0" />
+              {t('gallery.title')}
+            </h1>
+            <p className="text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
+              {t('gallery.subtitle')}
+            </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-2 text-(length:--cl-font-body) sm:gap-3">
             <div className="hidden items-center gap-1.5 rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-surface-solid) px-2.5 py-1.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle) md:flex">
               <Terminal className="h-3.5 w-3.5 text-(color:--cl-text-subtle)" />
-              <span>pnpm study:context &lt;slug&gt;</span>
+              <span>{t('gallery.cliHint')}</span>
             </div>
             {totalPending > 0 && (
               <div className="flex items-center gap-1.5 rounded-(--cl-radius-control) border border-(--cl-danger)/20 bg-(--cl-danger)/8 px-2.5 py-1.5 text-(length:--cl-font-body) font-medium text-(color:--cl-danger-text)">
                 <MessageSquare className="h-3.5 w-3.5" />
-                <span>{totalPending}<span className="sr-only sm:not-sr-only"> 条待处理批注</span></span>
+                <span className="sm:hidden" aria-hidden="true">{totalPending}</span>
+                <span className="sr-only sm:not-sr-only">{t('gallery.pendingCount', { count: totalPending })}</span>
               </div>
             )}
             <button
@@ -92,6 +92,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
             >
               <ThemeIcon size={15} strokeWidth={1.75} aria-hidden="true" />
             </button>
+            <LocaleToggle className="h-8" />
           </div>
         </div>
       </header>
@@ -102,9 +103,9 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
             {/* Kind switcher */}
             <div className="flex items-center gap-1 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-1 shadow-(--cl-shadow-small)">
               {[
-                { id: 'all' as const, label: `全部 (${studies.length})` },
-                { id: 'study' as const, label: `外部拆解 (${studyCount})` },
-                { id: 'upgrade' as const, label: `项目升级 (${upgradeCount})` },
+                { id: 'all' as const, label: t('gallery.allCount', { count: studies.length }) },
+                { id: 'study' as const, label: t('gallery.studyCount', { count: studyCount }) },
+                { id: 'upgrade' as const, label: t('gallery.upgradeCount', { count: upgradeCount }) },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -136,10 +137,10 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                       : 'text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)'
                   }`}
                 >
-                  全部状态
+                  {t('gallery.allStatuses')}
                 </button>
                 {dynamicStatuses.map((st) => {
-                  const meta = getStatusMeta(st);
+                  const meta = getStatusMeta(st, t);
                   return (
                     <button
                       key={st}
@@ -161,15 +162,15 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
           </div>
 
           <span className="text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
-            Skill: craft-lab · 任意 Agent 均可无缝读取上下文与批注
+            {t('gallery.agentHint')}
           </span>
         </div>
 
         {visible.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-(--cl-radius-panel) border border-dashed border-(--cl-border-strong) bg-(--cl-surface-solid) py-20 text-center">
-            <p className="text-(length:--cl-font-title) font-medium text-(color:--cl-text)">当前筛选下还没有案例</p>
+            <p className="text-(length:--cl-font-title) font-medium text-(color:--cl-text)">{t('gallery.emptyTitle')}</p>
             <p className="mt-1 font-mono text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
-              新建拆解：pnpm study:new &lt;slug&gt; ｜ 导入升级：pnpm study:new &lt;slug&gt; --kind=upgrade
+              {t('gallery.emptyHint')}
             </p>
           </div>
         ) : (
@@ -177,7 +178,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
             {visible.map((study) => {
               const { manifest, callouts, initialAnnotations } = study;
               const kind = manifest.kind || 'study';
-              const status = getStatusMeta(manifest.status);
+              const status = getStatusMeta(manifest.status, t);
               const pendingCount = initialAnnotations.filter((a) => a.status === 'pending').length;
 
               return (
@@ -210,7 +211,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                         }`}
                       >
                         {kind === 'upgrade' && <Wrench className="h-2.5 w-2.5" />}
-                        {kind === 'upgrade' ? '项目升级' : manifest.category}
+                        {kind === 'upgrade' ? t('gallery.upgradeBadge') : manifest.category}
                       </span>
                     </div>
 
@@ -247,11 +248,11 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                     <div className="flex items-center gap-3">
                       <span className="inline-flex items-center gap-1">
                         <Layers className="h-3.5 w-3.5" />
-                        {manifest.views.length} 视图 · {callouts.length} 标注
+                        {t('gallery.cardMeta', { views: manifest.views.length, callouts: callouts.length })}
                       </span>
                       {pendingCount > 0 && (
                         <span className="font-medium text-(color:--cl-danger-text)">
-                          {pendingCount} 待处理
+                          {t('gallery.cardPending', { count: pendingCount })}
                         </span>
                       )}
                     </div>
@@ -264,7 +265,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
         )}
       </main>
       <footer className="px-6 pb-4 text-center text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-        {`Craft Lab v${__CRAFT_LAB_VERSION__} · ${__CRAFT_LAB_COMMIT__}`}
+        {t('gallery.footer', { version: __CRAFT_LAB_VERSION__, commit: __CRAFT_LAB_COMMIT__ })}
       </footer>
     </div>
   );

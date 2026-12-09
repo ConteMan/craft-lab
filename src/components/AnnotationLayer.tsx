@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
+import { annotationTagKeys, useI18n } from '../lib/i18n';
 import type { AnnotationItem, AnnotationTag } from '../types';
 
-const TAG_META: Record<AnnotationTag, { label: string; color: string; bg: string }> = {
-  tweak: { label: '调整', color: 'text-(color:--cl-danger-text)', bg: 'bg-(--cl-danger)/10 border-(--cl-danger)/25' },
-  adopt: { label: '采纳', color: 'text-(color:--cl-success-text)', bg: 'bg-(--cl-success)/10 border-(--cl-success)/25' },
-  question: { label: '疑问', color: 'text-(color:--cl-warning-text)', bg: 'bg-(--cl-warning)/10 border-(--cl-warning)/25' },
-  pattern: { label: '沉淀模式', color: 'text-(color:--cl-accent-text)', bg: 'bg-(--cl-accent-soft) border-(--cl-accent)/25' },
+const TAG_META: Record<AnnotationTag, { color: string; bg: string }> = {
+  tweak: { color: 'text-(color:--cl-danger-text)', bg: 'bg-(--cl-danger)/10 border-(--cl-danger)/25' },
+  adopt: { color: 'text-(color:--cl-success-text)', bg: 'bg-(--cl-success)/10 border-(--cl-success)/25' },
+  question: { color: 'text-(color:--cl-warning-text)', bg: 'bg-(--cl-warning)/10 border-(--cl-warning)/25' },
+  pattern: { color: 'text-(color:--cl-accent-text)', bg: 'bg-(--cl-accent-soft) border-(--cl-accent)/25' },
 };
 
 function cssEscapeSimple(str: string): string {
@@ -147,6 +148,7 @@ export function AnnotationLayer({
   onToggleStatus,
   onDelete,
 }: AnnotationLayerProps) {
+  const { t } = useI18n();
   const [hoverBox, setHoverBox] = useState<{
     left: number;
     top: number;
@@ -543,14 +545,14 @@ export function AnnotationLayer({
                     <span
                       className={`rounded-md border px-1.5 py-0.5 text-(length:--cl-font-caption) font-medium ${meta.bg} ${meta.color}`}
                     >
-                      {meta.label}
+                      {t(annotationTagKeys[item.tag] ?? annotationTagKeys.tweak)}
                     </span>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => onToggleStatus(item)}
                         className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-success-text)"
-                        title={isResolved ? '重新打开' : '标记已处理'}
+                        title={t(isResolved ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}
                       >
                         <Check className="h-3.5 w-3.5" />
                       </button>
@@ -558,13 +560,14 @@ export function AnnotationLayer({
                         type="button"
                         onClick={() => onDelete(item.id)}
                         className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-danger-text)"
-                        title="删除批注"
+                        title={t('annotation.deleteTitle')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => onSelectId(null)}
+                        aria-label={t('app.close')}
                         className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
                       >
                         <X className="h-3.5 w-3.5" />
@@ -579,7 +582,7 @@ export function AnnotationLayer({
                   <p className="text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text)">{item.note}</p>
                   {item.resolution && (
                     <div className="mt-2 rounded-md bg-(--cl-success)/10 p-2 text-(length:--cl-font-caption) text-(color:--cl-success-text)">
-                      <span className="font-medium">处理结果：</span>
+                      <span className="font-medium">{t('annotation.resolutionPrefix')}</span>
                       {item.resolution}
                     </div>
                   )}
@@ -613,6 +616,7 @@ export function AnnotationLayer({
               <button
                 type="button"
                 onClick={() => setDraft(null)}
+                aria-label={t('app.close')}
                 className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
               >
                 <X className="h-3.5 w-3.5" />
@@ -633,7 +637,7 @@ export function AnnotationLayer({
                         : 'border-(--cl-border) text-(color:--cl-text-subtle) hover:bg-(--cl-bg)'
                     }`}
                   >
-                    {m.label}
+                    {t(annotationTagKeys[k])}
                   </button>
                 );
               })}
@@ -651,7 +655,7 @@ export function AnnotationLayer({
                   setDraft(null);
                 }
               }}
-              placeholder="写下你的批注（⌘+Enter 保存，自动写入 annotations.json）"
+              placeholder={t('annotation.notePlaceholder')}
               className="w-full resize-none rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg) p-2 text-(length:--cl-font-body) text-(color:--cl-text) outline-none focus:border-(--cl-accent) focus:bg-(--cl-surface-solid)"
             />
             <div className="mt-2 flex items-center justify-end gap-1.5">
@@ -660,7 +664,7 @@ export function AnnotationLayer({
                 onClick={() => setDraft(null)}
                 className="rounded-md px-2.5 py-1 text-(length:--cl-font-body) text-(color:--cl-text-subtle) hover:bg-(--cl-hover)"
               >
-                取消
+                {t('annotation.cancel')}
               </button>
               <button
                 type="button"
@@ -668,7 +672,7 @@ export function AnnotationLayer({
                 onClick={() => void handleSave()}
                 className="rounded-md bg-(--cl-inverse) px-3 py-1 text-(length:--cl-font-body) font-medium text-(color:--cl-inverse-text) hover:opacity-90 disabled:opacity-40"
               >
-                {saving ? '保存中…' : '保存批注'}
+                {t(saving ? 'annotation.saving' : 'annotation.save')}
               </button>
             </div>
           </div>

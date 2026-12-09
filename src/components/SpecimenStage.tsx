@@ -33,10 +33,13 @@ import type {
   StageMode,
   StudyStatus,
 } from '../types';
+import { annotationTagKeys, useI18n } from '../lib/i18n';
 import { getPresetsForKind, getStatusMeta, normalizeStatus } from '../lib/status';
 import { CalloutOverlay } from './CalloutOverlay';
 import { AnnotationLayer } from './AnnotationLayer';
 import { SpecDocDrawer } from './SpecDocDrawer';
+import { BrandLogo } from './BrandLogo';
+import { LocaleToggle } from './LocaleToggle';
 
 interface ShotFile {
   filename: string;
@@ -58,6 +61,7 @@ function clampZoom(z: number): number {
 }
 
 export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
+  const { t } = useI18n();
   const { manifest } = study;
 
   const [SpecimenComp, setSpecimenComp] = useState<ComponentType<SpecimenProps> | null>(null);
@@ -350,8 +354,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const pendingCount = annotations.filter((a) => a.status === 'pending').length;
   const isDarkCanvas = theme === 'dark';
   const studyKind = manifest.kind || 'study';
-  const statusPresets = useMemo(() => getPresetsForKind(studyKind), [studyKind]);
-  const currentStatusMeta = useMemo(() => getStatusMeta(status), [status]);
+  const statusPresets = getPresetsForKind(t, studyKind);
+  const currentStatusMeta = getStatusMeta(status, t);
 
   const activeViewDef = useMemo(
     () => manifest.views.find((v) => v.id === view),
@@ -575,7 +579,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     manifest.views.find((v) => v.id === view)?.label ?? view;
   const currentLayerLabel =
     activeLayer === 'all'
-      ? `全部标注 (${callouts.length})`
+      ? t('stage.allCalloutsCount', { count: callouts.length })
       : calloutLayers.find((l) => l.id === activeLayer)?.label ?? activeLayer;
 
   return (
@@ -585,32 +589,33 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       {/* Top minimal floating header */}
       <header
         data-floating-ui="true"
-        className="relative z-30 flex h-12 shrink-0 items-center justify-between border-b px-4 backdrop-blur-md border-(--cl-border) bg-(--cl-surface)"
+        className="relative z-30 flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b px-4 py-0.5 backdrop-blur-md sm:flex-nowrap border-(--cl-border) bg-(--cl-surface)"
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-(--cl-radius-control) px-2 py-1 text-(length:--cl-font-body) font-medium transition text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-(--cl-radius-control) px-2 py-1 text-(length:--cl-font-body) font-medium transition text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>画廊</span>
+            <BrandLogo size={18} className="shrink-0" />
+            <span>{t('stage.backGallery')}</span>
           </button>
           <span className="h-3.5 w-px bg-(--cl-border-strong)" />
 
-          <h1 className="text-(length:--cl-font-body) font-semibold tracking-tight">{manifest.title}</h1>
+          <h1 className="truncate text-(length:--cl-font-body) font-semibold tracking-tight">{manifest.title}</h1>
 
           {/* Interactive Status Switcher (persists to manifest.json) */}
           <div className="relative flex items-center">
             <button
               type="button"
               onClick={() => setStatusMenuOpen((v) => !v)}
-              className="inline-flex h-7 items-center gap-1.5 rounded-(--cl-radius-control) border px-2.5 text-(length:--cl-font-body) font-medium transition border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)"
-              title="切换研究阶段（自动写入 manifest.json）"
+              className="inline-flex h-7 max-w-36 items-center gap-1.5 rounded-(--cl-radius-control) border px-2.5 text-(length:--cl-font-body) font-medium transition border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)"
+              title={t('stage.statusSwitchTitle')}
             >
-              <span className={`h-1.5 w-1.5 rounded-full ${currentStatusMeta.dot}`} />
-              <span>{currentStatusMeta.label}</span>
-              <ChevronDown className="h-3 w-3 text-(color:--cl-text-subtle)" />
+              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${currentStatusMeta.dot}`} />
+              <span className="truncate">{currentStatusMeta.label}</span>
+              <ChevronDown className="h-3 w-3 shrink-0 text-(color:--cl-text-subtle)" />
             </button>
 
             {statusMenuOpen && (
@@ -618,7 +623,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 className="absolute left-0 top-8 z-50 w-76 rounded-(--cl-radius-window) border p-1.5 shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
               >
                 <div className="px-2.5 py-1.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle)">
-                  {studyKind === 'upgrade' ? '项目升级阶段' : '外部拆解阶段'}（支持自定义 · 写入 manifest.json）
+                  {t(studyKind === 'upgrade' ? 'stage.statusMenuUpgrade' : 'stage.statusMenuStudy')}
                 </div>
                 {statusPresets.map((opt) => {
                   const isCurrent = normalizeStatus(status) === opt.value;
@@ -659,7 +664,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     type="text"
                     value={customStatusInput}
                     onChange={(e) => setCustomStatusInput(e.target.value)}
-                    placeholder="输入自定义状态，回车保存…"
+                    placeholder={t('stage.statusCustomPlaceholder')}
                     className="flex-1 rounded-md border px-2 py-1 text-(length:--cl-font-caption) outline-none border-(--cl-border-strong) bg-(--cl-bg) placeholder:text-(color:--cl-text-subtle) focus:border-(--cl-accent)"
                   />
                   <button
@@ -667,14 +672,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     disabled={!customStatusInput.trim()}
                     className="rounded-md bg-(--cl-inverse) px-2 py-1 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text) disabled:opacity-35"
                   >
-                    设定
+                    {t('stage.statusApply')}
                   </button>
                 </form>
                 <div className="mt-1.5 border-t border-(--cl-border) px-2.5 py-1.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-                  进度：{shots.length > 0 ? '✓ 截图' : '○ 截图'} ·{' '}
-                  {callouts.length > 0 ? `✓ ${callouts.length} 标注` : '○ 标注'} ·{' '}
-                  {study.designSystem ? '✓ 设计系统' : '○ 设计系统'} ·{' '}
-                  {pendingCount === 0 ? '✓ 批注清零' : `${pendingCount} 待处理`}
+                  {t('stage.progressLabel')}{' '}
+                  {t(shots.length > 0 ? 'stage.progressShotsDone' : 'stage.progressShotsEmpty')} ·{' '}
+                  {t(callouts.length > 0 ? 'stage.progressCalloutsDone' : 'stage.progressCalloutsEmpty', { count: callouts.length })} ·{' '}
+                  {t(study.designSystem ? 'stage.progressSystemDone' : 'stage.progressSystemEmpty')} ·{' '}
+                  {t(pendingCount === 0 ? 'stage.progressInboxClear' : 'stage.progressInboxPending', { count: pendingCount })}
                 </div>
               </div>
             )}
@@ -689,14 +695,14 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 ? 'border-(--cl-danger)/40 bg-(--cl-danger)/12 text-(color:--cl-danger-text)'
                 : 'border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)'
             }`}
-            title="打开标注文档与设计系统规范 (快捷键 D)"
+            title={t('stage.docsOpenTitle')}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span>文档 · 规范</span>
+            <span className="whitespace-nowrap">{t('stage.docsButton')}</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {/* Width presets */}
           <div
             className="hidden h-7 items-center rounded-(--cl-radius-control) border p-0.5 text-(length:--cl-font-caption) lg:flex border-(--cl-border) bg-(--cl-surface)"
@@ -722,14 +728,14 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             type="button"
             onClick={() => setWindowFocused((v) => !v)}
             className="inline-flex h-7 items-center gap-1 rounded-(--cl-radius-control) border px-2 text-(length:--cl-font-body) transition border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)"
-            title="模拟 macOS 窗口激活 / 失焦态"
+            title={t('stage.focusToggleTitle')}
           >
             {windowFocused ? (
               <Eye className="h-3.5 w-3.5" />
             ) : (
               <EyeOff className="h-3.5 w-3.5 text-(color:--cl-text-subtle)" />
             )}
-            <span className="hidden sm:inline">{windowFocused ? '聚焦态' : '失焦态'}</span>
+            <span className="hidden sm:inline">{t(windowFocused ? 'stage.focused' : 'stage.blurred')}</span>
           </button>
 
           {/* Theme toggle */}
@@ -737,8 +743,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             type="button"
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             className="inline-flex h-7 w-7 items-center justify-center rounded-(--cl-radius-control) border transition border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)"
-            title="切换标本主题"
-            aria-label="切换标本主题"
+            title={t('stage.themeToggleTitle')}
+            aria-label={t('stage.themeToggleTitle')}
           >
             {isDarkCanvas ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
@@ -748,10 +754,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             type="button"
             onClick={() => void handleOpenDesign()}
             className="inline-flex h-7 items-center gap-1 rounded-(--cl-radius-control) border px-2 text-(length:--cl-font-body) transition border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)"
-            title="在 Finder / pen.dev 中打开设计目录"
+            title={t('stage.openDesignTitle')}
           >
             <FolderOpen className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">.pen</span>
+            <span className="hidden sm:inline">{t('stage.designLabel')}</span>
           </button>
 
           {/* Annotation drawer toggle */}
@@ -764,7 +770,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 : 'border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)'
             }`}
           >
-            <span>批注清单</span>
+            <span>{t('stage.inboxButton')}</span>
             <span
               className={`rounded-full px-1.5 py-0.2 text-(length:--cl-font-caption) ${
                 pendingCount > 0
@@ -775,6 +781,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               {pendingCount > 0 ? pendingCount : annotations.length}
             </span>
           </button>
+          <LocaleToggle className="h-7" />
         </div>
       </header>
 
@@ -807,7 +814,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 <div className="flex items-center justify-between px-1 text-(length:--cl-font-body)">
                   <span className="inline-flex items-center gap-1.5 font-medium text-(color:--cl-text-subtle)">
                     <ImageIcon className="h-3.5 w-3.5" />
-                    原版参考图
+                    {t('stage.referenceShot')}
                   </span>
                   <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                     {shots.find((s) => s.url === activeShotUrl)?.filename}
@@ -819,7 +826,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 >
                   <img
                     src={activeShotUrl}
-                    alt="Original reference screenshot"
+                    alt={t('stage.shotAlt')}
                     draggable={false}
                     className="block w-full select-none"
                   />
@@ -833,10 +840,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 <div className="flex items-center justify-between px-1 text-(length:--cl-font-body)">
                   <span className="inline-flex items-center gap-1.5 font-medium text-(color:--cl-text-subtle)">
                     <Columns2 className="h-3.5 w-3.5" />
-                    实时复刻
+                    {t('stage.liveReplica')}
                   </span>
                   <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-                    {windowWidth}px · {theme}
+                    {windowWidth}px · {t(isDarkCanvas ? 'stage.themeDark' : 'stage.themeLight')}
                   </span>
                 </div>
               )}
@@ -882,15 +889,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                               ? 'bg-(--cl-accent-soft) text-(color:--cl-accent-text)'
                               : 'hover:bg-(--cl-hover)'
                           }`}
-                          title="一键展开或还原整页高度"
+                          title={t('stage.expandPageTitle')}
                         >
-                          {fullPageHeight ? '还原高度' : '展开整页'}
+                          {t(fullPageHeight ? 'stage.restoreHeight' : 'stage.expandPage')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setIframeNonce((n) => n + 1)}
                           className="rounded p-1 hover:bg-(--cl-hover)"
-                          title="刷新实时预览"
+                          title={t('stage.refreshPreviewTitle')}
                         >
                           <RefreshCw className="h-3 w-3" />
                         </button>
@@ -919,7 +926,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                   </div>
                 ) : (
                   <div className="flex h-[620px] items-center justify-center text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
-                    加载复刻组件…
+                    {t('stage.loadingSpecimen')}
                   </div>
                 )}
 
@@ -927,7 +934,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 {mode === 'diff' && diffLayout !== 'side-by-side' && activeShotUrl && (
                   <img
                     src={activeShotUrl}
-                    alt="Reference screenshot"
+                    alt={t('stage.overlayAlt')}
                     draggable={false}
                     className="pointer-events-none absolute inset-0 z-25 h-full w-full object-contain object-top"
                     style={{
@@ -962,7 +969,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                   onPointerMove={handleHeightResizeMove}
                   onPointerUp={handleHeightResizeEnd}
                   onPointerCancel={handleHeightResizeEnd}
-                  title="上下拖拽自由拉伸窗口高度"
+                  title={t('stage.resizeHeightTitle')}
                   className="group relative -mt-1 flex h-4 cursor-ns-resize items-center justify-center"
                 >
                   <div
@@ -1016,16 +1023,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           className="fixed right-5 top-16 z-30 w-68 rounded-(--cl-radius-panel) border p-3.5 shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
         >
           <div className="mb-2.5 flex items-center justify-between text-(length:--cl-font-body) font-semibold">
-            <span>参考图对照</span>
+            <span>{t('stage.diffTitle')}</span>
             <ImageIcon className="h-3.5 w-3.5 text-(color:--cl-text-subtle)" />
           </div>
           {shots.length === 0 ? (
             <p className="text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text-subtle)">
-              将原软件截图放入{' '}
-              <code className="rounded bg-(--cl-hover) px-1 py-0.5 text-(length:--cl-font-caption)">
-                studies/{manifest.slug}/shots/
-              </code>{' '}
-              即可在此并排或叠加对照。
+              {t('stage.diffEmpty', { path: `studies/${manifest.slug}/shots/` })}
             </p>
           ) : (
             <div className="space-y-3">
@@ -1034,9 +1037,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               >
                 {(
                   [
-                    { id: 'side-by-side', label: '并排' },
-                    { id: 'overlay', label: '叠加' },
-                    { id: 'difference', label: '反差' },
+                    { id: 'side-by-side', label: t('stage.diffSideBySide') },
+                    { id: 'overlay', label: t('stage.diffOverlay') },
+                    { id: 'difference', label: t('stage.diffDifference') },
                   ] as const
                 ).map((opt) => (
                   <button
@@ -1069,7 +1072,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               {diffLayout !== 'side-by-side' && (
                 <div>
                   <div className="mb-1 flex justify-between text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-                    <span>叠加透明度</span>
+                    <span>{t('stage.diffOpacity')}</span>
                     <span className="font-mono">{Math.round(diffOpacity * 100)}%</span>
                   </div>
                   <input
@@ -1095,19 +1098,19 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           className="fixed right-5 top-16 z-30 w-68 rounded-(--cl-radius-panel) border p-3.5 shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
         >
           <div className="mb-3 flex items-center justify-between">
-            <span className="text-(length:--cl-font-body) font-semibold">实时参数实验台</span>
+            <span className="text-(length:--cl-font-body) font-semibold">{t('stage.benchTitle')}</span>
             <button
               type="button"
               onClick={() => setTokens(defaultTokens)}
               className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
             >
               <RotateCcw className="h-3 w-3" />
-              重置
+              {t('stage.benchReset')}
             </button>
           </div>
           {(manifest.tokens ?? []).length === 0 ? (
             <p className="text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
-              在 manifest.json 的 tokens 中添加滑块定义即可实时调参。
+              {t('stage.benchEmpty')}
             </p>
           ) : (
             <div className="space-y-3">
@@ -1152,14 +1155,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         >
           <div className="flex items-center justify-between border-b border-(--cl-border) px-4 py-3">
             <div>
-              <div className="text-(length:--cl-font-body) font-semibold">批注收件箱</div>
+              <div className="text-(length:--cl-font-body) font-semibold">{t('stage.inboxTitle')}</div>
               <div className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-                pnpm study:inbox 供 Agent 读取
+                {t('stage.inboxCliHint')}
               </div>
             </div>
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
+              aria-label={t('app.close')}
               className="rounded-md p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
             >
               <X className="h-4 w-4" />
@@ -1168,7 +1172,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <div className="flex-1 space-y-2 overflow-y-auto p-3">
             {annotations.length === 0 ? (
               <div className="py-12 text-center text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
-                切换到底栏「批注」模式，点击活界面任意区域即可留下批注。
+                {t('stage.inboxEmpty')}
               </div>
             ) : (
               annotations.map((ann, idx) => (
@@ -1195,7 +1199,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                       </span>
                       <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{ann.view}</span>
                     </div>
-                    <span className="text-(color:--cl-text-subtle)">{ann.tag}</span>
+                    <span className="text-(color:--cl-text-subtle)">{t(annotationTagKeys[ann.tag] ?? annotationTagKeys.tweak)}</span>
                   </div>
                   <p className="text-(length:--cl-font-body) leading-relaxed">{ann.note}</p>
                 </div>
@@ -1212,7 +1216,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       >
         <div
           onClick={() => fitToScreen()}
-          title="点击自适应居中 (快捷键 F)"
+          title={t('stage.minimapFitTitle')}
           className="relative h-[68px] w-[112px] cursor-pointer overflow-hidden border-b border-(--cl-border) bg-(--cl-info)/8"
         >
           <div
@@ -1238,7 +1242,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             type="button"
             onClick={() => setZoom((z) => clampZoom(z - 0.1))}
             className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-            title="缩小 (⌘-)"
+            title={t('stage.zoomOutTitle')}
           >
             <Minus className="h-3 w-3" />
           </button>
@@ -1249,7 +1253,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               setPan({ x: 0, y: 0 });
             }}
             className="rounded px-1 font-mono font-medium text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-            title="重置为 100% (⌘0)"
+            title={t('stage.zoomResetTitle')}
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -1257,7 +1261,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             type="button"
             onClick={() => setZoom((z) => clampZoom(z + 0.1))}
             className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-            title="放大 (⌘+)"
+            title={t('stage.zoomInTitle')}
           >
             <Plus className="h-3 w-3" />
           </button>
@@ -1265,7 +1269,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             type="button"
             onClick={() => fitToScreen()}
             className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-            title="自适应画布 (F)"
+            title={t('stage.zoomFitTitle')}
           >
             <Maximize className="h-3 w-3" />
           </button>
@@ -1298,7 +1302,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                           : 'bg-(--cl-hover) hover:bg-(--cl-bg)'
                       }`}
                     >
-                      <span className="text-(color:--cl-text-subtle)">视图</span>
+                      <span className="text-(color:--cl-text-subtle)">{t('stage.dockViews')}</span>
                       <span>{currentViewLabel}</span>
                       <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                         ({manifest.views.length})
@@ -1369,7 +1373,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                             : 'bg-(--cl-hover) hover:bg-(--cl-bg)'
                         }`}
                       >
-                        <span className="text-(color:--cl-text-subtle)">标注</span>
+                        <span className="text-(color:--cl-text-subtle)">{t('stage.dockCallouts')}</span>
                         <span>{currentLayerLabel}</span>
                         <ChevronDown className="h-3 w-3 text-(color:--cl-text-subtle)" />
                       </button>
@@ -1390,7 +1394,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                                 : 'text-(color:--cl-text-subtle) hover:bg-(--cl-hover)'
                             }`}
                           >
-                            <span>全部标注 ({callouts.length})</span>
+                            <span>{t('stage.allCalloutsCount', { count: callouts.length })}</span>
                             {activeLayer === 'all' && <Check className="h-3.5 w-3.5" />}
                           </button>
                           {calloutLayers.map((l) => {
@@ -1428,7 +1432,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                             : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
                         }`}
                       >
-                        全部标注
+                        {t('stage.allCallouts')}
                       </button>
                       {calloutLayers.map((l) => (
                         <button
@@ -1454,11 +1458,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           {/* Bottom primary row: 5 stage modes */}
           <div className="flex items-center gap-1">
             {[
-              { id: 'interact' as const, label: '交互', icon: MousePointer2, keyHint: '1' },
-              { id: 'spec' as const, label: '拆解', icon: Layers, keyHint: '2' },
-              { id: 'annotate' as const, label: '批注', icon: MessageSquarePlus, keyHint: '3' },
-              { id: 'diff' as const, label: '对照', icon: ImageIcon, keyHint: '4' },
-              { id: 'bench' as const, label: '调参', icon: Sliders, keyHint: '5' },
+              { id: 'interact' as const, label: t('stage.modeInteract'), icon: MousePointer2, keyHint: t('stage.modeKeyInteract') },
+              { id: 'spec' as const, label: t('stage.modeSpec'), icon: Layers, keyHint: t('stage.modeKeySpec') },
+              { id: 'annotate' as const, label: t('stage.modeAnnotate'), icon: MessageSquarePlus, keyHint: t('stage.modeKeyAnnotate') },
+              { id: 'diff' as const, label: t('stage.modeDiff'), icon: ImageIcon, keyHint: t('stage.modeKeyDiff') },
+              { id: 'bench' as const, label: t('stage.modeBench'), icon: Sliders, keyHint: t('stage.modeKeyBench') },
             ].map((item) => {
               const Icon = item.icon;
               const isOn = mode === item.id;
