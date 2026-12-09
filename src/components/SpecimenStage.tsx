@@ -580,62 +580,44 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   return (
     <div
-      className={`relative flex h-screen flex-col overflow-hidden transition-colors duration-200 ${
-        isDarkCanvas ? 'studio-canvas-dark text-zinc-100' : 'studio-canvas text-zinc-900'
-      }`}
+      className="relative flex h-screen flex-col overflow-hidden transition-colors duration-200 studio-canvas"
     >
       {/* Top minimal floating header */}
       <header
         data-floating-ui="true"
-        className={`relative z-30 flex h-12 shrink-0 items-center justify-between border-b px-4 backdrop-blur-md ${
-          isDarkCanvas
-            ? 'border-white/[0.07] bg-[#0e1013]/85'
-            : 'border-zinc-900/[0.07] bg-[#f1f2f4]/85'
-        }`}
+        className="relative z-30 flex h-12 shrink-0 items-center justify-between border-b px-4 backdrop-blur-md border-(--cl-border) bg-(--cl-surface)"
       >
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onBack}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-medium transition ${
-              isDarkCanvas
-                ? 'text-zinc-400 hover:bg-white/[0.07] hover:text-zinc-100'
-                : 'text-zinc-600 hover:bg-zinc-900/[0.06] hover:text-zinc-900'
-            }`}
+            className="inline-flex items-center gap-1.5 rounded-(--cl-radius-control) px-2 py-1 text-(length:--cl-font-body) font-medium transition text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>画廊</span>
           </button>
-          <span className="h-3.5 w-px bg-current opacity-15" />
+          <span className="h-3.5 w-px bg-(--cl-border-strong)" />
 
-          <h1 className="text-[13.5px] font-semibold tracking-tight">{manifest.title}</h1>
+          <h1 className="text-(length:--cl-font-body) font-semibold tracking-tight">{manifest.title}</h1>
 
           {/* Interactive Status Switcher (persists to manifest.json) */}
           <div className="relative flex items-center">
             <button
               type="button"
               onClick={() => setStatusMenuOpen((v) => !v)}
-              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition ${
-                isDarkCanvas
-                  ? 'border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10'
-                  : 'border-zinc-900/10 bg-white/80 text-zinc-700 hover:bg-white'
-              }`}
+              className="inline-flex h-7 items-center gap-1.5 rounded-(--cl-radius-control) border px-2.5 text-(length:--cl-font-body) font-medium transition border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)"
               title="切换研究阶段（自动写入 manifest.json）"
             >
               <span className={`h-1.5 w-1.5 rounded-full ${currentStatusMeta.dot}`} />
               <span>{currentStatusMeta.label}</span>
-              <ChevronDown className="h-3 w-3 opacity-50" />
+              <ChevronDown className="h-3 w-3 text-(color:--cl-text-subtle)" />
             </button>
 
             {statusMenuOpen && (
               <div
-                className={`absolute left-0 top-8 z-50 w-76 rounded-xl border p-1.5 shadow-2xl backdrop-blur-xl ${
-                  isDarkCanvas
-                    ? 'border-white/12 bg-zinc-900/96 text-zinc-100'
-                    : 'border-zinc-900/10 bg-white/98 text-zinc-900'
-                }`}
+                className="absolute left-0 top-8 z-50 w-76 rounded-(--cl-radius-window) border p-1.5 shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
               >
-                <div className="px-2.5 py-1.5 text-[10.5px] font-medium opacity-50">
+                <div className="px-2.5 py-1.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle)">
                   {studyKind === 'upgrade' ? '项目升级阶段' : '外部拆解阶段'}（支持自定义 · 写入 manifest.json）
                 </div>
                 {statusPresets.map((opt) => {
@@ -645,21 +627,19 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                       key={opt.value}
                       type="button"
                       onClick={() => void handleChangeStatus(opt.value)}
-                      className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition ${
+                      className={`flex w-full items-start gap-2.5 rounded-(--cl-radius-control) px-2.5 py-1.5 text-left transition ${
                         isCurrent
-                          ? isDarkCanvas
-                            ? 'bg-white/10'
-                            : 'bg-zinc-100'
-                          : 'hover:bg-current/[0.05]'
+                          ? 'bg-(--cl-hover)'
+                          : 'hover:bg-(--cl-hover)'
                       }`}
                     >
                       <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${opt.dot}`} />
                       <div className="flex-1">
-                        <div className="flex items-center justify-between text-[12px] font-semibold">
+                        <div className="flex items-center justify-between text-(length:--cl-font-body) font-semibold">
                           <span>{opt.label}</span>
-                          {isCurrent && <Check className="h-3.5 w-3.5 text-emerald-500" />}
+                          {isCurrent && <Check className="h-3.5 w-3.5 text-(color:--cl-success-text)" />}
                         </div>
-                        <p className="mt-0.5 text-[10.5px] leading-snug opacity-60">{opt.desc}</p>
+                        <p className="mt-0.5 text-(length:--cl-font-caption) leading-snug text-(color:--cl-text-subtle)">{opt.desc}</p>
                       </div>
                     </button>
                   );
@@ -673,28 +653,24 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     setCustomStatusInput('');
                     void handleChangeStatus(trimmed);
                   }}
-                  className="mt-1.5 flex items-center gap-1.5 border-t border-current/10 px-2 pt-2"
+                  className="mt-1.5 flex items-center gap-1.5 border-t border-(--cl-border) px-2 pt-2"
                 >
                   <input
                     type="text"
                     value={customStatusInput}
                     onChange={(e) => setCustomStatusInput(e.target.value)}
                     placeholder="输入自定义状态，回车保存…"
-                    className={`flex-1 rounded-md border px-2 py-1 text-[11px] outline-none ${
-                      isDarkCanvas
-                        ? 'border-white/15 bg-white/[0.05] text-white placeholder:text-zinc-500 focus:border-indigo-400'
-                        : 'border-zinc-200 bg-zinc-50 text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500'
-                    }`}
+                    className="flex-1 rounded-md border px-2 py-1 text-(length:--cl-font-caption) outline-none border-(--cl-border-strong) bg-(--cl-bg) placeholder:text-(color:--cl-text-subtle) focus:border-(--cl-accent)"
                   />
                   <button
                     type="submit"
                     disabled={!customStatusInput.trim()}
-                    className="rounded-md bg-zinc-900 px-2 py-1 text-[10.5px] font-medium text-white disabled:opacity-35 dark:bg-white dark:text-zinc-950"
+                    className="rounded-md bg-(--cl-inverse) px-2 py-1 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text) disabled:opacity-35"
                   >
                     设定
                   </button>
                 </form>
-                <div className="mt-1.5 border-t border-current/10 px-2.5 py-1.5 font-mono text-[10px] opacity-55">
+                <div className="mt-1.5 border-t border-(--cl-border) px-2.5 py-1.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                   进度：{shots.length > 0 ? '✓ 截图' : '○ 截图'} ·{' '}
                   {callouts.length > 0 ? `✓ ${callouts.length} 标注` : '○ 标注'} ·{' '}
                   {study.designSystem ? '✓ 设计系统' : '○ 设计系统'} ·{' '}
@@ -708,12 +684,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <button
             type="button"
             onClick={() => setDocDrawerOpen((v) => !v)}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition ${
+            className={`inline-flex h-7 items-center gap-1.5 rounded-(--cl-radius-control) border px-2.5 text-(length:--cl-font-body) font-medium transition ${
               docDrawerOpen
-                ? 'border-rose-500/40 bg-rose-500/12 text-rose-500'
-                : isDarkCanvas
-                  ? 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10'
-                  : 'border-zinc-900/10 bg-white/80 text-zinc-700 hover:bg-white'
+                ? 'border-(--cl-danger)/40 bg-(--cl-danger)/12 text-(color:--cl-danger-text)'
+                : 'border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)'
             }`}
             title="打开标注文档与设计系统规范 (快捷键 D)"
           >
@@ -725,9 +699,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         <div className="flex items-center gap-1.5">
           {/* Width presets */}
           <div
-            className={`hidden h-7 items-center rounded-lg border p-0.5 text-[11px] lg:flex ${
-              isDarkCanvas ? 'border-white/10 bg-white/[0.04]' : 'border-zinc-900/10 bg-white/70'
-            }`}
+            className="hidden h-7 items-center rounded-(--cl-radius-control) border p-0.5 text-(length:--cl-font-caption) lg:flex border-(--cl-border) bg-(--cl-surface)"
           >
             {[920, 1080, 1220].map((w) => (
               <button
@@ -736,10 +708,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 onClick={() => setWindowWidth(w)}
                 className={`flex h-full items-center rounded-md px-2 font-mono transition ${
                   windowWidth === w
-                    ? isDarkCanvas
-                      ? 'bg-white/15 text-white'
-                      : 'bg-zinc-900 text-white'
-                    : 'opacity-55 hover:opacity-100'
+                    ? 'bg-(--cl-inverse) text-(color:--cl-inverse-text)'
+                    : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
                 }`}
               >
                 {w}
@@ -751,17 +721,13 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <button
             type="button"
             onClick={() => setWindowFocused((v) => !v)}
-            className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11.5px] transition ${
-              isDarkCanvas
-                ? 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10'
-                : 'border-zinc-900/10 bg-white/80 text-zinc-700 hover:bg-white'
-            }`}
+            className="inline-flex h-7 items-center gap-1 rounded-(--cl-radius-control) border px-2 text-(length:--cl-font-body) transition border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)"
             title="模拟 macOS 窗口激活 / 失焦态"
           >
             {windowFocused ? (
               <Eye className="h-3.5 w-3.5" />
             ) : (
-              <EyeOff className="h-3.5 w-3.5 opacity-60" />
+              <EyeOff className="h-3.5 w-3.5 text-(color:--cl-text-subtle)" />
             )}
             <span className="hidden sm:inline">{windowFocused ? '聚焦态' : '失焦态'}</span>
           </button>
@@ -770,12 +736,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <button
             type="button"
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${
-              isDarkCanvas
-                ? 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10'
-                : 'border-zinc-900/10 bg-white/80 text-zinc-700 hover:bg-white'
-            }`}
-            title="切换深浅色"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-(--cl-radius-control) border transition border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)"
+            title="切换标本主题"
+            aria-label="切换标本主题"
           >
             {isDarkCanvas ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
@@ -784,11 +747,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <button
             type="button"
             onClick={() => void handleOpenDesign()}
-            className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11.5px] transition ${
-              isDarkCanvas
-                ? 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10'
-                : 'border-zinc-900/10 bg-white/80 text-zinc-700 hover:bg-white'
-            }`}
+            className="inline-flex h-7 items-center gap-1 rounded-(--cl-radius-control) border px-2 text-(length:--cl-font-body) transition border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)"
             title="在 Finder / pen.dev 中打开设计目录"
           >
             <FolderOpen className="h-3.5 w-3.5" />
@@ -799,22 +758,18 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <button
             type="button"
             onClick={() => setDrawerOpen((v) => !v)}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition ${
+            className={`inline-flex h-7 items-center gap-1.5 rounded-(--cl-radius-control) border px-2.5 text-(length:--cl-font-body) font-medium transition ${
               drawerOpen
-                ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-400'
-                : isDarkCanvas
-                  ? 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10'
-                  : 'border-zinc-900/10 bg-white/80 text-zinc-700 hover:bg-white'
+                ? 'border-(--cl-accent)/40 bg-(--cl-accent-soft) text-(color:--cl-accent-text)'
+                : 'border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) hover:bg-(--cl-bg) hover:text-(color:--cl-text)'
             }`}
           >
             <span>批注清单</span>
             <span
-              className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+              className={`rounded-full px-1.5 py-0.2 text-(length:--cl-font-caption) ${
                 pendingCount > 0
-                  ? 'bg-rose-500 text-white'
-                  : isDarkCanvas
-                    ? 'bg-white/10 text-zinc-400'
-                    : 'bg-zinc-200 text-zinc-600'
+                  ? 'bg-(--cl-danger-text) text-(color:--cl-inverse-text)'
+                  : 'bg-(--cl-hover) text-(color:--cl-text-subtle)'
               }`}
             >
               {pendingCount > 0 ? pendingCount : annotations.length}
@@ -849,21 +804,17 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             {/* Side-by-Side Reference Screenshot Card */}
             {isSideBySide && (
               <div data-specimen-frame="true" className="flex cursor-default flex-col gap-2.5">
-                <div className="flex items-center justify-between px-1 text-[12px]">
-                  <span className="inline-flex items-center gap-1.5 font-medium opacity-75">
+                <div className="flex items-center justify-between px-1 text-(length:--cl-font-body)">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-(color:--cl-text-subtle)">
                     <ImageIcon className="h-3.5 w-3.5" />
                     原版参考图
                   </span>
-                  <span className="font-mono text-[11px] opacity-45">
+                  <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                     {shots.find((s) => s.url === activeShotUrl)?.filename}
                   </span>
                 </div>
                 <div
-                  className={`overflow-hidden rounded-xl ${
-                    isDarkCanvas
-                      ? 'ring-1 ring-white/[0.12] shadow-[0_28px_80px_-16px_rgba(0,0,0,0.75)]'
-                      : 'ring-1 ring-zinc-900/[0.10] shadow-[0_24px_64px_-16px_rgba(15,23,42,0.18)]'
-                  }`}
+                  className="overflow-hidden rounded-(--cl-radius-window) ring-1 ring-(--cl-border) shadow-(--cl-shadow-window)"
                   style={{ width: windowWidth }}
                 >
                   <img
@@ -879,12 +830,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             {/* Live Specimen Window Column */}
             <div className="flex flex-col gap-2.5">
               {isSideBySide && (
-                <div className="flex items-center justify-between px-1 text-[12px]">
-                  <span className="inline-flex items-center gap-1.5 font-medium opacity-75">
+                <div className="flex items-center justify-between px-1 text-(length:--cl-font-body)">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-(color:--cl-text-subtle)">
                     <Columns2 className="h-3.5 w-3.5" />
                     实时复刻
                   </span>
-                  <span className="font-mono text-[11px] opacity-45">
+                  <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                     {windowWidth}px · {theme}
                   </span>
                 </div>
@@ -893,26 +844,18 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               <div
                 ref={windowRef}
                 data-specimen-frame="true"
-                className={`relative overflow-hidden rounded-xl transition-shadow duration-200 ${
+                className={`relative overflow-hidden rounded-(--cl-radius-window) transition-shadow duration-200 ${
                   spacePressed ? 'pointer-events-none' : 'cursor-default'
-                } ${
-                  isDarkCanvas
-                    ? 'ring-1 ring-white/[0.12] shadow-[0_28px_80px_-16px_rgba(0,0,0,0.75)]'
-                    : 'ring-1 ring-zinc-900/[0.10] shadow-[0_24px_64px_-16px_rgba(15,23,42,0.18)]'
-                }`}
+                } ring-1 ring-(--cl-border) shadow-(--cl-shadow-window)`}
                 style={{ width: windowWidth }}
               >
                 {activeLiveUrl ? (
                   <div
-                    className="flex flex-col bg-white dark:bg-zinc-950"
+                    className="flex flex-col bg-(--cl-surface-solid)"
                     style={{ height: windowHeight }}
                   >
                     <div
-                      className={`flex h-8 shrink-0 items-center justify-between border-b px-3 text-[11px] ${
-                        isDarkCanvas
-                          ? 'border-white/10 bg-zinc-900 text-zinc-400'
-                          : 'border-zinc-200 bg-zinc-100/80 text-zinc-500'
-                      }`}
+                      className="flex h-8 shrink-0 items-center justify-between border-b px-3 text-(length:--cl-font-caption) border-(--cl-border) bg-(--cl-surface-solid) text-(color:--cl-text-subtle)"
                     >
                       <div className="flex items-center gap-2 font-mono">
                         {liveFavicon ? (
@@ -923,10 +866,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                             className="h-3.5 w-3.5 shrink-0 rounded-[2px] object-contain"
                           />
                         ) : (
-                          <Globe className="h-3 w-3 text-emerald-500" />
+                          <Globe className="h-3 w-3 text-(color:--cl-success-text)" />
                         )}
                         <span>{activeLiveUrl}</span>
-                        <span className="opacity-45">
+                        <span className="text-(color:--cl-text-subtle)">
                           {windowWidth}×{windowHeight}
                         </span>
                       </div>
@@ -934,10 +877,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                         <button
                           type="button"
                           onClick={handleToggleFullPageHeight}
-                          className={`rounded px-1.5 py-0.5 text-[10.5px] font-medium transition ${
+                          className={`rounded px-1.5 py-0.5 text-(length:--cl-font-caption) font-medium transition ${
                             fullPageHeight
-                              ? 'bg-indigo-500/15 text-indigo-500'
-                              : 'hover:bg-current/10'
+                              ? 'bg-(--cl-accent-soft) text-(color:--cl-accent-text)'
+                              : 'hover:bg-(--cl-hover)'
                           }`}
                           title="一键展开或还原整页高度"
                         >
@@ -946,7 +889,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                         <button
                           type="button"
                           onClick={() => setIframeNonce((n) => n + 1)}
-                          className="rounded p-1 hover:bg-current/10"
+                          className="rounded p-1 hover:bg-(--cl-hover)"
                           title="刷新实时预览"
                         >
                           <RefreshCw className="h-3 w-3" />
@@ -955,6 +898,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     </div>
                     <iframe
                       ref={iframeRef}
+                      data-live-specimen
                       key={`${proxiedLiveUrl}-${iframeNonce}`}
                       src={proxiedLiveUrl}
                       onLoad={handleIframeLoad}
@@ -965,14 +909,16 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     />
                   </div>
                 ) : SpecimenComp ? (
-                  <SpecimenComp
-                    view={view}
-                    theme={theme}
-                    tokens={tokens}
-                    windowFocused={windowFocused}
-                  />
+                  <div data-specimen-content={theme}>
+                    <SpecimenComp
+                      view={view}
+                      theme={theme}
+                      tokens={tokens}
+                      windowFocused={windowFocused}
+                    />
+                  </div>
                 ) : (
-                  <div className="flex h-[620px] items-center justify-center text-xs opacity-50">
+                  <div className="flex h-[620px] items-center justify-center text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
                     加载复刻组件…
                   </div>
                 )}
@@ -1022,14 +968,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                   <div
                     className={`h-1 w-16 rounded-full transition-all ${
                       isResizingHeight
-                        ? 'w-28 bg-indigo-500'
-                        : isDarkCanvas
-                          ? 'bg-white/20 group-hover:w-24 group-hover:bg-white/45'
-                          : 'bg-zinc-900/15 group-hover:w-24 group-hover:bg-zinc-900/35'
+                        ? 'w-28 bg-(--cl-accent)'
+                        : 'bg-(--cl-border-strong) group-hover:w-24 group-hover:bg-(--cl-text-faint)'
                     }`}
                   />
                   {isResizingHeight && (
-                    <span className="absolute top-4 rounded-md bg-zinc-900 px-2 py-0.5 font-mono text-[10.5px] text-white shadow-md">
+                    <span className="absolute top-4 rounded-md bg-(--cl-inverse) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)">
                       {windowWidth} × {windowHeight}px
                     </span>
                   )}
@@ -1047,8 +991,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 activeId={hoverCalloutId}
                 onHoverId={setHoverCalloutId}
                 onUpdateCallout={handleUpdateCallout}
-                isDarkCanvas={isDarkCanvas}
-                zoom={zoom}
+                                zoom={zoom}
               />
             )}
           </div>
@@ -1062,8 +1005,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         studyTitle={manifest.title}
         callouts={callouts}
         designSystem={study.designSystem}
-        isDarkCanvas={isDarkCanvas}
-        onFocusCallout={handleFocusCalloutFromDoc}
+                onFocusCallout={handleFocusCalloutFromDoc}
         onUpdateCallout={handleUpdateCallout}
       />
 
@@ -1071,20 +1013,16 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       {mode === 'diff' && (
         <div
           data-floating-ui="true"
-          className={`fixed right-5 top-16 z-30 w-68 rounded-2xl border p-3.5 shadow-xl backdrop-blur-xl ${
-            isDarkCanvas
-              ? 'border-white/12 bg-zinc-900/90 text-zinc-100'
-              : 'border-zinc-900/10 bg-white/92 text-zinc-800'
-          }`}
+          className="fixed right-5 top-16 z-30 w-68 rounded-(--cl-radius-panel) border p-3.5 shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
         >
-          <div className="mb-2.5 flex items-center justify-between text-[12px] font-semibold">
+          <div className="mb-2.5 flex items-center justify-between text-(length:--cl-font-body) font-semibold">
             <span>参考图对照</span>
-            <ImageIcon className="h-3.5 w-3.5 opacity-60" />
+            <ImageIcon className="h-3.5 w-3.5 text-(color:--cl-text-subtle)" />
           </div>
           {shots.length === 0 ? (
-            <p className="text-[11.5px] leading-relaxed opacity-60">
+            <p className="text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text-subtle)">
               将原软件截图放入{' '}
-              <code className="rounded bg-current/10 px-1 py-0.5 text-[10.5px]">
+              <code className="rounded bg-(--cl-hover) px-1 py-0.5 text-(length:--cl-font-caption)">
                 studies/{manifest.slug}/shots/
               </code>{' '}
               即可在此并排或叠加对照。
@@ -1092,11 +1030,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           ) : (
             <div className="space-y-3">
               <div
-                className={`grid grid-cols-3 gap-1 rounded-lg border p-0.5 text-[11px] font-medium ${
-                  isDarkCanvas
-                    ? 'border-white/10 bg-white/[0.04]'
-                    : 'border-zinc-900/10 bg-zinc-100/80'
-                }`}
+                className="grid grid-cols-3 gap-1 rounded-(--cl-radius-control) border p-0.5 text-(length:--cl-font-caption) font-medium border-(--cl-border) bg-(--cl-surface)"
               >
                 {(
                   [
@@ -1111,10 +1045,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     onClick={() => setDiffLayout(opt.id)}
                     className={`rounded-md py-1 transition ${
                       diffLayout === opt.id
-                        ? isDarkCanvas
-                          ? 'bg-white text-zinc-950 shadow-xs'
-                          : 'bg-white text-zinc-900 shadow-xs'
-                        : 'opacity-60 hover:opacity-100'
+                        ? 'bg-(--cl-inverse) text-(color:--cl-inverse-text) shadow-(--cl-shadow-small)'
+                        : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
                     }`}
                   >
                     {opt.label}
@@ -1125,10 +1057,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               <select
                 value={activeShotUrl}
                 onChange={(e) => setActiveShotUrl(e.target.value)}
-                className="w-full rounded-lg border border-current/15 bg-transparent px-2 py-1 text-[11.5px]"
+                className="w-full rounded-(--cl-radius-control) border border-(--cl-border-strong) bg-transparent px-2 py-1 text-(length:--cl-font-body)"
               >
                 {shots.map((s) => (
-                  <option key={s.filename} value={s.url} className="text-zinc-900">
+                  <option key={s.filename} value={s.url} className="text-(color:--cl-text)">
                     {s.filename}
                   </option>
                 ))}
@@ -1136,7 +1068,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
               {diffLayout !== 'side-by-side' && (
                 <div>
-                  <div className="mb-1 flex justify-between text-[11px] opacity-70">
+                  <div className="mb-1 flex justify-between text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                     <span>叠加透明度</span>
                     <span className="font-mono">{Math.round(diffOpacity * 100)}%</span>
                   </div>
@@ -1147,7 +1079,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     step={0.05}
                     value={diffOpacity}
                     onChange={(e) => setDiffOpacity(Number(e.target.value))}
-                    className="w-full accent-indigo-500"
+                    className="w-full accent-(--cl-accent)"
                   />
                 </div>
               )}
@@ -1160,25 +1092,21 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       {mode === 'bench' && (
         <div
           data-floating-ui="true"
-          className={`fixed right-5 top-16 z-30 w-68 rounded-2xl border p-3.5 shadow-xl backdrop-blur-xl ${
-            isDarkCanvas
-              ? 'border-white/12 bg-zinc-900/90 text-zinc-100'
-              : 'border-zinc-900/10 bg-white/92 text-zinc-800'
-          }`}
+          className="fixed right-5 top-16 z-30 w-68 rounded-(--cl-radius-panel) border p-3.5 shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
         >
           <div className="mb-3 flex items-center justify-between">
-            <span className="text-[12px] font-semibold">实时参数实验台</span>
+            <span className="text-(length:--cl-font-body) font-semibold">实时参数实验台</span>
             <button
               type="button"
               onClick={() => setTokens(defaultTokens)}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] opacity-60 hover:bg-current/10 hover:opacity-100"
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
             >
               <RotateCcw className="h-3 w-3" />
               重置
             </button>
           </div>
           {(manifest.tokens ?? []).length === 0 ? (
-            <p className="text-[11.5px] opacity-60">
+            <p className="text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
               在 manifest.json 的 tokens 中添加滑块定义即可实时调参。
             </p>
           ) : (
@@ -1187,9 +1115,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 const val = tokens[ctrl.key] ?? ctrl.defaultValue;
                 return (
                   <div key={ctrl.key}>
-                    <div className="mb-1 flex items-center justify-between text-[11.5px]">
-                      <span className="opacity-80">{ctrl.label}</span>
-                      <span className="font-mono text-[11px] opacity-60">
+                    <div className="mb-1 flex items-center justify-between text-(length:--cl-font-body)">
+                      <span className="text-(color:--cl-text-subtle)">{ctrl.label}</span>
+                      <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                         {val}
                         {ctrl.unit || ''}
                       </span>
@@ -1206,7 +1134,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                           [ctrl.key]: Number(e.target.value),
                         }))
                       }
-                      className="w-full accent-rose-500"
+                      className="w-full accent-(--cl-danger)"
                     />
                   </div>
                 );
@@ -1220,30 +1148,26 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       {drawerOpen && (
         <aside
           data-floating-ui="true"
-          className={`fixed bottom-32 right-5 top-16 z-35 flex w-80 flex-col rounded-2xl border shadow-2xl backdrop-blur-xl ${
-            isDarkCanvas
-              ? 'border-white/12 bg-zinc-900/94 text-zinc-100'
-              : 'border-zinc-900/10 bg-white/95 text-zinc-900'
-          }`}
+          className="fixed bottom-32 right-5 top-16 z-35 flex w-80 flex-col rounded-(--cl-radius-panel) border shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
         >
-          <div className="flex items-center justify-between border-b border-current/10 px-4 py-3">
+          <div className="flex items-center justify-between border-b border-(--cl-border) px-4 py-3">
             <div>
-              <div className="text-[12.5px] font-semibold">批注收件箱</div>
-              <div className="font-mono text-[10px] opacity-50">
+              <div className="text-(length:--cl-font-body) font-semibold">批注收件箱</div>
+              <div className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                 pnpm study:inbox 供 Agent 读取
               </div>
             </div>
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="rounded-md p-1 opacity-60 hover:bg-current/10 hover:opacity-100"
+              className="rounded-md p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
           <div className="flex-1 space-y-2 overflow-y-auto p-3">
             {annotations.length === 0 ? (
-              <div className="py-12 text-center text-[12px] opacity-50">
+              <div className="py-12 text-center text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
                 切换到底栏「批注」模式，点击活界面任意区域即可留下批注。
               </div>
             ) : (
@@ -1254,26 +1178,26 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     setView(ann.view);
                     setSelectedAnnId(ann.id);
                   }}
-                  className={`cursor-pointer rounded-xl border p-2.5 transition ${
+                  className={`cursor-pointer rounded-(--cl-radius-window) border p-2.5 transition ${
                     selectedAnnId === ann.id
-                      ? 'border-indigo-500/60 bg-indigo-500/10'
-                      : 'border-current/10 hover:border-current/20'
+                      ? 'border-(--cl-accent)/60 bg-(--cl-accent-soft)'
+                      : 'border-(--cl-border) hover:border-(--cl-border-strong)'
                   }`}
                 >
-                  <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-(length:--cl-font-caption)">
                     <div className="flex items-center gap-1.5">
                       <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-full text-[9.5px] font-bold text-white ${
-                          ann.status === 'resolved' ? 'bg-emerald-500' : 'bg-rose-500'
+                        className={`flex h-4 w-4 items-center justify-center rounded-full text-(length:--cl-font-caption) font-bold text-(color:--cl-inverse-text) ${
+                          ann.status === 'resolved' ? 'bg-(--cl-success-text)' : 'bg-(--cl-danger-text)'
                         }`}
                       >
                         {ann.status === 'resolved' ? <Check className="h-2.5 w-2.5" /> : idx + 1}
                       </span>
-                      <span className="font-mono text-[10px] opacity-55">{ann.view}</span>
+                      <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{ann.view}</span>
                     </div>
-                    <span className="opacity-50">{ann.tag}</span>
+                    <span className="text-(color:--cl-text-subtle)">{ann.tag}</span>
                   </div>
-                  <p className="text-[12px] leading-relaxed">{ann.note}</p>
+                  <p className="text-(length:--cl-font-body) leading-relaxed">{ann.note}</p>
                 </div>
               ))
             )}
@@ -1284,34 +1208,22 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       {/* Artideck-style Bottom-Right Minimap & Zoom Control */}
       <div
         data-floating-ui="true"
-        className={`fixed bottom-5 right-5 z-40 flex flex-col overflow-hidden rounded-xl border shadow-lg backdrop-blur-xl ${
-          isDarkCanvas
-            ? 'border-white/[0.12] bg-zinc-900/88 text-zinc-200'
-            : 'border-zinc-900/[0.10] bg-white/92 text-zinc-700'
-        }`}
+        className="fixed bottom-5 right-5 z-40 flex flex-col overflow-hidden rounded-(--cl-radius-window) border shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
       >
         <div
           onClick={() => fitToScreen()}
           title="点击自适应居中 (快捷键 F)"
-          className={`relative h-[68px] w-[112px] cursor-pointer overflow-hidden border-b ${
-            isDarkCanvas
-              ? 'border-white/[0.08] bg-zinc-950/60'
-              : 'border-zinc-900/[0.06] bg-sky-50/60'
-          }`}
+          className="relative h-[68px] w-[112px] cursor-pointer overflow-hidden border-b border-(--cl-border) bg-(--cl-info)/8"
         >
           <div
-            className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border ${
-              isDarkCanvas
-                ? 'border-white/25 bg-white/12'
-                : 'border-sky-400/40 bg-sky-200/45'
-            }`}
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-(--cl-info)/55 bg-(--cl-info)/25"
             style={{
               width: isSideBySide ? 54 : 34,
               height: 22,
             }}
           />
           <div
-            className="absolute rounded-[2px] border border-sky-500/75 bg-sky-400/15 transition-all duration-75"
+            className="absolute rounded-[2px] border border-(--cl-info)/75 bg-(--cl-info)/15 transition-all duration-75"
             style={{
               left: miniBox.left,
               top: miniBox.top,
@@ -1321,11 +1233,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           />
         </div>
 
-        <div className="flex items-center justify-between px-1.5 py-1 text-[10.5px]">
+        <div className="flex items-center justify-between px-1.5 py-1 text-(length:--cl-font-caption)">
           <button
             type="button"
             onClick={() => setZoom((z) => clampZoom(z - 0.1))}
-            className="rounded p-0.5 opacity-65 hover:bg-current/10 hover:opacity-100"
+            className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
             title="缩小 (⌘-)"
           >
             <Minus className="h-3 w-3" />
@@ -1336,7 +1248,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
-            className="rounded px-1 font-mono font-medium opacity-80 hover:bg-current/10 hover:opacity-100"
+            className="rounded px-1 font-mono font-medium text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
             title="重置为 100% (⌘0)"
           >
             {Math.round(zoom * 100)}%
@@ -1344,7 +1256,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <button
             type="button"
             onClick={() => setZoom((z) => clampZoom(z + 0.1))}
-            className="rounded p-0.5 opacity-65 hover:bg-current/10 hover:opacity-100"
+            className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
             title="放大 (⌘+)"
           >
             <Plus className="h-3 w-3" />
@@ -1352,7 +1264,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <button
             type="button"
             onClick={() => fitToScreen()}
-            className="rounded p-0.5 opacity-65 hover:bg-current/10 hover:opacity-100"
+            className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
             title="自适应画布 (F)"
           >
             <Maximize className="h-3 w-3" />
@@ -1366,15 +1278,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         className="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center px-4"
       >
         <div
-          className={`pointer-events-auto relative flex max-w-[min(92vw,680px)] flex-col items-center gap-1.5 rounded-2xl border p-1.5 shadow-2xl backdrop-blur-xl ${
-            isDarkCanvas
-              ? 'border-white/[0.12] bg-zinc-900/88 text-zinc-200'
-              : 'border-zinc-900/[0.10] bg-white/90 text-zinc-700'
-          }`}
+          className="pointer-events-auto relative flex max-w-[min(92vw,680px)] flex-col items-center gap-1.5 rounded-(--cl-radius-panel) border p-1.5 shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
         >
           {/* Top contextual row: Auto-collapses into upward Popovers when items > 3 or combined > 5 */}
           {(manifest.views.length > 1 || (mode === 'spec' && calloutLayers.length > 0)) && (
-            <div className="flex w-full items-center justify-center gap-1.5 border-b border-current/[0.08] px-1 pb-1.5">
+            <div className="flex w-full items-center justify-center gap-1.5 border-b border-(--cl-border) px-1 pb-1.5">
               {/* View Switcher (inline pills or compact upward popover) */}
               {manifest.views.length > 1 &&
                 (compactViews ? (
@@ -1384,31 +1292,23 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                       onClick={() =>
                         setDockPopover((p) => (p === 'views' ? null : 'views'))
                       }
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-(--cl-radius-control) px-2.5 py-1 text-(length:--cl-font-body) font-medium transition ${
                         dockPopover === 'views'
-                          ? isDarkCanvas
-                            ? 'bg-white/18 text-white'
-                            : 'bg-zinc-900/10 text-zinc-900'
-                          : isDarkCanvas
-                            ? 'bg-white/8 text-zinc-100 hover:bg-white/14'
-                            : 'bg-zinc-900/[0.05] text-zinc-800 hover:bg-zinc-900/10'
+                          ? 'bg-(--cl-hover) text-(color:--cl-text)'
+                          : 'bg-(--cl-hover) hover:bg-(--cl-bg)'
                       }`}
                     >
-                      <span className="opacity-50">视图</span>
+                      <span className="text-(color:--cl-text-subtle)">视图</span>
                       <span>{currentViewLabel}</span>
-                      <span className="font-mono text-[10px] opacity-45">
+                      <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                         ({manifest.views.length})
                       </span>
-                      <ChevronDown className="h-3 w-3 opacity-55" />
+                      <ChevronDown className="h-3 w-3 text-(color:--cl-text-subtle)" />
                     </button>
 
                     {dockPopover === 'views' && (
                       <div
-                        className={`absolute bottom-10 left-0 z-50 max-h-64 w-56 overflow-y-auto rounded-xl border p-1 shadow-2xl backdrop-blur-xl ${
-                          isDarkCanvas
-                            ? 'border-white/12 bg-zinc-900/96 text-zinc-100'
-                            : 'border-zinc-900/10 bg-white/98 text-zinc-800'
-                        }`}
+                        className="absolute bottom-10 left-0 z-50 max-h-64 w-56 overflow-y-auto rounded-(--cl-radius-window) border p-1 shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
                       >
                         {manifest.views.map((v) => (
                           <button
@@ -1418,16 +1318,14 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                               setView(v.id);
                               setDockPopover(null);
                             }}
-                            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] transition ${
+                            className={`flex w-full items-center justify-between rounded-(--cl-radius-control) px-2.5 py-1.5 text-left text-(length:--cl-font-body) transition ${
                               view === v.id
-                                ? isDarkCanvas
-                                  ? 'bg-white/12 font-medium text-white'
-                                  : 'bg-zinc-100 font-medium text-zinc-900'
-                                : 'opacity-75 hover:bg-current/[0.06] hover:opacity-100'
+                                ? 'bg-(--cl-hover) font-medium text-(color:--cl-text)'
+                                : 'text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)'
                             }`}
                           >
                             <span className="truncate">{v.label}</span>
-                            {view === v.id && <Check className="h-3.5 w-3.5 text-indigo-500" />}
+                            {view === v.id && <Check className="h-3.5 w-3.5 text-(color:--cl-accent-text)" />}
                           </button>
                         ))}
                       </div>
@@ -1440,12 +1338,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                         key={v.id}
                         type="button"
                         onClick={() => setView(v.id)}
-                        className={`rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition ${
+                        className={`rounded-(--cl-radius-control) px-2.5 py-1 text-(length:--cl-font-body) font-medium transition ${
                           view === v.id
-                            ? isDarkCanvas
-                              ? 'bg-white/15 text-white'
-                              : 'bg-zinc-900/8 text-zinc-900'
-                            : 'opacity-55 hover:opacity-100'
+                            ? 'bg-(--cl-inverse) text-(color:--cl-inverse-text)'
+                            : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
                         }`}
                       >
                         {v.label}
@@ -1458,7 +1354,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               {mode === 'spec' && calloutLayers.length > 0 && (
                 <>
                   {manifest.views.length > 1 && (
-                    <span className="h-3 w-px bg-current opacity-15" />
+                    <span className="h-3 w-px bg-(--cl-border-strong)" />
                   )}
                   {compactLayers ? (
                     <div className="relative">
@@ -1467,26 +1363,20 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                         onClick={() =>
                           setDockPopover((p) => (p === 'layers' ? null : 'layers'))
                         }
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition ${
+                        className={`inline-flex items-center gap-1.5 rounded-(--cl-radius-control) px-2.5 py-1 text-(length:--cl-font-body) font-medium transition ${
                           activeLayer !== 'all' || dockPopover === 'layers'
-                            ? 'bg-rose-500/15 text-rose-500'
-                            : isDarkCanvas
-                              ? 'bg-white/8 text-zinc-200 hover:bg-white/14'
-                              : 'bg-zinc-900/[0.05] text-zinc-800 hover:bg-zinc-900/10'
+                            ? 'bg-(--cl-danger)/15 text-(color:--cl-danger-text)'
+                            : 'bg-(--cl-hover) hover:bg-(--cl-bg)'
                         }`}
                       >
-                        <span className="opacity-60">标注</span>
+                        <span className="text-(color:--cl-text-subtle)">标注</span>
                         <span>{currentLayerLabel}</span>
-                        <ChevronDown className="h-3 w-3 opacity-55" />
+                        <ChevronDown className="h-3 w-3 text-(color:--cl-text-subtle)" />
                       </button>
 
                       {dockPopover === 'layers' && (
                         <div
-                          className={`absolute bottom-10 right-0 z-50 max-h-64 w-52 overflow-y-auto rounded-xl border p-1 shadow-2xl backdrop-blur-xl ${
-                            isDarkCanvas
-                              ? 'border-white/12 bg-zinc-900/96 text-zinc-100'
-                              : 'border-zinc-900/10 bg-white/98 text-zinc-800'
-                          }`}
+                          className="absolute bottom-10 right-0 z-50 max-h-64 w-52 overflow-y-auto rounded-(--cl-radius-window) border p-1 shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
                         >
                           <button
                             type="button"
@@ -1494,10 +1384,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                               setActiveLayer('all');
                               setDockPopover(null);
                             }}
-                            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] ${
+                            className={`flex w-full items-center justify-between rounded-(--cl-radius-control) px-2.5 py-1.5 text-left text-(length:--cl-font-body) ${
                               activeLayer === 'all'
-                                ? 'bg-rose-500/12 font-medium text-rose-500'
-                                : 'opacity-75 hover:bg-current/[0.06]'
+                                ? 'bg-(--cl-danger)/12 font-medium text-(color:--cl-danger-text)'
+                                : 'text-(color:--cl-text-subtle) hover:bg-(--cl-hover)'
                             }`}
                           >
                             <span>全部标注 ({callouts.length})</span>
@@ -1513,14 +1403,14 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                                   setActiveLayer(l.id);
                                   setDockPopover(null);
                                 }}
-                                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] ${
+                                className={`flex w-full items-center justify-between rounded-(--cl-radius-control) px-2.5 py-1.5 text-left text-(length:--cl-font-body) ${
                                   activeLayer === l.id
-                                    ? 'bg-rose-500/12 font-medium text-rose-500'
-                                    : 'opacity-75 hover:bg-current/[0.06]'
+                                    ? 'bg-(--cl-danger)/12 font-medium text-(color:--cl-danger-text)'
+                                    : 'text-(color:--cl-text-subtle) hover:bg-(--cl-hover)'
                                 }`}
                               >
                                 <span className="truncate">{l.label}</span>
-                                <span className="font-mono text-[10.5px] opacity-55">{count}</span>
+                                <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{count}</span>
                               </button>
                             );
                           })}
@@ -1532,10 +1422,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                       <button
                         type="button"
                         onClick={() => setActiveLayer('all')}
-                        className={`rounded-lg px-2 py-1 text-[11px] transition ${
+                        className={`rounded-(--cl-radius-control) px-2 py-1 text-(length:--cl-font-caption) transition ${
                           activeLayer === 'all'
-                            ? 'bg-rose-500/15 font-medium text-rose-500'
-                            : 'opacity-55 hover:opacity-100'
+                            ? 'bg-(--cl-danger)/15 font-medium text-(color:--cl-danger-text)'
+                            : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
                         }`}
                       >
                         全部标注
@@ -1545,10 +1435,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                           key={l.id}
                           type="button"
                           onClick={() => setActiveLayer(l.id)}
-                          className={`rounded-lg px-2 py-1 text-[11px] transition ${
+                          className={`rounded-(--cl-radius-control) px-2 py-1 text-(length:--cl-font-caption) transition ${
                             activeLayer === l.id
-                              ? 'bg-rose-500/15 font-medium text-rose-500'
-                              : 'opacity-55 hover:opacity-100'
+                              ? 'bg-(--cl-danger)/15 font-medium text-(color:--cl-danger-text)'
+                              : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
                           }`}
                         >
                           {l.label}
@@ -1580,17 +1470,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     setMode(item.id);
                     setDockPopover(null);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12px] font-medium transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-(--cl-radius-window) px-3 py-1.5 text-(length:--cl-font-body) font-medium transition ${
                     isOn
-                      ? isDarkCanvas
-                        ? 'bg-white text-zinc-950 shadow-sm'
-                        : 'bg-zinc-900 text-white shadow-sm'
-                      : 'opacity-65 hover:bg-current/[0.06] hover:opacity-100'
+                      ? 'bg-(--cl-inverse) text-(color:--cl-inverse-text) shadow-(--cl-shadow-small)'
+                      : 'text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
                   <span>{item.label}</span>
-                  <span className="hidden font-mono text-[9.5px] opacity-45 sm:inline">
+                  <span className="hidden font-mono text-(length:--cl-font-caption) sm:inline">
                     {item.keyHint}
                   </span>
                 </button>

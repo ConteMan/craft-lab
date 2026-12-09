@@ -1,27 +1,19 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
 
 @layer base {
   :root {
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Hiragino Sans GB", sans-serif;
-    color-scheme: light;
   }
 
   body {
     margin: 0;
-    background-color: #f4f4f5;
-    color: #18181b;
     -webkit-font-smoothing: antialiased;
   }
 }
 
-.studio-canvas {
-  background-color: #f1f2f4;
-  background-image: radial-gradient(rgba(24, 24, 27, 0.085) 1px, transparent 1px);
-  background-size: 20px 20px;
-}
-
-.studio-canvas-dark {
-  background-color: #0e1013;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px);
-  background-size: 20px 20px;
+[data-craft-lab-shell] .studio-canvas {
+  background-color: var(--cl-canvas);
+  background-image: radial-gradient(var(--cl-canvas-dot) 1px, transparent 1px);
+  background-size: var(--cl-canvas-dot-size) var(--cl-canvas-dot-size);
 }

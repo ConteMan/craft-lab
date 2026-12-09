@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getAllStudies, getStudyBySlug } from './lib/registry';
+import { ShellThemeProvider } from './lib/theme';
 import { Gallery } from './components/Gallery';
 import { SpecimenStage } from './components/SpecimenStage';
 
@@ -9,7 +10,7 @@ function parseHashSlug(): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
-export default function App() {
+function Workspace() {
   const [slug, setSlug] = useState<string | null>(() => parseHashSlug());
   const studies = getAllStudies();
 
@@ -32,4 +33,12 @@ export default function App() {
   }
 
   return <Gallery studies={studies} onOpenStudy={(s) => navigateTo(s)} />;
+}
+
+export default function App() {
+  return (
+    <ShellThemeProvider>
+      <Workspace />
+    </ShellThemeProvider>
+  );
 }

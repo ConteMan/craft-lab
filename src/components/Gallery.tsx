@@ -4,12 +4,16 @@ import {
   GitBranch,
   Layers,
   MessageSquare,
+  Monitor,
+  Moon,
   Sparkles,
+  Sun,
   Terminal,
   Wrench,
 } from 'lucide-react';
 import type { LoadedStudy, StudyKind } from '../types';
 import { getStatusMeta, normalizeStatus } from '../lib/status';
+import { useShellTheme } from '../lib/theme';
 
 interface GalleryProps {
   studies: LoadedStudy[];
@@ -19,6 +23,10 @@ interface GalleryProps {
 export function Gallery({ studies, onOpenStudy }: GalleryProps) {
   const [filterKind, setFilterKind] = useState<'all' | StudyKind>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const { mode, resolved, cycleTheme } = useShellTheme();
+  const ThemeIcon = mode === 'system' ? Monitor : mode === 'light' ? Sun : Moon;
+  const themeName = resolved === 'dark' ? '深色' : '浅色';
+  const themeLabel = `工作台主题：${mode === 'system' ? `跟随系统（${themeName}）` : themeName}`;
 
   const totalPending = studies.reduce(
     (sum, s) => sum + s.initialAnnotations.filter((a) => a.status === 'pending').length,
@@ -47,34 +55,43 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
   const upgradeCount = studies.filter((s) => s.manifest.kind === 'upgrade').length;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f5f5f7] text-zinc-900">
-      <header className="sticky top-0 z-20 border-b border-zinc-900/[0.06] bg-[#f5f5f7]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 text-white shadow-sm">
+    <div className="flex min-h-screen flex-col bg-(--cl-bg) text-(color:--cl-text)">
+      <header className="sticky top-0 z-20 border-b border-(--cl-border) bg-(--cl-bg)/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-6 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-(--cl-radius-control) bg-(--cl-inverse) text-(color:--cl-inverse-text) shadow-(--cl-shadow-small)">
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold tracking-tight text-zinc-900">
+              <h1 className="text-(length:--cl-font-title) font-semibold tracking-tight text-(color:--cl-text)">
                 Craft Lab
               </h1>
-              <p className="text-[11.5px] text-zinc-500">
+              <p className="text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
                 外部产品拆解 · 自有项目诊断升级 · 多 Agent 协同工作台
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 text-[12px]">
-            <div className="hidden items-center gap-1.5 rounded-lg border border-zinc-900/[0.08] bg-white px-2.5 py-1.5 font-mono text-[11px] text-zinc-500 sm:flex">
-              <Terminal className="h-3.5 w-3.5 text-zinc-400" />
+          <div className="flex shrink-0 items-center gap-2 text-(length:--cl-font-body) sm:gap-3">
+            <div className="hidden items-center gap-1.5 rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-surface-solid) px-2.5 py-1.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle) md:flex">
+              <Terminal className="h-3.5 w-3.5 text-(color:--cl-text-subtle)" />
               <span>pnpm study:context &lt;slug&gt;</span>
             </div>
             {totalPending > 0 && (
-              <div className="flex items-center gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/8 px-2.5 py-1.5 text-[11.5px] font-medium text-rose-700">
+              <div className="flex items-center gap-1.5 rounded-(--cl-radius-control) border border-(--cl-danger)/20 bg-(--cl-danger)/8 px-2.5 py-1.5 text-(length:--cl-font-body) font-medium text-(color:--cl-danger-text)">
                 <MessageSquare className="h-3.5 w-3.5" />
-                <span>{totalPending} 条待处理批注</span>
+                <span>{totalPending}<span className="sr-only sm:not-sr-only"> 条待处理批注</span></span>
               </div>
             )}
+            <button
+              type="button"
+              onClick={cycleTheme}
+              aria-label={themeLabel}
+              title={themeLabel}
+              className="inline-flex size-8 items-center justify-center rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-surface) text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--cl-accent)"
+            >
+              <ThemeIcon size={15} strokeWidth={1.75} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </header>
@@ -83,7 +100,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {/* Kind switcher */}
-            <div className="flex items-center gap-1 rounded-xl border border-zinc-900/[0.07] bg-white p-1 shadow-2xs">
+            <div className="flex items-center gap-1 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-1 shadow-(--cl-shadow-small)">
               {[
                 { id: 'all' as const, label: `全部 (${studies.length})` },
                 { id: 'study' as const, label: `外部拆解 (${studyCount})` },
@@ -96,10 +113,10 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                     setFilterKind(tab.id);
                     setFilterStatus('all');
                   }}
-                  className={`rounded-lg px-3 py-1 text-[12px] font-medium transition ${
+                  className={`rounded-(--cl-radius-control) px-3 py-1 text-(length:--cl-font-body) font-medium transition ${
                     filterKind === tab.id
-                      ? 'bg-zinc-900 text-white shadow-xs'
-                      : 'text-zinc-500 hover:text-zinc-800'
+                      ? 'bg-(--cl-inverse) text-(color:--cl-inverse-text) shadow-(--cl-shadow-small)'
+                      : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
                   }`}
                 >
                   {tab.label}
@@ -113,10 +130,10 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                 <button
                   type="button"
                   onClick={() => setFilterStatus('all')}
-                  className={`rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition ${
+                  className={`rounded-(--cl-radius-control) px-2.5 py-1 text-(length:--cl-font-body) font-medium transition ${
                     filterStatus === 'all'
-                      ? 'bg-zinc-900/10 text-zinc-900'
-                      : 'text-zinc-500 hover:bg-zinc-900/5 hover:text-zinc-800'
+                      ? 'bg-(--cl-hover) text-(color:--cl-text)'
+                      : 'text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)'
                   }`}
                 >
                   全部状态
@@ -128,10 +145,10 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                       key={st}
                       type="button"
                       onClick={() => setFilterStatus(filterStatus === st ? 'all' : st)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11.5px] font-medium transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-(--cl-radius-control) border px-2.5 py-1 text-(length:--cl-font-body) font-medium transition ${
                         filterStatus === st
                           ? meta.badge
-                          : 'border-transparent text-zinc-500 hover:bg-zinc-900/5 hover:text-zinc-800'
+                          : 'border-transparent text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)'
                       }`}
                     >
                       <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
@@ -143,15 +160,15 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
             )}
           </div>
 
-          <span className="text-[11.5px] text-zinc-400">
+          <span className="text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
             Skill: craft-lab · 任意 Agent 均可无缝读取上下文与批注
           </span>
         </div>
 
         {visible.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-white/60 py-20 text-center">
-            <p className="text-[14px] font-medium text-zinc-700">当前筛选下还没有案例</p>
-            <p className="mt-1 font-mono text-[12px] text-zinc-400">
+          <div className="flex flex-col items-center justify-center rounded-(--cl-radius-panel) border border-dashed border-(--cl-border-strong) bg-(--cl-surface-solid) py-20 text-center">
+            <p className="text-(length:--cl-font-title) font-medium text-(color:--cl-text)">当前筛选下还没有案例</p>
+            <p className="mt-1 font-mono text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
               新建拆解：pnpm study:new &lt;slug&gt; ｜ 导入升级：pnpm study:new &lt;slug&gt; --kind=upgrade
             </p>
           </div>
@@ -168,28 +185,28 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                   key={manifest.slug}
                   type="button"
                   onClick={() => onOpenStudy(manifest.slug)}
-                  className="group flex flex-col justify-between rounded-2xl border border-zinc-900/[0.08] bg-white p-5 text-left shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:border-zinc-900/[0.16] hover:shadow-md"
+                  className="group flex flex-col justify-between rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) p-5 text-left shadow-(--cl-shadow-small) transition-all duration-150 hover:-translate-y-0.5 hover:border-(--cl-border-strong) hover:shadow-(--cl-shadow-float)"
                 >
                   <div>
                     <div className="mb-3 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${status.badge}`}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-(length:--cl-font-caption) font-medium ${status.badge}`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
                           {status.label}
                         </span>
                         {manifest.version && (
-                          <span className="rounded-md bg-zinc-900/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600">
+                          <span className="rounded-md bg-(--cl-hover) px-1.5 py-0.5 font-mono text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle)">
                             {manifest.version}
                           </span>
                         )}
                       </div>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-medium ${
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-(length:--cl-font-caption) font-medium ${
                           kind === 'upgrade'
-                            ? 'bg-indigo-50 text-indigo-700'
-                            : 'bg-zinc-100 text-zinc-500'
+                            ? 'bg-(--cl-accent-soft) text-(color:--cl-accent-text)'
+                            : 'bg-(--cl-hover) text-(color:--cl-text-subtle)'
                         }`}
                       >
                         {kind === 'upgrade' && <Wrench className="h-2.5 w-2.5" />}
@@ -198,18 +215,18 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                     </div>
 
                     <div className="flex items-start justify-between gap-2">
-                      <h2 className="text-[16px] font-semibold tracking-tight text-zinc-900 group-hover:text-indigo-600">
+                      <h2 className="text-(length:--cl-font-display) font-semibold tracking-tight text-(color:--cl-text) group-hover:text-(color:--cl-accent-text)">
                         {manifest.title}
                       </h2>
-                      <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-indigo-500" />
+                      <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-(color:--cl-text-subtle) transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-(color:--cl-accent-text)" />
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-zinc-500">
+                    <p className="mt-1 line-clamp-2 text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text-subtle)">
                       {manifest.subtitle}
                     </p>
 
                     {manifest.sourceRepo && (
-                      <div className="mt-2.5 inline-flex items-center gap-1 rounded-md bg-zinc-50 px-2 py-0.5 font-mono text-[10.5px] text-zinc-500">
-                        <GitBranch className="h-3 w-3 opacity-60" />
+                      <div className="mt-2.5 inline-flex items-center gap-1 rounded-md bg-(--cl-bg) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
+                        <GitBranch className="h-3 w-3 text-(color:--cl-text-subtle)" />
                         <span>{manifest.sourceRepo}</span>
                       </div>
                     )}
@@ -218,7 +235,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                       {manifest.tags.slice(0, 4).map((t) => (
                         <span
                           key={t}
-                          className="rounded-md border border-zinc-200/80 bg-zinc-50 px-2 py-0.5 text-[10.5px] text-zinc-500"
+                          className="rounded-md border border-(--cl-border) bg-(--cl-bg) px-2 py-0.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)"
                         >
                           #{t}
                         </span>
@@ -226,19 +243,19 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                     </div>
                   </div>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-zinc-100 pt-3 text-[11.5px] text-zinc-400">
+                  <div className="mt-5 flex items-center justify-between border-t border-(--cl-border) pt-3 text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
                     <div className="flex items-center gap-3">
                       <span className="inline-flex items-center gap-1">
                         <Layers className="h-3.5 w-3.5" />
                         {manifest.views.length} 视图 · {callouts.length} 标注
                       </span>
                       {pendingCount > 0 && (
-                        <span className="font-medium text-rose-600">
+                        <span className="font-medium text-(color:--cl-danger-text)">
                           {pendingCount} 待处理
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-[10.5px]">{manifest.updatedAt}</span>
+                    <span className="font-mono text-(length:--cl-font-caption)">{manifest.updatedAt}</span>
                   </div>
                 </button>
               );
@@ -246,7 +263,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
           </div>
         )}
       </main>
-      <footer className="px-6 pb-4 text-center text-[11px] text-zinc-500">
+      <footer className="px-6 pb-4 text-center text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
         {`Craft Lab v${__CRAFT_LAB_VERSION__} · ${__CRAFT_LAB_COMMIT__}`}
       </footer>
     </div>

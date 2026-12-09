@@ -27,8 +27,7 @@ interface CalloutOverlayProps {
   activeId: string | null;
   onHoverId: (id: string | null) => void;
   onUpdateCallout?: (id: string, patch: { title: string; note: string }) => Promise<void>;
-  isDarkCanvas: boolean;
-  zoom?: number;
+    zoom?: number;
 }
 
 const CARD_WIDTH = 244;
@@ -58,8 +57,7 @@ export function CalloutOverlay({
   activeId,
   onHoverId,
   onUpdateCallout,
-  isDarkCanvas,
-  zoom = 1,
+    zoom = 1,
 }: CalloutOverlayProps) {
   const [measured, setMeasured] = useState<MeasuredCallout[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -86,6 +84,7 @@ export function CalloutOverlay({
       };
 
       const next: MeasuredCallout[] = [];
+      const specimenEl = winEl.querySelector(':scope > [data-specimen-content]');
       const iframeEl = iframeRef?.current ?? null;
       let iframeDoc: Document | null = null;
       let iframeOffsetX = 0;
@@ -103,7 +102,7 @@ export function CalloutOverlay({
 
       for (const item of callouts) {
         try {
-          const target = winEl.querySelector(item.selector);
+          const target = (specimenEl ?? winEl).querySelector(item.selector);
           if (target) {
             const tRect = target.getBoundingClientRect();
             if (tRect.width === 0 && tRect.height === 0) continue;
@@ -292,7 +291,7 @@ export function CalloutOverlay({
       <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
         <defs>
           {positioned.map(({ item }) => {
-            const color = item.accent || '#E11D48';
+            const color = item.accent || 'var(--cl-danger)';
             return (
               <marker
                 key={`arrow-${item.id}`}
@@ -318,7 +317,7 @@ export function CalloutOverlay({
         </defs>
 
         {positioned.map(({ item, placement, sx, sy, ex, ey }) => {
-          const color = item.accent || '#E11D48';
+          const color = item.accent || 'var(--cl-danger)';
           const isActive = activeId === item.id || editingId === item.id;
           const dimmed = (activeId !== null || editingId !== null) && !isActive;
 
@@ -350,7 +349,7 @@ export function CalloutOverlay({
       </svg>
 
       {positioned.map(({ item, box, placement, cardX, cardY }) => {
-        const color = item.accent || '#E11D48';
+        const color = item.accent || 'var(--cl-danger)';
         const isEditing = editingId === item.id;
         const isActive = activeId === item.id || isEditing;
         const dimmed = (activeId !== null || editingId !== null) && !isActive;
@@ -399,7 +398,7 @@ export function CalloutOverlay({
                 width: box.width + 4,
                 height: box.height + 4,
                 border: `1.5px dashed ${color}`,
-                backgroundColor: isActive ? `${color}12` : 'transparent',
+                backgroundColor: isActive ? `color-mix(in srgb, ${color} 7%, transparent)` : 'transparent',
                 opacity: dimmed ? 0.2 : 1,
               }}
             />
@@ -412,18 +411,14 @@ export function CalloutOverlay({
                 if (!isEditing) onHoverId(null);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className={`group pointer-events-auto absolute rounded-xl border px-3 py-2 text-left shadow-sm transition-all duration-150 ${
-                isDarkCanvas
-                  ? 'border-white/12 bg-zinc-900/95 text-zinc-100 backdrop-blur-md'
-                  : 'border-zinc-900/10 bg-white/96 text-zinc-800 backdrop-blur-md'
-              }`}
+              className="group pointer-events-auto absolute rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface) px-3 py-2 text-left transition-all duration-150 backdrop-blur-md"
               style={{
                 ...cardStyle,
                 opacity: dimmed ? 0.25 : 1,
                 zIndex: isEditing ? 50 : isActive ? 30 : 20,
                 boxShadow: isActive
-                  ? `0 10px 26px -6px ${color}33`
-                  : '0 4px 14px -4px rgba(0,0,0,0.08)',
+                  ? `var(--cl-shadow-callout) color-mix(in srgb, ${color} 20%, transparent)`
+                  : 'var(--cl-shadow-float)',
               }}
             >
               {isEditing ? (
@@ -437,11 +432,7 @@ export function CalloutOverlay({
                       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void saveEdit();
                       else if (e.key === 'Escape') setEditingId(null);
                     }}
-                    className={`w-full rounded-md border px-2 py-1 text-[11.5px] font-semibold outline-none ${
-                      isDarkCanvas
-                        ? 'border-white/15 bg-white/5 text-white focus:border-indigo-400'
-                        : 'border-zinc-300 bg-zinc-50 text-zinc-900 focus:border-indigo-500'
-                    }`}
+                    className="w-full rounded-md border px-2 py-1 text-(length:--cl-font-body) font-semibold outline-none border-(--cl-border-strong) bg-(--cl-bg) focus:border-(--cl-accent)"
                   />
                   <textarea
                     rows={3}
@@ -451,17 +442,13 @@ export function CalloutOverlay({
                       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void saveEdit();
                       else if (e.key === 'Escape') setEditingId(null);
                     }}
-                    className={`w-full resize-none rounded-md border px-2 py-1 text-[11px] leading-relaxed outline-none ${
-                      isDarkCanvas
-                        ? 'border-white/15 bg-white/5 text-zinc-200 focus:border-indigo-400'
-                        : 'border-zinc-300 bg-zinc-50 text-zinc-700 focus:border-indigo-500'
-                    }`}
+                    className="w-full resize-none rounded-md border px-2 py-1 text-(length:--cl-font-caption) leading-relaxed outline-none border-(--cl-border-strong) bg-(--cl-bg) focus:border-(--cl-accent)"
                   />
                   <div className="flex items-center justify-end gap-1">
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="rounded px-2 py-0.5 text-[10.5px] opacity-65 hover:bg-current/10"
+                      className="rounded px-2 py-0.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle) hover:bg-(--cl-hover)"
                     >
                       取消
                     </button>
@@ -469,7 +456,7 @@ export function CalloutOverlay({
                       type="button"
                       disabled={saving || !draftTitle.trim()}
                       onClick={() => void saveEdit()}
-                      className="rounded bg-zinc-900 px-2 py-0.5 text-[10.5px] font-medium text-white hover:bg-zinc-800 disabled:opacity-40 dark:bg-white dark:text-zinc-950"
+                      className="rounded bg-(--cl-inverse) px-2 py-0.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text) hover:opacity-90 disabled:opacity-40"
                     >
                       {saving ? '保存…' : '保存'}
                     </button>
@@ -483,19 +470,19 @@ export function CalloutOverlay({
                         className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full"
                         style={{ backgroundColor: color }}
                       />
-                      <span className="select-text text-[11.5px] font-semibold leading-tight tracking-tight">
+                      <span className="select-text text-(length:--cl-font-body) font-semibold leading-tight tracking-tight">
                         {item.title}
                       </span>
                     </div>
-                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                       <button
                         type="button"
                         onClick={() => handleCopy(item)}
-                        className="rounded p-0.5 opacity-65 hover:bg-current/10 hover:opacity-100"
+                        className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
                         title="复制标注内容"
                       >
                         {copiedId === item.id ? (
-                          <Check className="h-3 w-3 text-emerald-500" />
+                          <Check className="h-3 w-3 text-(color:--cl-success-text)" />
                         ) : (
                           <Copy className="h-3 w-3" />
                         )}
@@ -504,7 +491,7 @@ export function CalloutOverlay({
                         <button
                           type="button"
                           onClick={() => startEdit(item)}
-                          className="rounded p-0.5 opacity-65 hover:bg-current/10 hover:opacity-100"
+                          className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
                           title="编辑标题与内容"
                         >
                           <Pencil className="h-3 w-3" />
@@ -513,9 +500,7 @@ export function CalloutOverlay({
                     </div>
                   </div>
                   <p
-                    className={`select-text text-[11px] leading-[1.48] ${
-                      isDarkCanvas ? 'text-zinc-400' : 'text-zinc-500'
-                    }`}
+                    className="select-text text-(length:--cl-font-caption) leading-[1.48] text-(color:--cl-text-subtle)"
                   >
                     {item.note}
                   </p>
