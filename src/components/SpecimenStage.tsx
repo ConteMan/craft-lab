@@ -127,19 +127,20 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const isSideBySide = mode === 'diff' && diffLayout === 'side-by-side' && Boolean(activeShotUrl);
 
   const fitToScreen = useCallback(
-    (sideBySideOverride?: boolean) => {
+    (sideBySideOverride?: boolean, heightOverride?: number) => {
       const vp = viewportRef.current;
       if (!vp) return;
       const vpW = vp.clientWidth;
       const vpH = vp.clientHeight;
       const sbs = sideBySideOverride ?? isSideBySide;
+      const targetH = heightOverride ?? windowHeight;
       const contentW = sbs ? windowWidth * 2 + 120 : windowWidth + (mode === 'spec' ? 540 : 120);
-      const contentH = 660 + (mode === 'spec' ? 320 : 160);
+      const contentH = Math.max(targetH, 660) + (mode === 'spec' ? 320 : 160);
       const scale = clampZoom(Math.min((vpW - 80) / contentW, (vpH - 140) / contentH, 1));
       setZoom(scale);
       setPan({ x: 0, y: -12 });
     },
-    [isSideBySide, windowWidth, mode]
+    [isSideBySide, windowWidth, windowHeight, mode]
   );
 
   useEffect(() => {
@@ -493,27 +494,50 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (fullPageHeight) {
       setFullPageHeight(false);
       setWindowHeight(820);
+      setPan((prev) => ({ x: prev.x, y: -12 }));
       return;
     }
+    let nextHeight = 1400;
     const iframeEl = iframeRef.current;
     if (iframeEl) {
       try {
         const doc = iframeEl.contentDocument;
-        const h = Math.max(
+        let maxH = Math.max(
           doc?.documentElement?.scrollHeight ?? 0,
           doc?.body?.scrollHeight ?? 0
         );
-        if (h > 460) {
-          setWindowHeight(Math.min(4800, h + 36));
-          setFullPageHeight(true);
-          return;
+        // Also inspect inner scroll containers (e.g. app shells with height: 100% + overflow-y: auto)
+        if (doc?.body) {
+          const candidates = doc.body.querySelectorAll('main, section, div, aside');
+          const limit = Math.min(candidates.length, 160);
+          for (let i = 0; i < limit; i++) {
+            const el = candidates[i] as HTMLElement;
+            if (el.scrollHeight > el.clientHeight + 24 && el.clientHeight > 120) {
+              const rect = el.getBoundingClientRect();
+              const expanded = Math.round(rect.top + el.scrollHeight + 24);
+              if (expanded > maxH) maxH = expanded;
+            }
+          }
+        }
+        if (maxH > 460) {
+          nextHeight = Math.min(4800, maxH + 36);
         }
       } catch {
         // ignore cross-origin
       }
     }
-    setWindowHeight(1400);
+    setWindowHeight(nextHeight);
     setFullPageHeight(true);
+    // Keep the top edge of the tall window visible inside the viewport instead of centering it off-screen
+    const vp = viewportRef.current;
+    if (vp) {
+      const vpH = vp.clientHeight;
+      const scaledH = nextHeight * zoom;
+      if (scaledH > vpH - 140) {
+        const desiredPanY = Math.round((scaledH - vpH) / 2 + 72);
+        setPan((prev) => ({ x: prev.x, y: desiredPanY }));
+      }
+    }
   };
 
   const handleIframeLoad = () => {

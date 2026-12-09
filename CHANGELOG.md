@@ -4,6 +4,21 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+### Added
+
+- **画廊项目管理升级**：新增六字段实时搜索（`/` 快捷聚焦、`Esc` 清空）、待处理批注快速筛选、三档排序（最近更新 / 待处理优先 / 名称 A-Z）、以及可持久化的卡片网格与紧凑列表双视图切换。
+- **界面内新建 / 导入 / 编辑 / 删除项目**：新增原生 `<dialog>` 统一项目弹窗（`src/components/StudyModal.tsx`）与配套 Vite 中间件接口（`POST /api/studies`、增强版 `PATCH /api/studies/:slug/manifest`、`DELETE /api/studies/:slug`），支持字段校验、slug 冲突防护、两步删除确认与按案例目录串行的并发保护。
+- **扩展双语词条**：`src/lib/i18n.tsx` 中英词条扩展至 199 组，完整覆盖画廊管理与项目弹窗交互。
+
+### Fixed
+
+- **边缘批注弹层零裁切**：重构 `AnnotationLayer.tsx` 批注表单与详情卡定位，脱离图钉容器按实测尺寸四象限自动翻转，并严格约束在窗口与视口的可见交集内；靠近顶边时悬停选择器标签自动翻转至选区内部。
+- **画布调高与内层滚动坐标稳定**：重构 `CalloutOverlay.tsx` 与 `AnnotationLayer.tsx` 共享的 iframe 监听（捕获阶段 `scroll`、窗口/容器 `ResizeObserver`、DOM/图片加载重测、刷新换绑），并在 `SpecimenStage.tsx` 中修复 `fitToScreen` 对真实 `windowHeight` 的适配、支持「展开整页」识别内部滚动容器（如应用壳 `.scroll-pane`），且展开后保持窗口顶部可见不越出视口。
+- **并发写入与状态同步加固**：`vite.config.ts` 中批注读写与删除共用案例串行队列并校验 `manifest.json` 存在性，同时在 `manifest.json / annotations.json / callouts.json` 变更时刷新虚拟模块缓存。
+- **快捷键与对比度打磨**：`SpecimenStage.tsx` 快捷键忽略组合键与表单编辑态；`src/styles/tokens.css` 提升浅色与深色模式下的弱文字（`--cl-text-faint` / `--cl-text-subtle`）对比度。
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

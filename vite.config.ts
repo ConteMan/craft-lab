@@ -510,66 +510,88 @@ function craftLabApiPlugin(): Plugin {
         if (annMatch) {
           const [, slug, id] = annMatch;
           if (!isSafeSlug(slug)) return sendJson(res, 400, { error: 'Invalid slug' });
-          const filePath = path.join(STUDIES_DIR, slug, 'annotations.json');
+          const directory = studyDirectory(slug);
+          const manifestFile = path.join(directory, 'manifest.json');
+          const filePath = path.join(directory, 'annotations.json');
 
           if (req.method === 'GET' && !id) {
             const annotations = await readJsonFile<unknown[]>(filePath, []);
             return sendJson(res, 200, { annotations });
           }
 
-          if (req.method === 'POST' && !id) {
-            const body = JSON.parse((await readRequestBody(req)) || '{}');
-            const annotations = await readJsonFile<Record<string, unknown>[]>(filePath, []);
-            const now = new Date().toISOString();
-            const item = {
-              id: `ann_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-              view: String(body.view ?? 'main'),
-              selector: String(body.selector ?? ''),
-              targetLabel: String(body.targetLabel ?? ''),
-              xPct: Number(body.xPct ?? 0.5),
-              yPct: Number(body.yPct ?? 0.5),
-              ...(body.docX !== undefined ? { docX: Number(body.docX) } : {}),
-              ...(body.docY !== undefined ? { docY: Number(body.docY) } : {}),
-              ...(body.elXPct !== undefined ? { elXPct: Number(body.elXPct) } : {}),
-              ...(body.elYPct !== undefined ? { elYPct: Number(body.elYPct) } : {}),
-              ...(body.scrollY !== undefined ? { scrollY: Number(body.scrollY) } : {}),
-              tag: String(body.tag ?? 'tweak'),
-              note: String(body.note ?? '').trim(),
-              status: 'pending',
-              resolution: '',
-              createdAt: now,
-              updatedAt: now,
-            };
-            if (!item.note) return sendJson(res, 400, { error: 'Note is required' });
-            annotations.push(item);
-            await writeJsonAtomic(filePath, annotations);
-            return sendJson(res, 201, { annotation: item, annotations });
-          }
-
-          if (req.method === 'PATCH' && id) {
-            const body = JSON.parse((await readRequestBody(req)) || '{}');
-            const annotations = await readJsonFile<Record<string, unknown>[]>(filePath, []);
-            const idx = annotations.findIndex((a) => a.id === id);
-            if (idx === -1) return sendJson(res, 404, { error: 'Not found' });
-            const current = annotations[idx];
-            const updated = {
-              ...current,
-              ...(body.tag !== undefined ? { tag: String(body.tag) } : {}),
-              ...(body.note !== undefined ? { note: String(body.note) } : {}),
-              ...(body.status !== undefined ? { status: String(body.status) } : {}),
-              ...(body.resolution !== undefined ? { resolution: String(body.resolution) } : {}),
-              updatedAt: new Date().toISOString(),
-            };
-            annotations[idx] = updated;
-            await writeJsonAtomic(filePath, annotations);
-            return sendJson(res, 200, { annotation: updated, annotations });
-          }
-
-          if (req.method === 'DELETE' && id) {
-            const annotations = await readJsonFile<Record<string, unknown>[]>(filePath, []);
-            const nextList = annotations.filter((a) => a.id !== id);
-            await writeJsonAtomic(filePath, nextList);
-            return sendJson(res, 200, { annotations: nextList });
+          if (
+            (req.method === 'POST' && !id) ||
+            (req.method === 'PATCH' && id) ||
+            (req.method === 'DELETE' && id)
+          ) {
+            const rawBody = req.method === 'DELETE' ? '' : await readRequestBody(req);
+            const body = rawBody ? JSON.parse(rawBody) : {};
+            const previous = studyMutations.get(directory) ?? Promise.resolve();
+            const mutation = previous.catch(() => {}).then(async () => {
+              if (!(await statIfPresent(manifestFile))?.isFile()) {
+                return sendJson(res, 404, { error: 'Study not found' });
+              }
+              if (req.method === 'POST' && !id) {
+                const annotations = await readJsonFile<Record<string, unknown>[]>(filePath, []);
+                const now = new Date().toISOString();
+                const item = {
+                  id: `ann_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+                  view: String(body.view ?? 'main'),
+                  selector: String(body.selector ?? ''),
+                  targetLabel: String(body.targetLabel ?? ''),
+                  xPct: Number(body.xPct ?? 0.5),
+                  yPct: Number(body.yPct ?? 0.5),
+                  ...(body.docX !== undefined ? { docX: Number(body.docX) } : {}),
+                  ...(body.docY !== undefined ? { docY: Number(body.docY) } : {}),
+                  ...(body.elXPct !== undefined ? { elXPct: Number(body.elXPct) } : {}),
+                  ...(body.elYPct !== undefined ? { elYPct: Number(body.elYPct) } : {}),
+                  ...(body.scrollY !== undefined ? { scrollY: Number(body.scrollY) } : {}),
+                  tag: String(body.tag ?? 'tweak'),
+                  note: String(body.note ?? '').trim(),
+                  status: 'pending',
+                  resolution: '',
+                  createdAt: now,
+                  updatedAt: now,
+                };
+                if (!item.note) return sendJson(res, 400, { error: 'Note is required' });
+                annotations.push(item);
+                await writeJsonAtomic(filePath, annotations);
+                invalidateStudies(server, filePath);
+                return sendJson(res, 201, { annotation: item, annotations });
+              }
+              if (req.method === 'PATCH' && id) {
+                const annotations = await readJsonFile<Record<string, unknown>[]>(filePath, []);
+                const idx = annotations.findIndex((a) => a.id === id);
+                if (idx === -1) return sendJson(res, 404, { error: 'Not found' });
+                const current = annotations[idx];
+                const updated = {
+                  ...current,
+                  ...(body.tag !== undefined ? { tag: String(body.tag) } : {}),
+                  ...(body.note !== undefined ? { note: String(body.note) } : {}),
+                  ...(body.status !== undefined ? { status: String(body.status) } : {}),
+                  ...(body.resolution !== undefined ? { resolution: String(body.resolution) } : {}),
+                  updatedAt: new Date().toISOString(),
+                };
+                annotations[idx] = updated;
+                await writeJsonAtomic(filePath, annotations);
+                invalidateStudies(server, filePath);
+                return sendJson(res, 200, { annotation: updated, annotations });
+              }
+              if (req.method === 'DELETE' && id) {
+                const annotations = await readJsonFile<Record<string, unknown>[]>(filePath, []);
+                const nextList = annotations.filter((a) => a.id !== id);
+                await writeJsonAtomic(filePath, nextList);
+                invalidateStudies(server, filePath);
+                return sendJson(res, 200, { annotations: nextList });
+              }
+            });
+            studyMutations.set(directory, mutation);
+            try {
+              await mutation;
+            } finally {
+              if (studyMutations.get(directory) === mutation) studyMutations.delete(directory);
+            }
+            return;
           }
         }
 
@@ -685,6 +707,14 @@ function craftLabStudiesPlugin(): Plugin {
       };
       server.watcher.on('add', reloadStudies);
       server.watcher.on('unlink', reloadStudies);
+      server.watcher.on('change', (filePath: string) => {
+        const rel = path.relative(STUDIES_DIR, filePath);
+        const [slug, fileName] = rel.split(path.sep);
+        if (!isSafeSlug(slug) || filePath.endsWith('.tmp')) return;
+        if (fileName === 'manifest.json' || fileName === 'annotations.json' || fileName === 'callouts.json') {
+          invalidateStudies(server, filePath);
+        }
+      });
     },
   };
 }
