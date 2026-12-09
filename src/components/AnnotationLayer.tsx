@@ -4,10 +4,10 @@ import { Check, Trash2, X } from 'lucide-react';
 import type { AnnotationItem, AnnotationTag } from '../types';
 
 const TAG_META: Record<AnnotationTag, { label: string; color: string; bg: string }> = {
-  tweak: { label: '调整', color: 'text-rose-600', bg: 'bg-rose-500/10 border-rose-500/25' },
-  adopt: { label: '采纳', color: 'text-emerald-600', bg: 'bg-emerald-500/10 border-emerald-500/25' },
-  question: { label: '疑问', color: 'text-amber-600', bg: 'bg-amber-500/10 border-amber-500/25' },
-  pattern: { label: '沉淀模式', color: 'text-indigo-600', bg: 'bg-indigo-500/10 border-indigo-500/25' },
+  tweak: { label: '调整', color: 'text-(color:--cl-danger-text)', bg: 'bg-(--cl-danger)/10 border-(--cl-danger)/25' },
+  adopt: { label: '采纳', color: 'text-(color:--cl-success-text)', bg: 'bg-(--cl-success)/10 border-(--cl-success)/25' },
+  question: { label: '疑问', color: 'text-(color:--cl-warning-text)', bg: 'bg-(--cl-warning)/10 border-(--cl-warning)/25' },
+  pattern: { label: '沉淀模式', color: 'text-(color:--cl-accent-text)', bg: 'bg-(--cl-accent-soft) border-(--cl-accent)/25' },
 };
 
 function cssEscapeSimple(str: string): string {
@@ -477,7 +477,7 @@ export function AnnotationLayer({
       {/* Hover element highlight in annotate mode */}
       {active && hoverBox && (
         <div
-          className="pointer-events-none absolute rounded border-[1.5px] border-indigo-500 bg-indigo-500/8 transition-all duration-75"
+          className="pointer-events-none absolute rounded border-[1.5px] border-(--cl-accent) bg-(--cl-accent-soft) transition-all duration-75"
           style={{
             left: hoverBox.left,
             top: hoverBox.top,
@@ -485,7 +485,7 @@ export function AnnotationLayer({
             height: hoverBox.height,
           }}
         >
-          <span className="absolute -top-5 left-0 max-w-[320px] truncate rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-medium text-white shadow-sm whitespace-nowrap">
+          <span className="absolute -top-5 left-0 max-w-[320px] truncate rounded bg-(--cl-accent-text) px-1.5 py-0.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text) shadow-(--cl-shadow-small) whitespace-nowrap">
             {hoverBox.label}
           </span>
         </div>
@@ -522,12 +522,12 @@ export function AnnotationLayer({
                   setDraft(null);
                   onSelectId(isSelected ? null : item.id);
                 }}
-                className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-[11px] font-semibold text-white shadow-md transition-transform hover:scale-110 ${
+                className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-(--cl-surface-solid) text-(length:--cl-font-caption) font-semibold text-(color:--cl-inverse-text) shadow-(--cl-shadow-float) transition-transform hover:scale-110 ${
                   isResolved
-                    ? 'bg-emerald-500'
+                    ? 'bg-(--cl-success-text)'
                     : isSelected
-                      ? 'scale-110 bg-indigo-600'
-                      : 'bg-rose-500'
+                      ? 'scale-110 bg-(--cl-accent-text)'
+                      : 'bg-(--cl-danger-text)'
                 }`}
                 title={item.note}
               >
@@ -537,11 +537,11 @@ export function AnnotationLayer({
               {isSelected && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute left-8 top-0 z-40 w-64 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-800 shadow-xl"
+                  className="absolute left-8 top-0 z-40 w-64 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-3 text-(color:--cl-text) shadow-(--cl-shadow-float)"
                 >
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <span
-                      className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium ${meta.bg} ${meta.color}`}
+                      className={`rounded-md border px-1.5 py-0.5 text-(length:--cl-font-caption) font-medium ${meta.bg} ${meta.color}`}
                     >
                       {meta.label}
                     </span>
@@ -549,7 +549,7 @@ export function AnnotationLayer({
                       <button
                         type="button"
                         onClick={() => onToggleStatus(item)}
-                        className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-emerald-600"
+                        className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-success-text)"
                         title={isResolved ? '重新打开' : '标记已处理'}
                       >
                         <Check className="h-3.5 w-3.5" />
@@ -557,7 +557,7 @@ export function AnnotationLayer({
                       <button
                         type="button"
                         onClick={() => onDelete(item.id)}
-                        className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-rose-600"
+                        className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-danger-text)"
                         title="删除批注"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -565,20 +565,20 @@ export function AnnotationLayer({
                       <button
                         type="button"
                         onClick={() => onSelectId(null)}
-                        className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                        className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
                   {item.targetLabel && (
-                    <div className="mb-1 truncate font-mono text-[10px] text-zinc-400">
+                    <div className="mb-1 truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                       {item.targetLabel}
                     </div>
                   )}
-                  <p className="text-[12.5px] leading-relaxed text-zinc-700">{item.note}</p>
+                  <p className="text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text)">{item.note}</p>
                   {item.resolution && (
-                    <div className="mt-2 rounded-md bg-emerald-50 p-2 text-[11px] text-emerald-800">
+                    <div className="mt-2 rounded-md bg-(--cl-success)/10 p-2 text-(length:--cl-font-caption) text-(color:--cl-success-text)">
                       <span className="font-medium">处理结果：</span>
                       {item.resolution}
                     </div>
@@ -599,21 +599,21 @@ export function AnnotationLayer({
             top: `${draft.yPct * 100}%`,
           }}
         >
-          <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-indigo-600 text-[11px] font-bold text-white shadow-md">
+          <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-(--cl-surface-solid) bg-(--cl-accent-text) text-(length:--cl-font-caption) font-bold text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)">
             +
           </div>
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute left-8 top-0 w-72 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-800 shadow-2xl"
+            className="absolute left-8 top-0 w-72 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-3 text-(color:--cl-text) shadow-(--cl-shadow-float)"
           >
             <div className="mb-2 flex items-center justify-between">
-              <span className="truncate font-mono text-[10.5px] text-zinc-400">
+              <span className="truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
                 {draft.targetLabel}
               </span>
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -627,10 +627,10 @@ export function AnnotationLayer({
                     key={k}
                     type="button"
                     onClick={() => setTag(k)}
-                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                    className={`rounded-md border px-2 py-0.5 text-(length:--cl-font-caption) font-medium transition ${
                       isOn
                         ? `${m.bg} ${m.color}`
-                        : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50'
+                        : 'border-(--cl-border) text-(color:--cl-text-subtle) hover:bg-(--cl-bg)'
                     }`}
                   >
                     {m.label}
@@ -652,13 +652,13 @@ export function AnnotationLayer({
                 }
               }}
               placeholder="写下你的批注（⌘+Enter 保存，自动写入 annotations.json）"
-              className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50/70 p-2 text-[12.5px] text-zinc-800 outline-none focus:border-indigo-500 focus:bg-white"
+              className="w-full resize-none rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg) p-2 text-(length:--cl-font-body) text-(color:--cl-text) outline-none focus:border-(--cl-accent) focus:bg-(--cl-surface-solid)"
             />
             <div className="mt-2 flex items-center justify-end gap-1.5">
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="rounded-md px-2.5 py-1 text-[11.5px] text-zinc-500 hover:bg-zinc-100"
+                className="rounded-md px-2.5 py-1 text-(length:--cl-font-body) text-(color:--cl-text-subtle) hover:bg-(--cl-hover)"
               >
                 取消
               </button>
@@ -666,7 +666,7 @@ export function AnnotationLayer({
                 type="button"
                 disabled={saving || !note.trim()}
                 onClick={() => void handleSave()}
-                className="rounded-md bg-zinc-900 px-3 py-1 text-[11.5px] font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
+                className="rounded-md bg-(--cl-inverse) px-3 py-1 text-(length:--cl-font-body) font-medium text-(color:--cl-inverse-text) hover:opacity-90 disabled:opacity-40"
               >
                 {saving ? '保存中…' : '保存批注'}
               </button>

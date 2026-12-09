@@ -1,0 +1,115 @@
+[data-craft-lab-shell] {
+  color-scheme: light;
+  --cl-bg: light-dark(#f5f5f7, #0e1013);
+  --cl-surface: light-dark(rgb(255 255 255 / 0.94), rgb(24 24 27 / 0.94));
+  --cl-surface-solid: light-dark(#ffffff, #18181b);
+  --cl-canvas: light-dark(#f1f2f4, #0e1013);
+  --cl-canvas-dot: light-dark(rgb(24 24 27 / 0.085), rgb(255 255 255 / 0.075));
+  --cl-canvas-dot-size: 20px;
+  --cl-border: light-dark(rgb(24 24 27 / 0.10), rgb(255 255 255 / 0.10));
+  --cl-border-strong: light-dark(rgb(24 24 27 / 0.16), rgb(255 255 255 / 0.16));
+  --cl-text: light-dark(#18181b, #f4f4f5);
+  --cl-text-muted: light-dark(#71717a, #a1a1aa);
+  --cl-text-faint: light-dark(#a1a1aa, rgb(244 244 245 / 0.55));
+  --cl-text-subtle: light-dark(#64646e, #9696a1);
+  --cl-hover: light-dark(rgb(24 24 27 / 0.06), rgb(255 255 255 / 0.08));
+  --cl-inverse: light-dark(#18181b, #ffffff);
+  --cl-inverse-text: light-dark(#ffffff, #09090b);
+  --cl-accent: light-dark(#6366f1, #818cf8);
+  --cl-accent-soft: light-dark(rgb(99 102 241 / 0.15), rgb(129 140 248 / 0.15));
+  --cl-accent-text: light-dark(#4338ca, #a5b4fc);
+  --cl-danger: #f43f5e;
+  --cl-danger-text: light-dark(#9f1239, #fda4af);
+  --cl-success: #10b981;
+  --cl-success-text: light-dark(#065f46, #6ee7b7);
+  --cl-warning: #f59e0b;
+  --cl-warning-text: light-dark(#854d0e, #fcd34d);
+  --cl-info: light-dark(#0ea5e9, #38bdf8);
+  --cl-info-text: light-dark(#075985, #7dd3fc);
+  --cl-shadow-small: 0 1px 3px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.35));
+  --cl-shadow-float: 0 4px 14px -4px rgb(0 0 0 / 0.08);
+  --cl-shadow-callout: 0 10px 26px -6px;
+  --cl-shadow-window: 0 24px 64px -16px rgb(15 23 42 / 0.18);
+  --cl-radius-control: 8px;
+  --cl-radius-panel: 16px;
+  --cl-radius-window: 12px;
+  --cl-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --cl-font-caption: 11px;
+  --cl-font-body: 12.5px;
+  --cl-font-title: 15px;
+  --cl-font-display: 16px;
+
+  &[data-shell-theme="dark"] {
+    color-scheme: dark;
+    --cl-shadow-float: 0 10px 26px -6px rgb(0 0 0 / 0.45);
+    --cl-shadow-window: 0 28px 80px -16px rgb(0 0 0 / 0.75);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:not([data-shell-theme="light"], [data-shell-theme="dark"]) {
+      color-scheme: dark;
+      --cl-shadow-float: 0 10px 26px -6px rgb(0 0 0 / 0.45);
+      --cl-shadow-window: 0 28px 80px -16px rgb(0 0 0 / 0.75);
+    }
+  }
+
+  background-color: var(--cl-bg);
+  color: var(--cl-text);
+  font-family: var(--cl-font-sans);
+}
+
+[data-craft-lab-shell] :is([data-specimen-content], [data-live-specimen]) {
+  --cl-bg: initial;
+  --cl-surface: initial;
+  --cl-surface-solid: initial;
+  --cl-canvas: initial;
+  --cl-canvas-dot: initial;
+  --cl-canvas-dot-size: initial;
+  --cl-border: initial;
+  --cl-border-strong: initial;
+  --cl-text: initial;
+  --cl-text-muted: initial;
+  --cl-text-faint: initial;
+  --cl-text-subtle: initial;
+  --cl-hover: initial;
+  --cl-inverse: initial;
+  --cl-inverse-text: initial;
+  --cl-accent: initial;
+  --cl-accent-soft: initial;
+  --cl-accent-text: initial;
+  --cl-danger: initial;
+  --cl-danger-text: initial;
+  --cl-success: initial;
+  --cl-success-text: initial;
+  --cl-warning: initial;
+  --cl-warning-text: initial;
+  --cl-info: initial;
+  --cl-info-text: initial;
+  --cl-shadow-small: initial;
+  --cl-shadow-float: initial;
+  --cl-shadow-callout: initial;
+  --cl-shadow-window: initial;
+  --cl-radius-control: initial;
+  --cl-radius-panel: initial;
+  --cl-radius-window: initial;
+  --cl-font-sans: initial;
+  --cl-font-caption: initial;
+  --cl-font-body: initial;
+  --cl-font-title: initial;
+  --cl-font-display: initial;
+
+  color-scheme: light dark;
+  color: CanvasText;
+}
+
+[data-craft-lab-shell] [data-specimen-content="light"] {
+  color-scheme: light;
+}
+
+[data-craft-lab-shell] [data-specimen-content="dark"] {
+  color-scheme: dark;
+}
+
+[data-craft-lab-shell] iframe[data-live-specimen] {
+  background-color: Canvas;
+}
