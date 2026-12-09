@@ -1,0 +1,4853 @@
+{
+  "version": "2.25",
+  "children": [
+    {
+      "type": "frame",
+      "id": "vWP7N",
+      "x": 0,
+      "y": 0,
+      "name": "Craft Lab Logo Exploration",
+      "width": 1120,
+      "height": 640,
+      "fill": "#F4F4F5",
+      "layout": "vertical",
+      "gap": 24,
+      "padding": 36,
+      "children": [
+        {
+          "type": "frame",
+          "id": "j8j4V",
+          "name": "Header",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 6,
+          "children": [
+            {
+              "type": "text",
+              "id": "Dzybf",
+              "name": "Title",
+              "fill": "#111113",
+              "content": "Craft Lab — Brand Mark Explorations",
+              "fontFamily": "Inter",
+              "fontSize": 22,
+              "fontWeight": "700"
+            },
+            {
+              "type": "text",
+              "id": "qN27G",
+              "name": "Subtitle",
+              "fill": "#71717A",
+              "content": "Editable pen.dev master (design/brand/logo.pen) · 3 geometric directions · Light / Dark / Wordmark / 32-24-16px Mono",
+              "fontFamily": "Inter",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "S4vU25",
+          "name": "Concepts Row",
+          "width": "fill_container",
+          "height": "fill_container",
+          "gap": 18,
+          "children": [
+            {
+              "type": "frame",
+              "id": "BCYyc",
+              "name": "Concept A",
+              "width": "fill_container",
+              "height": "fill_container",
+              "fill": "#FFFFFF",
+              "cornerRadius": 16,
+              "stroke": "#E4E4E7",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 16,
+              "padding": 20,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "w5QW98",
+                  "name": "Meta A",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "d3tSB5",
+                      "name": "Name A",
+                      "fill": "#111113",
+                      "content": "A · 游标卡尺 (Caliper C)",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "EIxBa",
+                      "name": "Desc A",
+                      "fill": "#71717A",
+                      "content": "精密量测与取景框意象，建筑感 C 构型，小尺寸识别度最高",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "loWFd",
+                  "name": "Tiles A",
+                  "width": "fill_container",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "v0g253",
+                      "name": "Light Tile A",
+                      "width": "fill_container",
+                      "height": 132,
+                      "fill": "#FAFAFA",
+                      "cornerRadius": 12,
+                      "stroke": "#E4E4E7",
+                      "strokeWidth": 1,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "xL61r",
+                          "name": "Mark A Caliper",
+                          "width": 68,
+                          "height": 68,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 3,
+                              "id": "m2b4N6",
+                              "x": 11,
+                              "y": 11,
+                              "name": "Top Bar",
+                              "fill": "#141416",
+                              "width": 47,
+                              "height": 10
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 3,
+                              "id": "puHep",
+                              "x": 11,
+                              "y": 11,
+                              "name": "Left Spine",
+                              "fill": "#141416",
+                              "width": 10,
+                              "height": 47
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 3,
+                              "id": "uyoN9",
+                              "x": 11,
+                              "y": 48,
+                              "name": "Bottom Bar",
+                              "fill": "#141416",
+                              "width": 47,
+                              "height": 10
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 3,
+                              "id": "RvGgh",
+                              "x": 29,
+                              "y": 29,
+                              "name": "Inner Tick",
+                              "fill": "#141416",
+                              "width": 29,
+                              "height": 11
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "DCqum",
+                              "x": 29,
+                              "y": 29,
+                              "name": "Calibration Pin",
+                              "fill": "#E11D48",
+                              "width": 11,
+                              "height": 11
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "aTCvX",
+                      "name": "Dark Tile A",
+                      "width": "fill_container",
+                      "height": 132,
+                      "fill": "#111113",
+                      "cornerRadius": 12,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "hVUQB",
+                          "name": "Mark A Caliper",
+                          "width": 68,
+                          "height": 68,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 3,
+                              "id": "EzrFi",
+                              "x": 11,
+                              "y": 11,
+                              "name": "Top Bar",
+                              "fill": "#F4F4F5",
+                              "width": 47,
+                              "height": 10
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 3,
+                              "id": "EJCJh",
+                              "x": 11,
+                              "y": 11,
+                              "name": "Left Spine",
+                              "fill": "#F4F4F5",
+                              "width": 10,
+                              "height": 47
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 3,
+                              "id": "EO0vA",
+                              "x": 11,
+                              "y": 48,
+                              "name": "Bottom Bar",
+                              "fill": "#F4F4F5",
+                              "width": 47,
+                              "height": 10
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 3,
+                              "id": "b9Est",
+                              "x": 29,
+                              "y": 29,
+                              "name": "Inner Tick",
+                              "fill": "#F4F4F5",
+                              "width": 29,
+                              "height": 11
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "q2k6eh",
+                              "x": 29,
+                              "y": 29,
+                              "name": "Calibration Pin",
+                              "fill": "#E11D48",
+                              "width": 11,
+                              "height": 11
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "U1A88T",
+                  "name": "Wordmark Light A",
+                  "width": "fill_container",
+                  "height": 48,
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 10,
+                  "stroke": "#E4E4E7",
+                  "strokeWidth": 1,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "j0W0H",
+                      "name": "Mark A Caliper",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "Fi8e4",
+                          "x": 4,
+                          "y": 4,
+                          "name": "Top Bar",
+                          "fill": "#141416",
+                          "width": 17,
+                          "height": 3
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "CVPB2",
+                          "x": 4,
+                          "y": 4,
+                          "name": "Left Spine",
+                          "fill": "#141416",
+                          "width": 3,
+                          "height": 17
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "ykxhy",
+                          "x": 4,
+                          "y": 17,
+                          "name": "Bottom Bar",
+                          "fill": "#141416",
+                          "width": 17,
+                          "height": 3
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "u9XHXI",
+                          "x": 10,
+                          "y": 10,
+                          "name": "Inner Tick",
+                          "fill": "#141416",
+                          "width": 10,
+                          "height": 4
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "f4b6U",
+                          "x": 10,
+                          "y": 10,
+                          "name": "Calibration Pin",
+                          "fill": "#E11D48",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "Fgvry",
+                      "name": "Wordmark Text A",
+                      "fill": "#141416",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "O38evx",
+                  "name": "Wordmark Dark A",
+                  "width": "fill_container",
+                  "height": 48,
+                  "fill": "#111113",
+                  "cornerRadius": 10,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "O9yHK",
+                      "name": "Mark A Caliper",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "hT5o8",
+                          "x": 4,
+                          "y": 4,
+                          "name": "Top Bar",
+                          "fill": "#F4F4F5",
+                          "width": 17,
+                          "height": 3
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "sml2A",
+                          "x": 4,
+                          "y": 4,
+                          "name": "Left Spine",
+                          "fill": "#F4F4F5",
+                          "width": 3,
+                          "height": 17
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "y6Hwiy",
+                          "x": 4,
+                          "y": 17,
+                          "name": "Bottom Bar",
+                          "fill": "#F4F4F5",
+                          "width": 17,
+                          "height": 3
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "SerJG",
+                          "x": 10,
+                          "y": 10,
+                          "name": "Inner Tick",
+                          "fill": "#F4F4F5",
+                          "width": 10,
+                          "height": 4
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "euXo2",
+                          "x": 10,
+                          "y": 10,
+                          "name": "Calibration Pin",
+                          "fill": "#E11D48",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "w5gnc",
+                      "name": "Wordmark Dark Text A",
+                      "fill": "#F4F4F5",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "nJWnx",
+                  "name": "Mono Scales A",
+                  "width": "fill_container",
+                  "gap": 14,
+                  "padding": [
+                    4,
+                    2
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "GoAQV",
+                      "name": "Mark A Caliper",
+                      "width": 32,
+                      "height": 32,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "coFWA",
+                          "x": 5,
+                          "y": 5,
+                          "name": "Top Bar",
+                          "fill": "#141416",
+                          "width": 22,
+                          "height": 5
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "c7hKF8",
+                          "x": 5,
+                          "y": 5,
+                          "name": "Left Spine",
+                          "fill": "#141416",
+                          "width": 5,
+                          "height": 22
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "PkvRj",
+                          "x": 5,
+                          "y": 23,
+                          "name": "Bottom Bar",
+                          "fill": "#141416",
+                          "width": 22,
+                          "height": 5
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "drw1g",
+                          "x": 14,
+                          "y": 14,
+                          "name": "Inner Tick",
+                          "fill": "#141416",
+                          "width": 14,
+                          "height": 5
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "xet6w",
+                          "x": 14,
+                          "y": 14,
+                          "name": "Calibration Pin",
+                          "fill": "#141416",
+                          "width": 5,
+                          "height": 5
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "zb1yk",
+                      "name": "Mark A Caliper",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "yLbT3",
+                          "x": 4,
+                          "y": 4,
+                          "name": "Top Bar",
+                          "fill": "#141416",
+                          "width": 17,
+                          "height": 3
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "OMY2T",
+                          "x": 4,
+                          "y": 4,
+                          "name": "Left Spine",
+                          "fill": "#141416",
+                          "width": 3,
+                          "height": 17
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "WO3DW",
+                          "x": 4,
+                          "y": 17,
+                          "name": "Bottom Bar",
+                          "fill": "#141416",
+                          "width": 17,
+                          "height": 3
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "RVIc4",
+                          "x": 10,
+                          "y": 10,
+                          "name": "Inner Tick",
+                          "fill": "#141416",
+                          "width": 10,
+                          "height": 4
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "MyheF",
+                          "x": 10,
+                          "y": 10,
+                          "name": "Calibration Pin",
+                          "fill": "#141416",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "o960v",
+                      "name": "Mark A Caliper",
+                      "width": 16,
+                      "height": 16,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "wOEfD",
+                          "x": 3,
+                          "y": 3,
+                          "name": "Top Bar",
+                          "fill": "#141416",
+                          "width": 11,
+                          "height": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "dUN7b",
+                          "x": 3,
+                          "y": 3,
+                          "name": "Left Spine",
+                          "fill": "#141416",
+                          "width": 2,
+                          "height": 11
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "PGNr2",
+                          "x": 3,
+                          "y": 11,
+                          "name": "Bottom Bar",
+                          "fill": "#141416",
+                          "width": 11,
+                          "height": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "nEjEC",
+                          "x": 7,
+                          "y": 7,
+                          "name": "Inner Tick",
+                          "fill": "#141416",
+                          "width": 7,
+                          "height": 3
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "YI0jD",
+                          "x": 7,
+                          "y": 7,
+                          "name": "Calibration Pin",
+                          "fill": "#141416",
+                          "width": 3,
+                          "height": 3
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "t7Mhl",
+                      "name": "Scale Label A",
+                      "fill": "#71717A",
+                      "content": "32 · 24 · 16px Mono",
+                      "fontFamily": "Inter",
+                      "fontSize": 11,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "otXrw",
+              "name": "Concept B",
+              "width": "fill_container",
+              "height": "fill_container",
+              "fill": "#FFFFFF",
+              "cornerRadius": 16,
+              "stroke": "#E4E4E7",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 16,
+              "padding": 20,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "FZWhk",
+                  "name": "Meta B",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "rwDhq",
+                      "name": "Name B",
+                      "fill": "#111113",
+                      "content": "B · 层叠切片 (Specimen Layers)",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "HDysD",
+                      "name": "Desc B",
+                      "fill": "#71717A",
+                      "content": "双层错位画板 + 批注圆点，直指活界面对照与批注核心",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Dk8do",
+                  "name": "Tiles B",
+                  "width": "fill_container",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "R9gZl",
+                      "name": "Light Tile B",
+                      "width": "fill_container",
+                      "height": 132,
+                      "fill": "#FAFAFA",
+                      "cornerRadius": 12,
+                      "stroke": "#E4E4E7",
+                      "strokeWidth": 1,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "CkaqU",
+                          "name": "Mark B Specimen Layers",
+                          "width": 68,
+                          "height": 68,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 9,
+                              "id": "l5DG7",
+                              "x": 21,
+                              "y": 11,
+                              "name": "Back Wireframe Plane",
+                              "fill": "#00000000",
+                              "width": 36,
+                              "height": 36,
+                              "stroke": "#A1A1AA",
+                              "strokeWidth": 4
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 9,
+                              "id": "mQK2E",
+                              "x": 11,
+                              "y": 21,
+                              "name": "Front Ink Plane",
+                              "fill": "#141416",
+                              "width": 36,
+                              "height": 36
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "X3L2TF",
+                              "x": 40,
+                              "y": 17,
+                              "name": "Annotation Pin",
+                              "fill": "#2563EB",
+                              "width": 12,
+                              "height": 12
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "mvPJk",
+                      "name": "Dark Tile B",
+                      "width": "fill_container",
+                      "height": 132,
+                      "fill": "#111113",
+                      "cornerRadius": 12,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "AmXz4",
+                          "name": "Mark B Specimen Layers",
+                          "width": 68,
+                          "height": 68,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 9,
+                              "id": "Nnk7R",
+                              "x": 21,
+                              "y": 11,
+                              "name": "Back Wireframe Plane",
+                              "fill": "#00000000",
+                              "width": 36,
+                              "height": 36,
+                              "stroke": "#52525B",
+                              "strokeWidth": 4
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 9,
+                              "id": "aO9EH",
+                              "x": 11,
+                              "y": 21,
+                              "name": "Front Ink Plane",
+                              "fill": "#F4F4F5",
+                              "width": 36,
+                              "height": 36
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "DID1C",
+                              "x": 40,
+                              "y": 17,
+                              "name": "Annotation Pin",
+                              "fill": "#2563EB",
+                              "width": 12,
+                              "height": 12
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "pWl0z",
+                  "name": "Wordmark Light B",
+                  "width": "fill_container",
+                  "height": 48,
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 10,
+                  "stroke": "#E4E4E7",
+                  "strokeWidth": 1,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "fJBu1",
+                      "name": "Mark B Specimen Layers",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "BuxiO",
+                          "x": 8,
+                          "y": 4,
+                          "name": "Back Wireframe Plane",
+                          "fill": "#00000000",
+                          "width": 13,
+                          "height": 13,
+                          "stroke": "#A1A1AA",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "LAboH",
+                          "x": 4,
+                          "y": 8,
+                          "name": "Front Ink Plane",
+                          "fill": "#141416",
+                          "width": 13,
+                          "height": 13
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "X4F2t",
+                          "x": 14,
+                          "y": 6,
+                          "name": "Annotation Pin",
+                          "fill": "#2563EB",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "lU3dB",
+                      "name": "Wordmark Text B",
+                      "fill": "#141416",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "mr8ae",
+                  "name": "Wordmark Dark B",
+                  "width": "fill_container",
+                  "height": 48,
+                  "fill": "#111113",
+                  "cornerRadius": 10,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Kq40A",
+                      "name": "Mark B Specimen Layers",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "V5MmXo",
+                          "x": 8,
+                          "y": 4,
+                          "name": "Back Wireframe Plane",
+                          "fill": "#00000000",
+                          "width": 13,
+                          "height": 13,
+                          "stroke": "#52525B",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "hPXxU",
+                          "x": 4,
+                          "y": 8,
+                          "name": "Front Ink Plane",
+                          "fill": "#F4F4F5",
+                          "width": 13,
+                          "height": 13
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "TXVnq",
+                          "x": 14,
+                          "y": 6,
+                          "name": "Annotation Pin",
+                          "fill": "#2563EB",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "d5Mtrx",
+                      "name": "Wordmark Dark Text B",
+                      "fill": "#F4F4F5",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "RZKhu",
+                  "name": "Mono Scales B",
+                  "width": "fill_container",
+                  "gap": 14,
+                  "padding": [
+                    4,
+                    2
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "aLQt9",
+                      "name": "Mark B Specimen Layers",
+                      "width": 32,
+                      "height": 32,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "gGfcA",
+                          "x": 10,
+                          "y": 5,
+                          "name": "Back Wireframe Plane",
+                          "fill": "#00000000",
+                          "width": 17,
+                          "height": 17,
+                          "stroke": "#71717A",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "JQAmH",
+                          "x": 5,
+                          "y": 10,
+                          "name": "Front Ink Plane",
+                          "fill": "#141416",
+                          "width": 17,
+                          "height": 17
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "q46RqY",
+                          "x": 19,
+                          "y": 8,
+                          "name": "Annotation Pin",
+                          "fill": "#141416",
+                          "width": 6,
+                          "height": 6
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "CKMMc",
+                      "name": "Mark B Specimen Layers",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "vZSri",
+                          "x": 8,
+                          "y": 4,
+                          "name": "Back Wireframe Plane",
+                          "fill": "#00000000",
+                          "width": 13,
+                          "height": 13,
+                          "stroke": "#71717A",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "oMWbu",
+                          "x": 4,
+                          "y": 8,
+                          "name": "Front Ink Plane",
+                          "fill": "#141416",
+                          "width": 13,
+                          "height": 13
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "F2QmkD",
+                          "x": 14,
+                          "y": 6,
+                          "name": "Annotation Pin",
+                          "fill": "#141416",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "UumX2",
+                      "name": "Mark B Specimen Layers",
+                      "width": 16,
+                      "height": 16,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "x3Hld",
+                          "x": 5,
+                          "y": 3,
+                          "name": "Back Wireframe Plane",
+                          "fill": "#00000000",
+                          "width": 9,
+                          "height": 9,
+                          "stroke": "#71717A",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "C6Tpp",
+                          "x": 3,
+                          "y": 5,
+                          "name": "Front Ink Plane",
+                          "fill": "#141416",
+                          "width": 9,
+                          "height": 9
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "sp3KO",
+                          "x": 10,
+                          "y": 4,
+                          "name": "Annotation Pin",
+                          "fill": "#141416",
+                          "width": 3,
+                          "height": 3
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "MDs15",
+                      "name": "Scale Label B",
+                      "fill": "#71717A",
+                      "content": "32 · 24 · 16px Mono",
+                      "fontFamily": "Inter",
+                      "fontSize": 11,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "j3FzR",
+              "name": "Concept C",
+              "width": "fill_container",
+              "height": "fill_container",
+              "fill": "#FFFFFF",
+              "cornerRadius": 16,
+              "stroke": "#E4E4E7",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 16,
+              "padding": 20,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "FFn1U",
+                  "name": "Meta C",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "a0Yaa",
+                      "name": "Name C",
+                      "fill": "#111113",
+                      "content": "C · 坐标准星 (Grid Reticle)",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "xBWYy",
+                      "name": "Desc C",
+                      "fill": "#71717A",
+                      "content": "网格标尺 + 激活象限 + 批注锚点，偏开发者工具气质",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "SrtTt",
+                  "name": "Tiles C",
+                  "width": "fill_container",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ZiDz2",
+                      "name": "Light Tile C",
+                      "width": "fill_container",
+                      "height": 132,
+                      "fill": "#FAFAFA",
+                      "cornerRadius": 12,
+                      "stroke": "#E4E4E7",
+                      "strokeWidth": 1,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "np1Lk",
+                          "name": "Mark C Reticle Monogram",
+                          "width": 68,
+                          "height": 68,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 11,
+                              "id": "R25KE",
+                              "x": 11,
+                              "y": 11,
+                              "name": "Outer Frame",
+                              "fill": "#00000000",
+                              "width": 47,
+                              "height": 47,
+                              "stroke": "#141416",
+                              "strokeWidth": 5
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "j1Ha3",
+                              "x": 32,
+                              "y": 11,
+                              "name": "Vertical Guide",
+                              "fill": "#A1A1AA",
+                              "width": 3,
+                              "height": 47
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "q2tAv9",
+                              "x": 11,
+                              "y": 32,
+                              "name": "Horizontal Guide",
+                              "fill": "#A1A1AA",
+                              "width": 47,
+                              "height": 3
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 4,
+                              "id": "xGvfI",
+                              "x": 17,
+                              "y": 17,
+                              "name": "Active Quadrant",
+                              "fill": "#141416",
+                              "width": 14,
+                              "height": 14
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "UDV17",
+                              "x": 38,
+                              "y": 38,
+                              "name": "Pin Dot",
+                              "fill": "#059669",
+                              "width": 13,
+                              "height": 13
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "d8hxfp",
+                      "name": "Dark Tile C",
+                      "width": "fill_container",
+                      "height": 132,
+                      "fill": "#111113",
+                      "cornerRadius": 12,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "lFgSk",
+                          "name": "Mark C Reticle Monogram",
+                          "width": 68,
+                          "height": 68,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 11,
+                              "id": "G5OrkB",
+                              "x": 11,
+                              "y": 11,
+                              "name": "Outer Frame",
+                              "fill": "#00000000",
+                              "width": 47,
+                              "height": 47,
+                              "stroke": "#F4F4F5",
+                              "strokeWidth": 5
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "xC49C",
+                              "x": 32,
+                              "y": 11,
+                              "name": "Vertical Guide",
+                              "fill": "#52525B",
+                              "width": 3,
+                              "height": 47
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "ZesSf",
+                              "x": 11,
+                              "y": 32,
+                              "name": "Horizontal Guide",
+                              "fill": "#52525B",
+                              "width": 47,
+                              "height": 3
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 4,
+                              "id": "HYFlI",
+                              "x": 17,
+                              "y": 17,
+                              "name": "Active Quadrant",
+                              "fill": "#F4F4F5",
+                              "width": 14,
+                              "height": 14
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "e1jrYI",
+                              "x": 38,
+                              "y": 38,
+                              "name": "Pin Dot",
+                              "fill": "#059669",
+                              "width": 13,
+                              "height": 13
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "fgMV4",
+                  "name": "Wordmark Light C",
+                  "width": "fill_container",
+                  "height": 48,
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 10,
+                  "stroke": "#E4E4E7",
+                  "strokeWidth": 1,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "CpkdX",
+                      "name": "Mark C Reticle Monogram",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "PR1Pd",
+                          "x": 4,
+                          "y": 4,
+                          "name": "Outer Frame",
+                          "fill": "#00000000",
+                          "width": 17,
+                          "height": 17,
+                          "stroke": "#141416",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "ttUTc",
+                          "x": 11,
+                          "y": 4,
+                          "name": "Vertical Guide",
+                          "fill": "#A1A1AA",
+                          "width": 1.5,
+                          "height": 17
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "rsUxN",
+                          "x": 4,
+                          "y": 11,
+                          "name": "Horizontal Guide",
+                          "fill": "#A1A1AA",
+                          "width": 17,
+                          "height": 1.5
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "L49gF",
+                          "x": 6,
+                          "y": 6,
+                          "name": "Active Quadrant",
+                          "fill": "#141416",
+                          "width": 5,
+                          "height": 5
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "Qnt2L",
+                          "x": 14,
+                          "y": 14,
+                          "name": "Pin Dot",
+                          "fill": "#059669",
+                          "width": 5,
+                          "height": 5
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "V0GtIv",
+                      "name": "Wordmark Text C",
+                      "fill": "#141416",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "F5leWA",
+                  "name": "Wordmark Dark C",
+                  "width": "fill_container",
+                  "height": 48,
+                  "fill": "#111113",
+                  "cornerRadius": 10,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "zNRQf",
+                      "name": "Mark C Reticle Monogram",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "c2sao",
+                          "x": 4,
+                          "y": 4,
+                          "name": "Outer Frame",
+                          "fill": "#00000000",
+                          "width": 17,
+                          "height": 17,
+                          "stroke": "#F4F4F5",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "tdVPA",
+                          "x": 11,
+                          "y": 4,
+                          "name": "Vertical Guide",
+                          "fill": "#52525B",
+                          "width": 1.5,
+                          "height": 17
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "HNuLT",
+                          "x": 4,
+                          "y": 11,
+                          "name": "Horizontal Guide",
+                          "fill": "#52525B",
+                          "width": 17,
+                          "height": 1.5
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "WPCzb",
+                          "x": 6,
+                          "y": 6,
+                          "name": "Active Quadrant",
+                          "fill": "#F4F4F5",
+                          "width": 5,
+                          "height": 5
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "W2Xv6",
+                          "x": 14,
+                          "y": 14,
+                          "name": "Pin Dot",
+                          "fill": "#059669",
+                          "width": 5,
+                          "height": 5
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "xNdlS",
+                      "name": "Wordmark Dark Text C",
+                      "fill": "#F4F4F5",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "JPKcP",
+                  "name": "Mono Scales C",
+                  "width": "fill_container",
+                  "gap": 14,
+                  "padding": [
+                    4,
+                    2
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "FfMrE",
+                      "name": "Mark C Reticle Monogram",
+                      "width": 32,
+                      "height": 32,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 5,
+                          "id": "Y13mw",
+                          "x": 5,
+                          "y": 5,
+                          "name": "Outer Frame",
+                          "fill": "#00000000",
+                          "width": 22,
+                          "height": 22,
+                          "stroke": "#141416",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "cJ9Jt",
+                          "x": 15,
+                          "y": 5,
+                          "name": "Vertical Guide",
+                          "fill": "#71717A",
+                          "width": 2,
+                          "height": 22
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "l1STs",
+                          "x": 5,
+                          "y": 15,
+                          "name": "Horizontal Guide",
+                          "fill": "#71717A",
+                          "width": 22,
+                          "height": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "Nh6Un",
+                          "x": 8,
+                          "y": 8,
+                          "name": "Active Quadrant",
+                          "fill": "#141416",
+                          "width": 7,
+                          "height": 7
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "k198I",
+                          "x": 18,
+                          "y": 18,
+                          "name": "Pin Dot",
+                          "fill": "#141416",
+                          "width": 6,
+                          "height": 6
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "T9A5u",
+                      "name": "Mark C Reticle Monogram",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "V9EHm",
+                          "x": 4,
+                          "y": 4,
+                          "name": "Outer Frame",
+                          "fill": "#00000000",
+                          "width": 17,
+                          "height": 17,
+                          "stroke": "#141416",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "M4l3op",
+                          "x": 11,
+                          "y": 4,
+                          "name": "Vertical Guide",
+                          "fill": "#71717A",
+                          "width": 1.5,
+                          "height": 17
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "n54x4U",
+                          "x": 4,
+                          "y": 11,
+                          "name": "Horizontal Guide",
+                          "fill": "#71717A",
+                          "width": 17,
+                          "height": 1.5
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "ZeEMY",
+                          "x": 6,
+                          "y": 6,
+                          "name": "Active Quadrant",
+                          "fill": "#141416",
+                          "width": 5,
+                          "height": 5
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "OcgTZ",
+                          "x": 14,
+                          "y": 14,
+                          "name": "Pin Dot",
+                          "fill": "#141416",
+                          "width": 5,
+                          "height": 5
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Lt30x",
+                      "name": "Mark C Reticle Monogram",
+                      "width": 16,
+                      "height": 16,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "wKtxs",
+                          "x": 3,
+                          "y": 3,
+                          "name": "Outer Frame",
+                          "fill": "#00000000",
+                          "width": 11,
+                          "height": 11,
+                          "stroke": "#141416",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "zrJOa",
+                          "x": 8,
+                          "y": 3,
+                          "name": "Vertical Guide",
+                          "fill": "#71717A",
+                          "width": 1.5,
+                          "height": 11
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "K0CHD",
+                          "x": 3,
+                          "y": 8,
+                          "name": "Horizontal Guide",
+                          "fill": "#71717A",
+                          "width": 11,
+                          "height": 1.5
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "Y3FDMv",
+                          "x": 4,
+                          "y": 4,
+                          "name": "Active Quadrant",
+                          "fill": "#141416",
+                          "width": 3,
+                          "height": 3
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "xh9PB",
+                          "x": 9,
+                          "y": 9,
+                          "name": "Pin Dot",
+                          "fill": "#141416",
+                          "width": 3,
+                          "height": 3
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "a8iHj",
+                      "name": "Scale Label C",
+                      "fill": "#71717A",
+                      "content": "32 · 24 · 16px Mono",
+                      "fontFamily": "Inter",
+                      "fontSize": 11,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "qqaqh",
+      "x": 1180,
+      "y": 0,
+      "name": "Craft Lab Logo — Concept B Refinements",
+      "width": 1240,
+      "height": 640,
+      "fill": "#F4F4F5",
+      "layout": "vertical",
+      "gap": 22,
+      "padding": 36,
+      "children": [
+        {
+          "type": "frame",
+          "id": "SAcW7",
+          "name": "Header B",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 6,
+          "children": [
+            {
+              "type": "text",
+              "id": "BSdQp",
+              "name": "Title B",
+              "fill": "#111113",
+              "content": "Craft Lab — Concept B (Specimen Layers) Refinements",
+              "fontFamily": "Inter",
+              "fontSize": 22,
+              "fontWeight": "700"
+            },
+            {
+              "type": "text",
+              "id": "S61JP",
+              "name": "Subtitle B",
+              "fill": "#71717A",
+              "content": "Solved 16px Monochrome separation via negative-space cutout & detached anchor · Light / Dark / Wordmark / 32-24-16px Mono",
+              "fontFamily": "Inter",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "j06VRo",
+          "name": "B Variants Row",
+          "width": "fill_container",
+          "height": "fill_container",
+          "gap": 16,
+          "children": [
+            {
+              "type": "frame",
+              "id": "v0dYO",
+              "name": "Variant B1",
+              "width": "fill_container",
+              "height": "fill_container",
+              "fill": "#FFFFFF",
+              "cornerRadius": 14,
+              "stroke": "#E4E4E7",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 14,
+              "padding": 18,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "PZQw5",
+                  "name": "Meta B1",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "v1sRfp",
+                      "name": "Name B1",
+                      "fill": "#111113",
+                      "content": "B1 · 负空间环切 (Cutout Halo)",
+                      "fontFamily": "Inter",
+                      "fontSize": 13.5,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "T1Uy04",
+                      "name": "Desc B1",
+                      "fill": "#71717A",
+                      "content": "圆点外围做负空间环切，单色下圆点与前层彻底分离",
+                      "fontFamily": "Inter",
+                      "fontSize": 11.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ZBF0v",
+                  "name": "Tiles B1",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "tTo7U",
+                      "name": "Light Tile B1",
+                      "width": "fill_container",
+                      "height": 118,
+                      "fill": "#FAFAFA",
+                      "cornerRadius": 10,
+                      "stroke": "#E4E4E7",
+                      "strokeWidth": 1,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Gcib5",
+                          "name": "B1 Cutout Halo",
+                          "width": 64,
+                          "height": 64,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "EzkZZ",
+                              "x": 21,
+                              "y": 9,
+                              "name": "Back Plane",
+                              "fill": "#00000000",
+                              "width": 34,
+                              "height": 34,
+                              "stroke": "#A1A1AA",
+                              "strokeWidth": 4
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "nNKYx",
+                              "x": 9,
+                              "y": 21,
+                              "name": "Front Plane",
+                              "fill": "#141416",
+                              "width": 34,
+                              "height": 34
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "N3vvS",
+                              "x": 32,
+                              "y": 13,
+                              "name": "Cutout Halo",
+                              "fill": "#FAFAFA",
+                              "width": 19,
+                              "height": 19
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "uRbfu",
+                              "x": 36,
+                              "y": 17,
+                              "name": "Pin Core",
+                              "fill": "#2563EB",
+                              "width": 11,
+                              "height": 11
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "T1E3z",
+                      "name": "Dark Tile B1",
+                      "width": "fill_container",
+                      "height": 118,
+                      "fill": "#111113",
+                      "cornerRadius": 10,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "a0HEL",
+                          "name": "B1 Cutout Halo",
+                          "width": 64,
+                          "height": 64,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "C57jwS",
+                              "x": 21,
+                              "y": 9,
+                              "name": "Back Plane",
+                              "fill": "#00000000",
+                              "width": 34,
+                              "height": 34,
+                              "stroke": "#52525B",
+                              "strokeWidth": 4
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "WGtRa",
+                              "x": 9,
+                              "y": 21,
+                              "name": "Front Plane",
+                              "fill": "#F4F4F5",
+                              "width": 34,
+                              "height": 34
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "hMrjY",
+                              "x": 32,
+                              "y": 13,
+                              "name": "Cutout Halo",
+                              "fill": "#111113",
+                              "width": 19,
+                              "height": 19
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "mOEqD",
+                              "x": 36,
+                              "y": 17,
+                              "name": "Pin Core",
+                              "fill": "#2563EB",
+                              "width": 11,
+                              "height": 11
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "QaHDt",
+                  "name": "Wordmark Light B1",
+                  "width": "fill_container",
+                  "height": 44,
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 8,
+                  "stroke": "#E4E4E7",
+                  "strokeWidth": 1,
+                  "gap": 9,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Nmqce",
+                      "name": "B1 Cutout Halo",
+                      "width": 22,
+                      "height": 22,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "VYohj",
+                          "x": 7,
+                          "y": 3,
+                          "name": "Back Plane",
+                          "fill": "#00000000",
+                          "width": 12,
+                          "height": 12,
+                          "stroke": "#A1A1AA",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "LHtes",
+                          "x": 3,
+                          "y": 7,
+                          "name": "Front Plane",
+                          "fill": "#141416",
+                          "width": 12,
+                          "height": 12
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "kQ2Dy",
+                          "x": 11,
+                          "y": 4,
+                          "name": "Cutout Halo",
+                          "fill": "#FAFAFA",
+                          "width": 7,
+                          "height": 7
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "uwl0A",
+                          "x": 12,
+                          "y": 6,
+                          "name": "Pin Core",
+                          "fill": "#2563EB",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "KisA5",
+                      "name": "Wordmark Text B1",
+                      "fill": "#141416",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "b5nxgf",
+                  "name": "Wordmark Dark B1",
+                  "width": "fill_container",
+                  "height": 44,
+                  "fill": "#111113",
+                  "cornerRadius": 8,
+                  "gap": 9,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "WSnff",
+                      "name": "B1 Cutout Halo",
+                      "width": 22,
+                      "height": 22,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "G9yxjj",
+                          "x": 7,
+                          "y": 3,
+                          "name": "Back Plane",
+                          "fill": "#00000000",
+                          "width": 12,
+                          "height": 12,
+                          "stroke": "#52525B",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "WifOP",
+                          "x": 3,
+                          "y": 7,
+                          "name": "Front Plane",
+                          "fill": "#F4F4F5",
+                          "width": 12,
+                          "height": 12
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "EsZ9k",
+                          "x": 11,
+                          "y": 4,
+                          "name": "Cutout Halo",
+                          "fill": "#111113",
+                          "width": 7,
+                          "height": 7
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "bkfFC",
+                          "x": 12,
+                          "y": 6,
+                          "name": "Pin Core",
+                          "fill": "#2563EB",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "s2KWT",
+                      "name": "Wordmark Dark Text B1",
+                      "fill": "#F4F4F5",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "K9b3kv",
+                  "name": "Mono Scales B1",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "padding": [
+                    6,
+                    2
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "XIhuv",
+                      "name": "B1 Cutout Halo",
+                      "width": 32,
+                      "height": 32,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "zifVd",
+                          "x": 11,
+                          "y": 5,
+                          "name": "Back Plane",
+                          "fill": "#00000000",
+                          "width": 17,
+                          "height": 17,
+                          "stroke": "#141416",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "RPVaf",
+                          "x": 5,
+                          "y": 11,
+                          "name": "Front Plane",
+                          "fill": "#141416",
+                          "width": 17,
+                          "height": 17
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "LOn7a",
+                          "x": 16,
+                          "y": 7,
+                          "name": "Cutout Halo",
+                          "fill": "#FFFFFF",
+                          "width": 10,
+                          "height": 10
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "O5vxH",
+                          "x": 18,
+                          "y": 9,
+                          "name": "Pin Core",
+                          "fill": "#141416",
+                          "width": 6,
+                          "height": 6
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "P5kx3",
+                      "name": "B1 Cutout Halo",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "sF9e0",
+                          "x": 8,
+                          "y": 3,
+                          "name": "Back Plane",
+                          "fill": "#00000000",
+                          "width": 13,
+                          "height": 13,
+                          "stroke": "#141416",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "p3Op3K",
+                          "x": 3,
+                          "y": 8,
+                          "name": "Front Plane",
+                          "fill": "#141416",
+                          "width": 13,
+                          "height": 13
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "mk0Ct",
+                          "x": 12,
+                          "y": 5,
+                          "name": "Cutout Halo",
+                          "fill": "#FFFFFF",
+                          "width": 7,
+                          "height": 7
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "qNRxC",
+                          "x": 14,
+                          "y": 6,
+                          "name": "Pin Core",
+                          "fill": "#141416",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "dggvj",
+                      "name": "B1 Cutout Halo",
+                      "width": 16,
+                      "height": 16,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "Z894tw",
+                          "x": 5,
+                          "y": 2,
+                          "name": "Back Plane",
+                          "fill": "#00000000",
+                          "width": 9,
+                          "height": 9,
+                          "stroke": "#141416",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "A4XyrX",
+                          "x": 2,
+                          "y": 5,
+                          "name": "Front Plane",
+                          "fill": "#141416",
+                          "width": 9,
+                          "height": 9
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "T2hR4G",
+                          "x": 8,
+                          "y": 3,
+                          "name": "Cutout Halo",
+                          "fill": "#FFFFFF",
+                          "width": 5,
+                          "height": 5
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "YSD6C",
+                          "x": 9,
+                          "y": 4,
+                          "name": "Pin Core",
+                          "fill": "#141416",
+                          "width": 3,
+                          "height": 3
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "AWaCj",
+                      "name": "Scale Label B1",
+                      "fill": "#71717A",
+                      "content": "1-Color Mono",
+                      "fontFamily": "Inter",
+                      "fontSize": 10.5,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Fg8VT",
+              "name": "Variant B2",
+              "width": "fill_container",
+              "height": "fill_container",
+              "fill": "#FFFFFF",
+              "cornerRadius": 14,
+              "stroke": "#E4E4E7",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 14,
+              "padding": 18,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "p65bd",
+                  "name": "Meta B2",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "I3bxG",
+                      "name": "Name B2",
+                      "fill": "#111113",
+                      "content": "B2 · 右上独立锚点 (Detached Pin)",
+                      "fontFamily": "Inter",
+                      "fontSize": 13.5,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "QXkxN",
+                      "name": "Desc B2",
+                      "fill": "#71717A",
+                      "content": "圆点退入后层右上空白角，与前层零重叠，单色极干净",
+                      "fontFamily": "Inter",
+                      "fontSize": 11.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "xcLQi",
+                  "name": "Tiles B2",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "S3LaLW",
+                      "name": "Light Tile B2",
+                      "width": "fill_container",
+                      "height": 118,
+                      "fill": "#FAFAFA",
+                      "cornerRadius": 10,
+                      "stroke": "#E4E4E7",
+                      "strokeWidth": 1,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "x8viXq",
+                          "name": "B2 Detached Corner Pin",
+                          "width": 64,
+                          "height": 64,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "nKTTA",
+                              "x": 22,
+                              "y": 8,
+                              "name": "Back Frame",
+                              "fill": "#00000000",
+                              "width": 34,
+                              "height": 34,
+                              "stroke": "#A1A1AA",
+                              "strokeWidth": 4
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "aaHvQ",
+                              "x": 8,
+                              "y": 22,
+                              "name": "Front Slab",
+                              "fill": "#141416",
+                              "width": 32,
+                              "height": 32
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "mFYOv",
+                              "x": 41,
+                              "y": 15,
+                              "name": "Detached Pin",
+                              "fill": "#2563EB",
+                              "width": 9,
+                              "height": 9
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "FgIPH",
+                      "name": "Dark Tile B2",
+                      "width": "fill_container",
+                      "height": 118,
+                      "fill": "#111113",
+                      "cornerRadius": 10,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "OgDhV",
+                          "name": "B2 Detached Corner Pin",
+                          "width": 64,
+                          "height": 64,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "iVb3x",
+                              "x": 22,
+                              "y": 8,
+                              "name": "Back Frame",
+                              "fill": "#00000000",
+                              "width": 34,
+                              "height": 34,
+                              "stroke": "#52525B",
+                              "strokeWidth": 4
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "I8cE5",
+                              "x": 8,
+                              "y": 22,
+                              "name": "Front Slab",
+                              "fill": "#F4F4F5",
+                              "width": 32,
+                              "height": 32
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "OuMo3",
+                              "x": 41,
+                              "y": 15,
+                              "name": "Detached Pin",
+                              "fill": "#2563EB",
+                              "width": 9,
+                              "height": 9
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "HwtuM",
+                  "name": "Wordmark Light B2",
+                  "width": "fill_container",
+                  "height": 44,
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 8,
+                  "stroke": "#E4E4E7",
+                  "strokeWidth": 1,
+                  "gap": 9,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Y20Wy",
+                      "name": "B2 Detached Corner Pin",
+                      "width": 22,
+                      "height": 22,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "rckxF",
+                          "x": 8,
+                          "y": 3,
+                          "name": "Back Frame",
+                          "fill": "#00000000",
+                          "width": 12,
+                          "height": 12,
+                          "stroke": "#A1A1AA",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "WardA",
+                          "x": 3,
+                          "y": 8,
+                          "name": "Front Slab",
+                          "fill": "#141416",
+                          "width": 11,
+                          "height": 11
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "oyMJD",
+                          "x": 14,
+                          "y": 5,
+                          "name": "Detached Pin",
+                          "fill": "#2563EB",
+                          "width": 3,
+                          "height": 3
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "M9eLM7",
+                      "name": "Wordmark Text B2",
+                      "fill": "#141416",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "aw2lo",
+                  "name": "Wordmark Dark B2",
+                  "width": "fill_container",
+                  "height": 44,
+                  "fill": "#111113",
+                  "cornerRadius": 8,
+                  "gap": 9,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "P7veV2",
+                      "name": "B2 Detached Corner Pin",
+                      "width": 22,
+                      "height": 22,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "v3ZGiu",
+                          "x": 8,
+                          "y": 3,
+                          "name": "Back Frame",
+                          "fill": "#00000000",
+                          "width": 12,
+                          "height": 12,
+                          "stroke": "#52525B",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "vNkCk",
+                          "x": 3,
+                          "y": 8,
+                          "name": "Front Slab",
+                          "fill": "#F4F4F5",
+                          "width": 11,
+                          "height": 11
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "ircOY",
+                          "x": 14,
+                          "y": 5,
+                          "name": "Detached Pin",
+                          "fill": "#2563EB",
+                          "width": 3,
+                          "height": 3
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "RbP06",
+                      "name": "Wordmark Dark Text B2",
+                      "fill": "#F4F4F5",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "YOBO0",
+                  "name": "Mono Scales B2",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "padding": [
+                    6,
+                    2
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "VJxQQ",
+                      "name": "B2 Detached Corner Pin",
+                      "width": 32,
+                      "height": 32,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "ggC0Q",
+                          "x": 11,
+                          "y": 4,
+                          "name": "Back Frame",
+                          "fill": "#00000000",
+                          "width": 17,
+                          "height": 17,
+                          "stroke": "#141416",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "notFl",
+                          "x": 4,
+                          "y": 11,
+                          "name": "Front Slab",
+                          "fill": "#141416",
+                          "width": 16,
+                          "height": 16
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "uEIpA",
+                          "x": 21,
+                          "y": 8,
+                          "name": "Detached Pin",
+                          "fill": "#141416",
+                          "width": 5,
+                          "height": 5
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Wyb39",
+                      "name": "B2 Detached Corner Pin",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "P20Mz",
+                          "x": 8,
+                          "y": 3,
+                          "name": "Back Frame",
+                          "fill": "#00000000",
+                          "width": 13,
+                          "height": 13,
+                          "stroke": "#141416",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "roWJ4",
+                          "x": 3,
+                          "y": 8,
+                          "name": "Front Slab",
+                          "fill": "#141416",
+                          "width": 12,
+                          "height": 12
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "H5u0a",
+                          "x": 15,
+                          "y": 6,
+                          "name": "Detached Pin",
+                          "fill": "#141416",
+                          "width": 3,
+                          "height": 3
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "uaBXG",
+                      "name": "B2 Detached Corner Pin",
+                      "width": 16,
+                      "height": 16,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "A29f7",
+                          "x": 6,
+                          "y": 2,
+                          "name": "Back Frame",
+                          "fill": "#00000000",
+                          "width": 9,
+                          "height": 9,
+                          "stroke": "#141416",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "k9z616",
+                          "x": 2,
+                          "y": 6,
+                          "name": "Front Slab",
+                          "fill": "#141416",
+                          "width": 8,
+                          "height": 8
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "N3pl9",
+                          "x": 10,
+                          "y": 4,
+                          "name": "Detached Pin",
+                          "fill": "#141416",
+                          "width": 2,
+                          "height": 2
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "Az1Y7",
+                      "name": "Scale Label B2",
+                      "fill": "#71717A",
+                      "content": "1-Color Mono",
+                      "fontFamily": "Inter",
+                      "fontSize": 10.5,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "V0h4p",
+              "name": "Variant B3",
+              "width": "fill_container",
+              "height": "fill_container",
+              "fill": "#FFFFFF",
+              "cornerRadius": 14,
+              "stroke": "#E4E4E7",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 14,
+              "padding": 18,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ULfSE",
+                  "name": "Meta B3",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "pkBVv",
+                      "name": "Name B3",
+                      "fill": "#111113",
+                      "content": "B3 · 交集视窗 (Intersection Cut)",
+                      "fontFamily": "Inter",
+                      "fontSize": 13.5,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "bQYIX",
+                      "name": "Desc B3",
+                      "fill": "#71717A",
+                      "content": "两层重叠区做镂空视窗+实心方块，纯几何不靠色彩成立",
+                      "fontFamily": "Inter",
+                      "fontSize": 11.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "jVdHd",
+                  "name": "Tiles B3",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "UKl5I",
+                      "name": "Light Tile B3",
+                      "width": "fill_container",
+                      "height": 118,
+                      "fill": "#FAFAFA",
+                      "cornerRadius": 10,
+                      "stroke": "#E4E4E7",
+                      "strokeWidth": 1,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Zd9rl",
+                          "name": "B3 L-Notch Overlap",
+                          "width": 64,
+                          "height": 64,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "d2hctV",
+                              "x": 22,
+                              "y": 9,
+                              "name": "Back Solid Accent",
+                              "fill": "#00000000",
+                              "width": 33,
+                              "height": 33,
+                              "stroke": "#141416",
+                              "strokeWidth": 4
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "BI8NT",
+                              "x": 9,
+                              "y": 22,
+                              "name": "Front Outer",
+                              "fill": "#141416",
+                              "width": 33,
+                              "height": 33
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 4,
+                              "id": "m6fH4z",
+                              "x": 22,
+                              "y": 22,
+                              "name": "Inner Window Cutout",
+                              "fill": "#FAFAFA",
+                              "width": 20,
+                              "height": 20
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 3,
+                              "id": "v2wsZ",
+                              "x": 26,
+                              "y": 26,
+                              "name": "Active Intersection",
+                              "fill": "#2563EB",
+                              "width": 12,
+                              "height": 12
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "uYMvX",
+                      "name": "Dark Tile B3",
+                      "width": "fill_container",
+                      "height": 118,
+                      "fill": "#111113",
+                      "cornerRadius": 10,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "BPy83",
+                          "name": "B3 L-Notch Overlap",
+                          "width": 64,
+                          "height": 64,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "y39D4",
+                              "x": 22,
+                              "y": 9,
+                              "name": "Back Solid Accent",
+                              "fill": "#00000000",
+                              "width": 33,
+                              "height": 33,
+                              "stroke": "#F4F4F5",
+                              "strokeWidth": 4
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 8,
+                              "id": "F8QCaT",
+                              "x": 9,
+                              "y": 22,
+                              "name": "Front Outer",
+                              "fill": "#F4F4F5",
+                              "width": 33,
+                              "height": 33
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 4,
+                              "id": "zoIHv",
+                              "x": 22,
+                              "y": 22,
+                              "name": "Inner Window Cutout",
+                              "fill": "#111113",
+                              "width": 20,
+                              "height": 20
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 3,
+                              "id": "A69nrz",
+                              "x": 26,
+                              "y": 26,
+                              "name": "Active Intersection",
+                              "fill": "#2563EB",
+                              "width": 12,
+                              "height": 12
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "z1cDJy",
+                  "name": "Wordmark Light B3",
+                  "width": "fill_container",
+                  "height": 44,
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 8,
+                  "stroke": "#E4E4E7",
+                  "strokeWidth": 1,
+                  "gap": 9,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "IHzIg",
+                      "name": "B3 L-Notch Overlap",
+                      "width": 22,
+                      "height": 22,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "RRAia",
+                          "x": 8,
+                          "y": 3,
+                          "name": "Back Solid Accent",
+                          "fill": "#00000000",
+                          "width": 11,
+                          "height": 11,
+                          "stroke": "#141416",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "oufXo",
+                          "x": 3,
+                          "y": 8,
+                          "name": "Front Outer",
+                          "fill": "#141416",
+                          "width": 11,
+                          "height": 11
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "ypDJv",
+                          "x": 8,
+                          "y": 8,
+                          "name": "Inner Window Cutout",
+                          "fill": "#FAFAFA",
+                          "width": 7,
+                          "height": 7
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "KG1cz",
+                          "x": 9,
+                          "y": 9,
+                          "name": "Active Intersection",
+                          "fill": "#2563EB",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "YLwGQ",
+                      "name": "Wordmark Text B3",
+                      "fill": "#141416",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "o5fZ7k",
+                  "name": "Wordmark Dark B3",
+                  "width": "fill_container",
+                  "height": 44,
+                  "fill": "#111113",
+                  "cornerRadius": 8,
+                  "gap": 9,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "JnzhR",
+                      "name": "B3 L-Notch Overlap",
+                      "width": 22,
+                      "height": 22,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "IrhCp",
+                          "x": 8,
+                          "y": 3,
+                          "name": "Back Solid Accent",
+                          "fill": "#00000000",
+                          "width": 11,
+                          "height": 11,
+                          "stroke": "#F4F4F5",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "Z7Z1bE",
+                          "x": 3,
+                          "y": 8,
+                          "name": "Front Outer",
+                          "fill": "#F4F4F5",
+                          "width": 11,
+                          "height": 11
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "Jog2E",
+                          "x": 8,
+                          "y": 8,
+                          "name": "Inner Window Cutout",
+                          "fill": "#111113",
+                          "width": 7,
+                          "height": 7
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "b9FKr",
+                          "x": 9,
+                          "y": 9,
+                          "name": "Active Intersection",
+                          "fill": "#2563EB",
+                          "width": 4,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "SuDNw",
+                      "name": "Wordmark Dark Text B3",
+                      "fill": "#F4F4F5",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "e5a1R4",
+                  "name": "Mono Scales B3",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "padding": [
+                    6,
+                    2
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "uWmaD",
+                      "name": "B3 L-Notch Overlap",
+                      "width": 32,
+                      "height": 32,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "TfPjG",
+                          "x": 11,
+                          "y": 5,
+                          "name": "Back Solid Accent",
+                          "fill": "#00000000",
+                          "width": 17,
+                          "height": 17,
+                          "stroke": "#141416",
+                          "strokeWidth": 2
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "PmbW9",
+                          "x": 5,
+                          "y": 11,
+                          "name": "Front Outer",
+                          "fill": "#141416",
+                          "width": 17,
+                          "height": 17
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "ecPqL",
+                          "x": 11,
+                          "y": 11,
+                          "name": "Inner Window Cutout",
+                          "fill": "#FFFFFF",
+                          "width": 10,
+                          "height": 10
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "N9Akr",
+                          "x": 13,
+                          "y": 13,
+                          "name": "Active Intersection",
+                          "fill": "#141416",
+                          "width": 6,
+                          "height": 6
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "k3VN34",
+                      "name": "B3 L-Notch Overlap",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "AjoAm",
+                          "x": 8,
+                          "y": 3,
+                          "name": "Back Solid Accent",
+                          "fill": "#00000000",
+                          "width": 12,
+                          "height": 12,
+                          "stroke": "#141416",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "KQopL",
+                          "x": 3,
+                          "y": 8,
+                          "name": "Front Outer",
+                          "fill": "#141416",
+                          "width": 12,
+                          "height": 12
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "xMbpM",
+                          "x": 8,
+                          "y": 8,
+                          "name": "Inner Window Cutout",
+                          "fill": "#FFFFFF",
+                          "width": 8,
+                          "height": 8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "I1ZFY",
+                          "x": 10,
+                          "y": 10,
+                          "name": "Active Intersection",
+                          "fill": "#141416",
+                          "width": 5,
+                          "height": 5
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "c3gk4q",
+                      "name": "B3 L-Notch Overlap",
+                      "width": 16,
+                      "height": 16,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "S2YYVu",
+                          "x": 6,
+                          "y": 2,
+                          "name": "Back Solid Accent",
+                          "fill": "#00000000",
+                          "width": 8,
+                          "height": 8,
+                          "stroke": "#141416",
+                          "strokeWidth": 1.8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "T0wJOp",
+                          "x": 2,
+                          "y": 6,
+                          "name": "Front Outer",
+                          "fill": "#141416",
+                          "width": 8,
+                          "height": 8
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "Sy90K",
+                          "x": 6,
+                          "y": 6,
+                          "name": "Inner Window Cutout",
+                          "fill": "#FFFFFF",
+                          "width": 5,
+                          "height": 5
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "D9UITp",
+                          "x": 7,
+                          "y": 7,
+                          "name": "Active Intersection",
+                          "fill": "#141416",
+                          "width": 3,
+                          "height": 3
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "sdo92",
+                      "name": "Scale Label B3",
+                      "fill": "#71717A",
+                      "content": "1-Color Mono",
+                      "fontFamily": "Inter",
+                      "fontSize": 10.5,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "TquFo",
+              "name": "Variant B4",
+              "width": "fill_container",
+              "height": "fill_container",
+              "fill": "#FFFFFF",
+              "cornerRadius": 14,
+              "stroke": "#E4E4E7",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 14,
+              "padding": 18,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "DyKn6",
+                  "name": "Meta B4",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ZnWAw",
+                      "name": "Name B4",
+                      "fill": "#111113",
+                      "content": "B4 · 双片靶心 (Layered Aperture)",
+                      "fontFamily": "Inter",
+                      "fontSize": 13.5,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "PB2x8",
+                      "name": "Desc B4",
+                      "fill": "#71717A",
+                      "content": "双层实心错位切片+前层视窗中心点，品牌符号感最强",
+                      "fontFamily": "Inter",
+                      "fontSize": 11.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Lzghh",
+                  "name": "Tiles B4",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "CTkRK",
+                      "name": "Light Tile B4",
+                      "width": "fill_container",
+                      "height": 118,
+                      "fill": "#FAFAFA",
+                      "cornerRadius": 10,
+                      "stroke": "#E4E4E7",
+                      "strokeWidth": 1,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "UCFoP",
+                          "name": "B4 Dual Slice Dotless",
+                          "width": 64,
+                          "height": 64,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 9,
+                              "id": "C0IwVx",
+                              "x": 21,
+                              "y": 9,
+                              "name": "Back Plane",
+                              "fill": "#A1A1AA",
+                              "width": 34,
+                              "height": 34
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 11,
+                              "id": "u4d7j",
+                              "x": 6,
+                              "y": 18,
+                              "name": "Separation Halo",
+                              "fill": "#FAFAFA",
+                              "width": 40,
+                              "height": 40
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 9,
+                              "id": "U5CfSn",
+                              "x": 9,
+                              "y": 21,
+                              "name": "Front Plane",
+                              "fill": "#141416",
+                              "width": 34,
+                              "height": 34
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 5,
+                              "id": "Q9eLk",
+                              "x": 18,
+                              "y": 30,
+                              "name": "Front Inner Mark",
+                              "fill": "#FAFAFA",
+                              "width": 16,
+                              "height": 16
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "EDn1h",
+                              "x": 23,
+                              "y": 35,
+                              "name": "Center Core",
+                              "fill": "#2563EB",
+                              "width": 6,
+                              "height": 6
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "D0RFk",
+                      "name": "Dark Tile B4",
+                      "width": "fill_container",
+                      "height": 118,
+                      "fill": "#111113",
+                      "cornerRadius": 10,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "YffxM",
+                          "name": "B4 Dual Slice Dotless",
+                          "width": 64,
+                          "height": 64,
+                          "fill": "#00000000",
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 9,
+                              "id": "H9BYVI",
+                              "x": 21,
+                              "y": 9,
+                              "name": "Back Plane",
+                              "fill": "#52525B",
+                              "width": 34,
+                              "height": 34
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 11,
+                              "id": "WzIZ1",
+                              "x": 6,
+                              "y": 18,
+                              "name": "Separation Halo",
+                              "fill": "#111113",
+                              "width": 40,
+                              "height": 40
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 9,
+                              "id": "Sv6T6",
+                              "x": 9,
+                              "y": 21,
+                              "name": "Front Plane",
+                              "fill": "#F4F4F5",
+                              "width": 34,
+                              "height": 34
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 5,
+                              "id": "CezJ5",
+                              "x": 18,
+                              "y": 30,
+                              "name": "Front Inner Mark",
+                              "fill": "#111113",
+                              "width": 16,
+                              "height": 16
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "EdDkZ",
+                              "x": 23,
+                              "y": 35,
+                              "name": "Center Core",
+                              "fill": "#2563EB",
+                              "width": 6,
+                              "height": 6
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "nNo8S",
+                  "name": "Wordmark Light B4",
+                  "width": "fill_container",
+                  "height": 44,
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 8,
+                  "stroke": "#E4E4E7",
+                  "strokeWidth": 1,
+                  "gap": 9,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "u4XvM",
+                      "name": "B4 Dual Slice Dotless",
+                      "width": 22,
+                      "height": 22,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "irGQU",
+                          "x": 7,
+                          "y": 3,
+                          "name": "Back Plane",
+                          "fill": "#A1A1AA",
+                          "width": 12,
+                          "height": 12
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "PEJNf",
+                          "x": 2,
+                          "y": 6,
+                          "name": "Separation Halo",
+                          "fill": "#FAFAFA",
+                          "width": 14,
+                          "height": 14
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "e1FLU",
+                          "x": 3,
+                          "y": 7,
+                          "name": "Front Plane",
+                          "fill": "#141416",
+                          "width": 12,
+                          "height": 12
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "WnS1B",
+                          "x": 6,
+                          "y": 10,
+                          "name": "Front Inner Mark",
+                          "fill": "#FAFAFA",
+                          "width": 6,
+                          "height": 6
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "bsOeM",
+                          "x": 8,
+                          "y": 12,
+                          "name": "Center Core",
+                          "fill": "#2563EB",
+                          "width": 2,
+                          "height": 2
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ERvN3",
+                      "name": "Wordmark Text B4",
+                      "fill": "#141416",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "vyqFZ",
+                  "name": "Wordmark Dark B4",
+                  "width": "fill_container",
+                  "height": 44,
+                  "fill": "#111113",
+                  "cornerRadius": 8,
+                  "gap": 9,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "N3uz2i",
+                      "name": "B4 Dual Slice Dotless",
+                      "width": 22,
+                      "height": 22,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "ivsXY",
+                          "x": 7,
+                          "y": 3,
+                          "name": "Back Plane",
+                          "fill": "#52525B",
+                          "width": 12,
+                          "height": 12
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "BVlwM",
+                          "x": 2,
+                          "y": 6,
+                          "name": "Separation Halo",
+                          "fill": "#111113",
+                          "width": 14,
+                          "height": 14
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "t27UY",
+                          "x": 3,
+                          "y": 7,
+                          "name": "Front Plane",
+                          "fill": "#F4F4F5",
+                          "width": 12,
+                          "height": 12
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "afCOY",
+                          "x": 6,
+                          "y": 10,
+                          "name": "Front Inner Mark",
+                          "fill": "#111113",
+                          "width": 6,
+                          "height": 6
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "PVfzL",
+                          "x": 8,
+                          "y": 12,
+                          "name": "Center Core",
+                          "fill": "#2563EB",
+                          "width": 2,
+                          "height": 2
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "enA0Q",
+                      "name": "Wordmark Dark Text B4",
+                      "fill": "#F4F4F5",
+                      "content": "Craft Lab",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "U0Bng",
+                  "name": "Mono Scales B4",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "padding": [
+                    6,
+                    2
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "g5EDqq",
+                      "name": "B4 Dual Slice Dotless",
+                      "width": 32,
+                      "height": 32,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 5,
+                          "id": "FYqOR",
+                          "x": 11,
+                          "y": 5,
+                          "name": "Back Plane",
+                          "fill": "#141416",
+                          "width": 17,
+                          "height": 17
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 6,
+                          "id": "Znv6S",
+                          "x": 3,
+                          "y": 9,
+                          "name": "Separation Halo",
+                          "fill": "#FFFFFF",
+                          "width": 20,
+                          "height": 20
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 5,
+                          "id": "L7ao5w",
+                          "x": 5,
+                          "y": 11,
+                          "name": "Front Plane",
+                          "fill": "#141416",
+                          "width": 17,
+                          "height": 17
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "OWELi",
+                          "x": 9,
+                          "y": 15,
+                          "name": "Front Inner Mark",
+                          "fill": "#FFFFFF",
+                          "width": 8,
+                          "height": 8
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "OyURd",
+                          "x": 12,
+                          "y": 18,
+                          "name": "Center Core",
+                          "fill": "#141416",
+                          "width": 3,
+                          "height": 3
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "v7VgAu",
+                      "name": "B4 Dual Slice Dotless",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "xSBAn",
+                          "x": 8,
+                          "y": 3,
+                          "name": "Back Plane",
+                          "fill": "#141416",
+                          "width": 13,
+                          "height": 13
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 4,
+                          "id": "aVCro",
+                          "x": 2,
+                          "y": 7,
+                          "name": "Separation Halo",
+                          "fill": "#FFFFFF",
+                          "width": 15,
+                          "height": 15
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "KSeX6",
+                          "x": 3,
+                          "y": 8,
+                          "name": "Front Plane",
+                          "fill": "#141416",
+                          "width": 13,
+                          "height": 13
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "UdSQ8",
+                          "x": 7,
+                          "y": 11,
+                          "name": "Front Inner Mark",
+                          "fill": "#FFFFFF",
+                          "width": 6,
+                          "height": 6
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "t6afRD",
+                          "x": 9,
+                          "y": 13,
+                          "name": "Center Core",
+                          "fill": "#141416",
+                          "width": 2,
+                          "height": 2
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "AcDWW",
+                      "name": "B4 Dual Slice Dotless",
+                      "width": 16,
+                      "height": 16,
+                      "fill": "#00000000",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "cuH0o",
+                          "x": 5,
+                          "y": 2,
+                          "name": "Back Plane",
+                          "fill": "#141416",
+                          "width": 9,
+                          "height": 9
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 3,
+                          "id": "eCpkD",
+                          "x": 2,
+                          "y": 5,
+                          "name": "Separation Halo",
+                          "fill": "#FFFFFF",
+                          "width": 10,
+                          "height": 10
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "CGzuh",
+                          "x": 2,
+                          "y": 5,
+                          "name": "Front Plane",
+                          "fill": "#141416",
+                          "width": 9,
+                          "height": 9
+                        },
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 1,
+                          "id": "l4nZCr",
+                          "x": 5,
+                          "y": 8,
+                          "name": "Front Inner Mark",
+                          "fill": "#FFFFFF",
+                          "width": 4,
+                          "height": 4
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "pqmIp",
+                          "x": 6,
+                          "y": 9,
+                          "name": "Center Core",
+                          "fill": "#141416",
+                          "width": 2,
+                          "height": 2
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "kQf99",
+                      "name": "Scale Label B4",
+                      "fill": "#71717A",
+                      "content": "1-Color Mono",
+                      "fontFamily": "Inter",
+                      "fontSize": 10.5,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "kIeKv",
+      "x": 0,
+      "y": 700,
+      "name": "B1 Master — Geometry & Optical Grid",
+      "width": 1120,
+      "height": 680,
+      "fill": "#F4F4F5",
+      "layout": "vertical",
+      "gap": 24,
+      "padding": 36,
+      "children": [
+        {
+          "type": "frame",
+          "id": "ipbQP",
+          "name": "Header B1 Grid",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 6,
+          "children": [
+            {
+              "type": "text",
+              "id": "ZbFvU",
+              "name": "Title Grid",
+              "fill": "#111113",
+              "content": "Craft Lab — B1 Master Construction Grid & Optical Spec",
+              "fontFamily": "Inter",
+              "fontSize": 22,
+              "fontWeight": "700"
+            },
+            {
+              "type": "text",
+              "id": "T5XE0G",
+              "name": "Sub Grid",
+              "fill": "#71717A",
+              "content": "64u Keyline Grid · 45° Diagonal Axis (x + y = 64) · Uniform 4u Stroke = 4u Cutout Gap · True Boolean Cutout",
+              "fontFamily": "Inter",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "V5MLPa",
+          "name": "Grid Body",
+          "width": "fill_container",
+          "height": "fill_container",
+          "gap": 24,
+          "children": [
+            {
+              "type": "frame",
+              "id": "PNhY2",
+              "name": "Blueprint Card",
+              "width": 440,
+              "height": "fill_container",
+              "fill": "#FFFFFF",
+              "cornerRadius": 16,
+              "stroke": "#E4E4E7",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 24,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "yOimY",
+                  "name": "Blueprint 64u Grid",
+                  "width": 384,
+                  "height": 384,
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 12,
+                  "stroke": "#E4E4E7",
+                  "strokeWidth": 1,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "Z0YlK5",
+                      "x": 48,
+                      "y": 0,
+                      "name": "GridV_8",
+                      "fill": "#E4E4E7",
+                      "width": 1,
+                      "height": 384
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "tWwG9",
+                      "x": 0,
+                      "y": 48,
+                      "name": "GridH_8",
+                      "fill": "#E4E4E7",
+                      "width": 384,
+                      "height": 1
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "Y7zv9l",
+                      "x": 96,
+                      "y": 0,
+                      "name": "GridV_16",
+                      "fill": "#E4E4E7",
+                      "width": 1,
+                      "height": 384
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "gZua6",
+                      "x": 0,
+                      "y": 96,
+                      "name": "GridH_16",
+                      "fill": "#E4E4E7",
+                      "width": 384,
+                      "height": 1
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "JQEZv",
+                      "x": 144,
+                      "y": 0,
+                      "name": "GridV_24",
+                      "fill": "#E4E4E7",
+                      "width": 1,
+                      "height": 384
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "n5jibK",
+                      "x": 0,
+                      "y": 144,
+                      "name": "GridH_24",
+                      "fill": "#E4E4E7",
+                      "width": 384,
+                      "height": 1
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "MVNuB",
+                      "x": 192,
+                      "y": 0,
+                      "name": "GridV_32",
+                      "fill": "#93C5FD",
+                      "width": 1,
+                      "height": 384
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "NkBIv",
+                      "x": 0,
+                      "y": 192,
+                      "name": "GridH_32",
+                      "fill": "#93C5FD",
+                      "width": 384,
+                      "height": 1
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "oHSQ2",
+                      "x": 240,
+                      "y": 0,
+                      "name": "GridV_40",
+                      "fill": "#E4E4E7",
+                      "width": 1,
+                      "height": 384
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "B3Qdz",
+                      "x": 0,
+                      "y": 240,
+                      "name": "GridH_40",
+                      "fill": "#E4E4E7",
+                      "width": 384,
+                      "height": 1
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "h6IPhh",
+                      "x": 288,
+                      "y": 0,
+                      "name": "GridV_48",
+                      "fill": "#E4E4E7",
+                      "width": 1,
+                      "height": 384
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "uMa9E",
+                      "x": 0,
+                      "y": 288,
+                      "name": "GridH_48",
+                      "fill": "#E4E4E7",
+                      "width": 384,
+                      "height": 1
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "bjTIm",
+                      "x": 336,
+                      "y": 0,
+                      "name": "GridV_56",
+                      "fill": "#E4E4E7",
+                      "width": 1,
+                      "height": 384
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "oNqLy",
+                      "x": 0,
+                      "y": 336,
+                      "name": "GridH_56",
+                      "fill": "#E4E4E7",
+                      "width": 384,
+                      "height": 1
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 66,
+                      "id": "iajfy",
+                      "x": 48,
+                      "y": 48,
+                      "name": "Keyline 48u",
+                      "fill": "#00000000",
+                      "width": 288,
+                      "height": 288,
+                      "stroke": "#3B82F6",
+                      "strokeWidth": 1,
+                      "strokeDash": [
+                        4,
+                        4
+                      ]
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "Q3JDWD",
+                      "x": 36,
+                      "y": 36,
+                      "name": "Safe Circle 52u",
+                      "fill": "#00000000",
+                      "width": 312,
+                      "height": 312,
+                      "stroke": "#CBD5E1",
+                      "strokeWidth": 1,
+                      "strokeDash": [
+                        3,
+                        3
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 54,
+                      "id": "Ye31b",
+                      "x": 120,
+                      "y": 48,
+                      "name": "Back Plane 36u",
+                      "fill": "#00000000",
+                      "width": 216,
+                      "height": 216,
+                      "stroke": "#A1A1AA",
+                      "strokeWidth": 24
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 54,
+                      "id": "DhlOU",
+                      "x": 48,
+                      "y": 120,
+                      "name": "Front Plane 36u",
+                      "fill": "#141416",
+                      "width": 216,
+                      "height": 216
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "X6KBw",
+                      "x": 192,
+                      "y": 72,
+                      "name": "Cutout Halo r=10u",
+                      "fill": "#FAFAFA",
+                      "width": 120,
+                      "height": 120
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "r1WESy",
+                      "x": 192,
+                      "y": 72,
+                      "name": "Cutout Construction Circle",
+                      "fill": "#00000000",
+                      "width": 120,
+                      "height": 120,
+                      "stroke": "#EF4444",
+                      "strokeWidth": 1,
+                      "strokeDash": [
+                        3,
+                        3
+                      ]
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "LsBZY",
+                      "x": 216,
+                      "y": 96,
+                      "name": "Pin Core r=6u",
+                      "fill": "#2563EB",
+                      "width": 72,
+                      "height": 72
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "Bq1Ij",
+                      "x": 153,
+                      "y": 225,
+                      "name": "AxisDot Front C",
+                      "fill": "#EF4444",
+                      "width": 6,
+                      "height": 6
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "DfQZT",
+                      "x": 189,
+                      "y": 189,
+                      "name": "AxisDot Canvas C",
+                      "fill": "#EF4444",
+                      "width": 6,
+                      "height": 6
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "QUjqp",
+                      "x": 225,
+                      "y": 153,
+                      "name": "AxisDot Back C",
+                      "fill": "#EF4444",
+                      "width": 6,
+                      "height": 6
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "h6Fhbp",
+                      "x": 249,
+                      "y": 129,
+                      "name": "AxisDot Pin C",
+                      "fill": "#EF4444",
+                      "width": 6,
+                      "height": 6
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "MrbAy",
+                  "name": "BP Caption",
+                  "fill": "#71717A",
+                  "content": "Red dots: all 4 centers (Front 26,38 · Canvas 32,32 · Back 38,26 · Pin 42,22) lie on x + y = 64",
+                  "fontFamily": "Inter",
+                  "fontSize": 11,
+                  "fontWeight": "500"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "BAEBL",
+              "name": "Specs & Previews",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "eoar3",
+                  "name": "Spec Card",
+                  "width": "fill_container",
+                  "fill": "#FFFFFF",
+                  "cornerRadius": 16,
+                  "stroke": "#E4E4E7",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "gap": 10,
+                  "padding": 20,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "YLnE3",
+                      "name": "Spec Heading",
+                      "fill": "#111113",
+                      "content": "Geometric Laws (64 × 64u Master)",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Q9Wq5x",
+                      "name": "Rule_0",
+                      "fill": "#3F3F46",
+                      "content": "1. Keyline Safe Box: 48 × 48u (8u margin = 12.5%), fits inside macOS Squircle & Android 66dp circle",
+                      "fontFamily": "Inter",
+                      "fontSize": 12
+                    },
+                    {
+                      "type": "text",
+                      "id": "JI8Z2",
+                      "name": "Rule_1",
+                      "fill": "#3F3F46",
+                      "content": "2. Unified Module: Plane = 36 × 36u, Corner Radius = 9u (1/4 of plane), Diagonal Offset = 12u (1/3 of plane)",
+                      "fontFamily": "Inter",
+                      "fontSize": 12
+                    },
+                    {
+                      "type": "text",
+                      "id": "rXdT8",
+                      "name": "Rule_2",
+                      "fill": "#3F3F46",
+                      "content": "3. Harmonic Rhythm (4u base): Stroke = 4u · Cutout Gap = 4u · Pin Radius = 6u (d = 12u = 3× stroke)",
+                      "fontFamily": "Inter",
+                      "fontSize": 12
+                    },
+                    {
+                      "type": "text",
+                      "id": "iMgT5",
+                      "name": "Rule_3",
+                      "fill": "#3F3F46",
+                      "content": "4. Single 45° Axis (x + y = 64): Front (26,38), Canvas (32,32), Back (38,26), Pin (42,22) are strictly collinear",
+                      "fontFamily": "Inter",
+                      "fontSize": 12
+                    },
+                    {
+                      "type": "text",
+                      "id": "lJgaG",
+                      "name": "Rule_4",
+                      "fill": "#3F3F46",
+                      "content": "5. True Transparency: Final SVG uses real <mask> cutout (never white fill hack) for any light/dark/glass surface",
+                      "fontFamily": "Inter",
+                      "fontSize": 12
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "NdIOL",
+                  "name": "Preview Card",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "fill": "#FFFFFF",
+                  "cornerRadius": 16,
+                  "stroke": "#E4E4E7",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": 20,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "MW7Ub",
+                      "name": "Prev Heading",
+                      "fill": "#111113",
+                      "content": "Platform & Scale Verification (macOS Icon · Dark · Mono 32/24/16px)",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VvYO5",
+                      "name": "Prev Row",
+                      "width": "fill_container",
+                      "gap": 16,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "boThp",
+                          "name": "macOS Light",
+                          "width": 96,
+                          "height": 96,
+                          "fill": "#FAFAFA",
+                          "cornerRadius": 22,
+                          "stroke": "#E4E4E7",
+                          "strokeWidth": 1,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "pMrg0",
+                              "name": "B1Exact_72",
+                              "width": 72,
+                              "height": 72,
+                              "fill": "#00000000",
+                              "layout": "none",
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 10,
+                                  "id": "TxwgT",
+                                  "x": 23,
+                                  "y": 9,
+                                  "name": "Back",
+                                  "fill": "#00000000",
+                                  "width": 41,
+                                  "height": 41,
+                                  "stroke": "#A1A1AA",
+                                  "strokeWidth": 5
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 10,
+                                  "id": "RnwfX",
+                                  "x": 9,
+                                  "y": 23,
+                                  "name": "Front",
+                                  "fill": "#141416",
+                                  "width": 41,
+                                  "height": 41
+                                },
+                                {
+                                  "type": "ellipse",
+                                  "id": "bb5Rb",
+                                  "x": 36,
+                                  "y": 14,
+                                  "name": "Halo",
+                                  "fill": "#FAFAFA",
+                                  "width": 23,
+                                  "height": 23
+                                },
+                                {
+                                  "type": "ellipse",
+                                  "id": "SIhyZ",
+                                  "x": 41,
+                                  "y": 18,
+                                  "name": "Pin",
+                                  "fill": "#2563EB",
+                                  "width": 14,
+                                  "height": 14
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Vdwk0",
+                          "name": "macOS Dark",
+                          "width": 96,
+                          "height": 96,
+                          "fill": "#141416",
+                          "cornerRadius": 22,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "AGFyi",
+                              "name": "B1Exact_72",
+                              "width": 72,
+                              "height": 72,
+                              "fill": "#00000000",
+                              "layout": "none",
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 10,
+                                  "id": "JfRYE",
+                                  "x": 23,
+                                  "y": 9,
+                                  "name": "Back",
+                                  "fill": "#00000000",
+                                  "width": 41,
+                                  "height": 41,
+                                  "stroke": "#52525B",
+                                  "strokeWidth": 5
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 10,
+                                  "id": "sZRdr",
+                                  "x": 9,
+                                  "y": 23,
+                                  "name": "Front",
+                                  "fill": "#F4F4F5",
+                                  "width": 41,
+                                  "height": 41
+                                },
+                                {
+                                  "type": "ellipse",
+                                  "id": "hNR4Z",
+                                  "x": 36,
+                                  "y": 14,
+                                  "name": "Halo",
+                                  "fill": "#141416",
+                                  "width": 23,
+                                  "height": 23
+                                },
+                                {
+                                  "type": "ellipse",
+                                  "id": "oQtLs",
+                                  "x": 41,
+                                  "y": 18,
+                                  "name": "Pin",
+                                  "fill": "#3B82F6",
+                                  "width": 14,
+                                  "height": 14
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "AAIjQ",
+                          "name": "Mono Stack",
+                          "layout": "vertical",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "MAOTh",
+                              "name": "Mono Sizes",
+                              "gap": 14,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "q8cPGz",
+                                  "name": "B1Exact_36",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "#00000000",
+                                  "layout": "none",
+                                  "children": [
+                                    {
+                                      "type": "rectangle",
+                                      "cornerRadius": 5,
+                                      "id": "fCMZr",
+                                      "x": 11,
+                                      "y": 5,
+                                      "name": "Back",
+                                      "fill": "#00000000",
+                                      "width": 20,
+                                      "height": 20,
+                                      "stroke": "#141416",
+                                      "strokeWidth": 2
+                                    },
+                                    {
+                                      "type": "rectangle",
+                                      "cornerRadius": 5,
+                                      "id": "tK01b",
+                                      "x": 5,
+                                      "y": 11,
+                                      "name": "Front",
+                                      "fill": "#141416",
+                                      "width": 20,
+                                      "height": 20
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "khrcp",
+                                      "x": 18,
+                                      "y": 7,
+                                      "name": "Halo",
+                                      "fill": "#FFFFFF",
+                                      "width": 11,
+                                      "height": 11
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "iV6hn",
+                                      "x": 20,
+                                      "y": 9,
+                                      "name": "Pin",
+                                      "fill": "#141416",
+                                      "width": 7,
+                                      "height": 7
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "nJUTL",
+                                  "name": "B1Exact_24",
+                                  "width": 24,
+                                  "height": 24,
+                                  "fill": "#00000000",
+                                  "layout": "none",
+                                  "children": [
+                                    {
+                                      "type": "rectangle",
+                                      "cornerRadius": 3,
+                                      "id": "OiIpp",
+                                      "x": 8,
+                                      "y": 3,
+                                      "name": "Back",
+                                      "fill": "#00000000",
+                                      "width": 14,
+                                      "height": 14,
+                                      "stroke": "#141416",
+                                      "strokeWidth": 2
+                                    },
+                                    {
+                                      "type": "rectangle",
+                                      "cornerRadius": 3,
+                                      "id": "I4zR4h",
+                                      "x": 3,
+                                      "y": 8,
+                                      "name": "Front",
+                                      "fill": "#141416",
+                                      "width": 14,
+                                      "height": 14
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "H0XrH",
+                                      "x": 12,
+                                      "y": 5,
+                                      "name": "Halo",
+                                      "fill": "#FFFFFF",
+                                      "width": 8,
+                                      "height": 8
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "IlTx4",
+                                      "x": 14,
+                                      "y": 6,
+                                      "name": "Pin",
+                                      "fill": "#141416",
+                                      "width": 5,
+                                      "height": 5
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "MTL8k",
+                                  "name": "B1Exact_16",
+                                  "width": 16,
+                                  "height": 16,
+                                  "fill": "#00000000",
+                                  "layout": "none",
+                                  "children": [
+                                    {
+                                      "type": "rectangle",
+                                      "cornerRadius": 2,
+                                      "id": "T7XZsi",
+                                      "x": 5,
+                                      "y": 2,
+                                      "name": "Back",
+                                      "fill": "#00000000",
+                                      "width": 9,
+                                      "height": 9,
+                                      "stroke": "#141416",
+                                      "strokeWidth": 1.5
+                                    },
+                                    {
+                                      "type": "rectangle",
+                                      "cornerRadius": 2,
+                                      "id": "JZGAm",
+                                      "x": 2,
+                                      "y": 5,
+                                      "name": "Front",
+                                      "fill": "#141416",
+                                      "width": 9,
+                                      "height": 9
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "P9NPCm",
+                                      "x": 8,
+                                      "y": 3,
+                                      "name": "Halo",
+                                      "fill": "#FFFFFF",
+                                      "width": 5,
+                                      "height": 5
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "xRJAQ",
+                                      "x": 9,
+                                      "y": 4,
+                                      "name": "Pin",
+                                      "fill": "#141416",
+                                      "width": 3,
+                                      "height": 3
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "fD9yP",
+                              "name": "Mono Cap",
+                              "fill": "#71717A",
+                              "content": "36px · 24px · 16px Pure 1-Color",
+                              "fontFamily": "Inter",
+                              "fontSize": 11,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "fileToken": "ebde1b7e-f239-49de-b4c3-1aa66e6ba8a2"
+}

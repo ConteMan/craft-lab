@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    .cl-fg { fill: #141416; }
+    .cl-stroke { stroke: #A1A1AA; }
+    .cl-pin { fill: #2563EB; }
+    @media (prefers-color-scheme: dark) {
+      .cl-fg { fill: #F4F4F5; }
+      .cl-stroke { stroke: #71717A; }
+      .cl-pin { fill: #3B82F6; }
+    }
+  </style>
+  <defs>
+    <mask id="b1-cutout">
+      <rect width="64" height="64" fill="#ffffff" />
+      <circle cx="43.5" cy="20.5" r="10" fill="#000000" />
+    </mask>
+  </defs>
+  <g mask="url(#b1-cutout)">
+    <rect class="cl-stroke" x="23.5" y="8.5" width="32" height="32" rx="7" stroke-width="4" />
+    <rect class="cl-fg" x="9.5" y="18.5" width="36" height="36" rx="9" />
+  </g>
+  <circle class="cl-pin" cx="43.5" cy="20.5" r="6" />
+</svg>
