@@ -10,8 +10,8 @@
   --cl-border-strong: light-dark(rgb(24 24 27 / 0.16), rgb(255 255 255 / 0.16));
   --cl-text: light-dark(#18181b, #f4f4f5);
   --cl-text-muted: light-dark(#71717a, #a1a1aa);
-  --cl-text-faint: light-dark(#a1a1aa, rgb(244 244 245 / 0.55));
-  --cl-text-subtle: light-dark(#64646e, #9696a1);
+  --cl-text-faint: light-dark(#a1a1aa, #a1a1aa);
+  --cl-text-subtle: light-dark(#64646e, #b4b4be);
   --cl-hover: light-dark(rgb(24 24 27 / 0.06), rgb(255 255 255 / 0.08));
   --cl-inverse: light-dark(#18181b, #ffffff);
   --cl-inverse-text: light-dark(#ffffff, #09090b);
