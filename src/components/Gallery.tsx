@@ -47,7 +47,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
   const upgradeCount = studies.filter((s) => s.manifest.kind === 'upgrade').length;
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] text-zinc-900">
+    <div className="flex min-h-screen flex-col bg-[#f5f5f7] text-zinc-900">
       <header className="sticky top-0 z-20 border-b border-zinc-900/[0.06] bg-[#f5f5f7]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-3">
@@ -79,7 +79,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {/* Kind switcher */}
@@ -246,6 +246,9 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
           </div>
         )}
       </main>
+      <footer className="px-6 pb-4 text-center text-[11px] text-zinc-500">
+        {`Craft Lab v${__CRAFT_LAB_VERSION__} · ${__CRAFT_LAB_COMMIT__}`}
+      </footer>
     </div>
   );
 }
