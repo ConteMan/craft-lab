@@ -1,16 +1,18 @@
 import {
-  useEffect, useLayoutEffect, useRef, useState,
+  useLayoutEffect, useRef, useState,
   type ComponentProps, type ComponentType, type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { Check, ChevronDown, Copy, Globe, GripVertical, Maximize2, Minimize2, RefreshCw, Trash2 } from 'lucide-react';
+import { AppWindow, Check, ChevronDown, Copy, Globe, GripVertical, Maximize2, Minimize2, RefreshCw, Trash2 } from 'lucide-react';
 import type { SpecimenProps, StageMode, StudyManifest } from '../types';
 import {
   ARTBOARD_HEADER_HEIGHT, clampArtboardHeight, clampArtboardWidth, createDefaultLayout,
+  MIN_ARTBOARD_WIDTH, MAX_ARTBOARD_WIDTH, MIN_ARTBOARD_HEIGHT, MAX_ARTBOARD_HEIGHT,
   resolveViewLiveUrl, VIEWPORT_PRESETS, type ArtboardNode, type CanvasCamera,
 } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import { AnnotationLayer } from './AnnotationLayer';
 import { CalloutOverlay } from './CalloutOverlay';
+import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
 
 type AnnotationProps = Pick<ComponentProps<typeof AnnotationLayer>,
   'viewportRef' | 'annotations' | 'selectedId' | 'onSelectId' | 'onCreate' | 'onToggleStatus' | 'onDelete'>;
@@ -86,8 +88,9 @@ function readPageHeight(frame: HTMLIFrameElement | null, baseHeight: number) {
 }
 
 const controlClass = 'flex h-6 shrink-0 items-center justify-center gap-1 rounded-(--cl-radius-control) px-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)';
-const optionClass = 'flex w-full items-center justify-between gap-2 rounded-(--cl-radius-control) px-2 py-1.5 text-left text-(length:--cl-font-body) hover:bg-(--cl-hover)';
+const sizeInputClass = 'h-7 w-full min-w-0 rounded-(--cl-radius-control) border border-(--cl-border-strong) bg-(--cl-bg) px-1.5 font-mono tabular-nums outline-none focus:border-(--cl-accent)';
 const categories = ['mobile', 'tablet', 'desktop'] as const;
+const presetLabels = { laptop: 'stage.preset.laptop', desktop: 'stage.preset.desktop', wide: 'stage.preset.wide' } as const;
 
 const resizeHandles = [
   { kind: 'width', label: 'stage.resizeWidth', className: 'inset-y-0 -right-1.5 w-3 cursor-ew-resize' },
@@ -105,8 +108,7 @@ export function ArtboardCard({
   const stageRef = useRef<HTMLDivElement>(null);
   const windowRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
-  const [menu, setMenu] = useState<'views' | 'sizes' | null>(null);
+  const [sizeDraft, setSizeDraft] = useState({ width: '', height: '' });
   const [nonce, setNonce] = useState(0);
   const [favicon, setFavicon] = useState<{ key: string; url: string } | null>(null);
   const [pageHeight, setPageHeight] = useState<{ key: string; height: number } | null>(null);
@@ -143,22 +145,6 @@ export function ArtboardCard({
     return () => observer.disconnect();
   }, [node.id, onMeasure]);
 
-  useEffect(() => {
-    if (!menu) return;
-    const closeOutside = (event: globalThis.PointerEvent) => {
-      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) setMenu(null);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenu(null);
-    };
-    document.addEventListener('pointerdown', closeOutside, true);
-    window.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside, true);
-      window.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [menu]);
-
   function handleFrameLoad(frame: HTMLIFrameElement) {
     detachFrame.current?.();
     const icon = readFavicon(frame, manifest.slug);
@@ -169,7 +155,6 @@ export function ArtboardCard({
     if (!doc || !frameWindow) return;
 
     const onDown = (event: PointerEvent) => {
-      setMenu(null);
       frameListeners.current.onActivate();
       if (event.button === 1) {
         const target = event.target;
@@ -215,7 +200,6 @@ export function ArtboardCard({
     gestureStart.current = { pointerId: event.pointerId, kind, clientX: event.clientX,
       clientY: event.clientY, node, height: displayHeight, zoom, moved: false };
     setGesture(kind);
-    setMenu(null);
   }
 
   function moveGesture(event: ReactPointerEvent<HTMLElement>) {
@@ -256,6 +240,10 @@ export function ArtboardCard({
   const pan = { x: camera.x + node.x * zoom, y: camera.y + node.y * zoom };
   const layoutKey = `${iframeKey}:${node.width}:${displayHeight}`;
 
+  function applySize(width: number, height: number) {
+    onChange({ width: clampArtboardWidth(width), height: clampArtboardHeight(height), heightAuto: false, fullPageHeight: false });
+  }
+
   return (
     <div
       ref={stageRef}
@@ -266,31 +254,97 @@ export function ArtboardCard({
       onPointerDownCapture={(event) => { if (event.button === 0) onActivate(); }}
     >
       <header
-        ref={headerRef}
         data-annotation-ui="true"
         onPointerDown={(event) => startGesture(event, 'move')}
         {...gestureEvents}
-        className={`relative z-40 flex touch-none select-none items-center gap-1 px-1.5 text-(length:--cl-font-caption) ${gesture === 'move' ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`group/header relative z-40 flex touch-none select-none items-center gap-1 px-1.5 text-(length:--cl-font-caption) ${gesture === 'move' ? 'cursor-grabbing' : 'cursor-grab'}`}
         style={{ height: ARTBOARD_HEADER_HEIGHT }}
       >
         <span title={t('stage.moveArtboard')} className="text-(color:--cl-text-faint)"><GripVertical aria-hidden="true" className="size-3.5" /></span>
-        {liveUrl && (favicon?.key === iframeKey
+        {liveUrl ? (favicon?.key === iframeKey
           ? <img src={favicon.url} alt="" onError={() => setFavicon(null)} draggable={false} className="size-3 shrink-0 rounded-[2px] object-contain" />
-          : <Globe aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-faint)" />)}
+          : <Globe aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-faint)" />)
+          : <AppWindow aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-faint)" />}
         {manifest.views.length > 1 ? (
-          <button type="button" className={`${controlClass} min-w-0 shrink! font-medium`}
-            title={t('stage.artboardView', { view: title })} aria-label={t('stage.artboardView', { view: title })}
-            aria-expanded={menu === 'views'} onClick={() => setMenu(menu === 'views' ? null : 'views')}>
-            <span className="truncate">{title}</span><ChevronDown aria-hidden="true" className="size-3 shrink-0" />
-          </button>
+          <CanvasPopover panelClassName="w-56" trigger={
+            <button type="button" className={`${controlClass} min-w-0 shrink! font-medium aria-expanded:bg-(--cl-hover)`}
+              title={t('stage.artboardView', { view: title })} aria-label={t('stage.artboardView', { view: title })}>
+              <span className="truncate">{title}</span><ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+            </button>
+          }>
+            {(close) => manifest.views.map((view) => (
+              <button key={view.id} type="button" data-menu-item className={menuItemClass} aria-pressed={view.id === node.viewId}
+                onClick={() => { onViewChange(view.id); close(); }}>
+                <span className="truncate">{view.label}</span>
+                {view.id === node.viewId && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+              </button>
+            ))}
+          </CanvasPopover>
         ) : <span title={title} className="min-w-0 truncate px-1 font-medium text-(color:--cl-text-subtle)">{title}</span>}
-        <button type="button" className={`${controlClass} h-5 border border-(--cl-border) bg-(--cl-surface) font-mono tabular-nums`}
-          title={t('stage.artboardSize')} aria-label={t('stage.artboardSize')}
-          aria-expanded={menu === 'sizes'} onClick={() => setMenu(menu === 'sizes' ? null : 'sizes')}>
-          {node.width} × {displayHeight}
-        </button>
+        <CanvasPopover panelClassName="w-68 text-(length:--cl-font-caption)" onOpenChange={(nextOpen) => {
+          if (nextOpen) setSizeDraft({ width: String(node.width), height: String(displayHeight) });
+        }} trigger={
+          <button type="button" className={`${canvasPillClass} h-5 shrink-0 font-mono tabular-nums`}
+            title={t('stage.artboardSize')} aria-label={t('stage.artboardSizeCurrent', { width: node.width, height: displayHeight })}>
+            {node.width} × {displayHeight}<ChevronDown aria-hidden="true" className="size-3" />
+          </button>
+        }>
+          {(close) => <>
+            <form noValidate aria-label={t('stage.customArtboardSize')} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-end gap-1.5 border-b border-(--cl-border) px-1.5 pb-2 pt-1"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const width = Number(sizeDraft.width);
+                const height = Number(sizeDraft.height);
+                if (!sizeDraft.width || !sizeDraft.height || !Number.isFinite(width) || !Number.isFinite(height)) return;
+                applySize(width, height);
+                close();
+              }}>
+              <label className="grid min-w-0 gap-0.5">
+                <span className="text-(color:--cl-text-subtle)">{t('stage.widthShort')}</span>
+                <input type="number" min={MIN_ARTBOARD_WIDTH} max={MAX_ARTBOARD_WIDTH} value={sizeDraft.width}
+                  aria-label={t('stage.artboardWidth')} className={sizeInputClass}
+                  onChange={(event) => setSizeDraft({ ...sizeDraft, width: event.target.value })} />
+              </label>
+              <span aria-hidden="true" className="self-end pb-1.5 text-(color:--cl-text-faint)">×</span>
+              <label className="grid min-w-0 gap-0.5">
+                <span className="text-(color:--cl-text-subtle)">{t('stage.heightShort')}</span>
+                <input type="number" min={MIN_ARTBOARD_HEIGHT} max={MAX_ARTBOARD_HEIGHT} value={sizeDraft.height}
+                  aria-label={t('stage.artboardHeight')} className={sizeInputClass}
+                  onChange={(event) => setSizeDraft({ ...sizeDraft, height: event.target.value })} />
+              </label>
+              <button type="submit" disabled={!sizeDraft.width || !sizeDraft.height}
+                className="h-7 rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 font-medium text-(color:--cl-inverse-text) disabled:opacity-35">
+                {t('stage.applyArtboardSize')}
+              </button>
+            </form>
+            {categories.map((category) => (
+              <div key={category} role="group" aria-label={t(`stage.viewport.${category}`)}>
+                <div className="px-2 pb-0.5 pt-1.5 font-medium text-(color:--cl-text-subtle)">{t(`stage.viewport.${category}`)}</div>
+                {VIEWPORT_PRESETS.filter((preset) => preset.category === category).map((preset) => {
+                  const matches = preset.width === node.width && preset.height === displayHeight;
+                  const label = presetLabels[preset.id as keyof typeof presetLabels];
+                  return <button key={preset.id} type="button" data-menu-item className={menuItemClass} aria-pressed={matches}
+                    onClick={() => { applySize(preset.width, preset.height); close(); }}>
+                    <span className="mr-auto">{label ? t(label) : preset.label}</span>
+                    <span className="font-mono text-(length:--cl-font-caption) tabular-nums">{preset.width} × {preset.height}</span>
+                    {matches && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                  </button>;
+                })}
+              </div>
+            ))}
+            <div className="mt-1 border-t border-(--cl-border) pt-1">
+              <button type="button" data-menu-item className={menuItemClass} onClick={() => {
+                const defaultNode = createDefaultLayout(manifest).artboards[0];
+                onChange({ width: defaultNode.width, height: defaultNode.height, heightAuto: !liveUrl, fullPageHeight: false });
+                close();
+              }}>
+                {t('stage.restoreArtboardSize')}
+              </button>
+            </div>
+          </>}
+        </CanvasPopover>
 
-        <div className="ml-auto flex shrink-0 gap-0.5" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="ml-auto flex shrink-0 gap-0.5 opacity-75 transition-opacity group-hover/header:opacity-100 focus-within:opacity-100" onPointerDown={(event) => event.stopPropagation()}>
           {liveUrl && (
             <>
               <button type="button" className={controlClass} aria-pressed={Boolean(node.fullPageHeight)}
@@ -316,43 +370,6 @@ export function ArtboardCard({
           </button>}
         </div>
 
-        {menu && active && (
-          <div data-floating-ui="true" className="absolute left-2 top-full z-50 max-h-84 w-62 cursor-default overflow-auto overscroll-contain rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-1 shadow-(--cl-shadow-float)">
-            {menu === 'views' ? manifest.views.map((view) => (
-              <button key={view.id} type="button" className={optionClass} aria-pressed={view.id === node.viewId}
-                onClick={() => { onViewChange(view.id); setMenu(null); }}>
-                <span className="truncate">{view.label}</span>
-                {view.id === node.viewId && <Check className="size-3.5 shrink-0 text-(color:--cl-accent-text)" />}
-              </button>
-            )) : (
-              <>
-                {categories.map((category) => (
-                  <div key={category} role="group" aria-label={t(`stage.viewport.${category}`)}>
-                    <div className="px-2 pt-1.5 text-(color:--cl-text-muted)">{t(`stage.viewport.${category}`)}</div>
-                    {VIEWPORT_PRESETS.filter((preset) => preset.category === category).map((preset) => (
-                      <button key={preset.id} type="button" className={optionClass}
-                        onClick={() => {
-                          onChange({ width: preset.width, height: preset.height, heightAuto: false, fullPageHeight: false });
-                          setMenu(null);
-                        }}>
-                        <span>{preset.label}</span>
-                        <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-muted)">{preset.width} × {preset.height}</span>
-                      </button>
-                    ))}
-                  </div>
-                ))}
-                <button type="button" className={`${optionClass} mt-1 border-t border-(--cl-border)`}
-                  onClick={() => {
-                    const defaultNode = createDefaultLayout(manifest).artboards[0];
-                    onChange({ width: defaultNode.width, height: defaultNode.height, heightAuto: !liveUrl, fullPageHeight: false });
-                    setMenu(null);
-                  }}>
-                  {t('stage.restoreArtboardSize')}
-                </button>
-              </>
-            )}
-          </div>
-        )}
       </header>
 
       <div className={`relative rounded-(--cl-radius-window) bg-(--cl-surface-solid) shadow-(--cl-shadow-window) ring-1 ${active ? 'ring-(--cl-accent)/55' : 'ring-(--cl-border)'}`}>

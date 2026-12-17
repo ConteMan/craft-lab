@@ -63,7 +63,7 @@ export function CanvasMinimap({
   }
 
   return (
-    <div data-floating-ui="true" className="absolute bottom-25 right-3 z-20 overflow-hidden rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface) shadow-(--cl-shadow-float) backdrop-blur-xl xl:bottom-5 xl:right-5">
+    <div data-floating-ui="true" className="absolute bottom-4 right-4 z-20 overflow-hidden rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface) shadow-(--cl-shadow-float) backdrop-blur-xl">
       <button
         type="button"
         aria-label={t('stage.minimapNavigate')}
