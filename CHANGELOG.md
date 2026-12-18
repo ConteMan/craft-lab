@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-18
+
+### Added
+
+- **File-First 画布文档落盘（`CLB-9` · `studies/<slug>/canvas.json`）**：将多页画布、画板、参考图、Note 与 Group 编排升级为案例目录下的 `canvas.json`（与 `manifest/callouts/annotations/tokens.json` 同级），本机视口相机状态独立存至 `craft-lab:canvas-camera:v1:<slug>` 避免平移缩放污染 Git diff；首次读取自动无损迁移旧 `localStorage` 布局，仅在用户实际编辑后才落盘。
+- **`StorageAdapter` 存储抽象与静态打包**：新增 `src/lib/storageAdapter.ts` 统一封装画布、批注、标注、截图与元信息读写，并支持纯静态只读模式优雅降级；`vite.config.ts` 新增 `GET/PUT /api/studies/:slug/canvas` 原子写入接口（写入 `canvas.json` 不触发整页 HMR 刷新），`vite build` 同步打包 `canvas.json` 与 `dist/study-shots/` 为在线发布做好地基。
+- **Agent 上下文同步**：扩展 `scripts/study-context.mjs`，支持在人类可读简报与 `--json` 输出中读取并展示 `canvas.json` 的页面、Note 结论与对比分组摘要。
+
 ## [0.9.0] - 2026-12-18
 
 ### Added
