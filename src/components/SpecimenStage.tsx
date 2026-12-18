@@ -10,7 +10,7 @@ import {
   FolderOpen,
   Group,
   Hand,
-  Image as ImageIcon,
+  ImagePlus,
   Inbox,
   Layers,
   MessageSquarePlus,
@@ -19,6 +19,7 @@ import {
   MousePointer2,
   Plus,
   RotateCcw,
+  Scan,
   Settings2,
   Sliders,
   StickyNote,
@@ -38,13 +39,14 @@ import { annotationTagKeys, useI18n } from '../lib/i18n';
 import { getPresetsForKind, getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
 import {
-  ARTBOARD_HEADER_HEIGHT, DEFAULT_NOTE_HEIGHT, MIN_ZOOM, centerCameraOnWorldPoint, computeFitCamera, computeGroupFitRect, computePageBounds,
-  createNextArtboard, createNextGroup, createNextNote, createNextPage, isRectInsideGroup, loadStudyCanvasLayout,
+  ARTBOARD_HEADER_HEIGHT, DEFAULT_NOTE_HEIGHT, MIN_ZOOM, alignImageToArtboard, centerCameraOnWorldPoint, computeFitCamera, computeGroupFitRect, computePageBounds,
+  createNextArtboard, createNextGroup, createNextImage, createNextNote, createNextPage, imageRect, isRectInsideGroup, loadStudyCanvasLayout,
   resolveViewLiveUrl, saveStudyCanvasLayout, zoomAtPoint,
-  type ArtboardNode, type CanvasCamera, type CanvasGroupNode, type CanvasNoteNode, type CanvasPage, type CanvasTool,
+  type ArtboardNode, type CanvasCamera, type CanvasGroupNode, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool,
 } from '../lib/canvasLayout';
 import { ArtboardCard } from './ArtboardCard';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
+import { CanvasImageCard } from './CanvasImageCard';
 import { CanvasMinimap } from './CanvasMinimap';
 import { CanvasNoteCard, type StartCanvasDrag } from './CanvasNoteCard';
 import { CanvasPageSwitcher } from './CanvasPageSwitcher';
@@ -57,19 +59,16 @@ interface ShotFile {
   url: string;
 }
 
-type DiffLayout = 'side-by-side' | 'overlay' | 'difference';
-
 interface SpecimenStageProps {
   study: LoadedStudy;
   onBack: () => void;
 }
 
 const initialCamera: CanvasCamera = { x: 0, y: 0, zoom: 1 };
-const shortcuts: Partial<Record<string, StageMode>> = { '1': 'interact', '2': 'spec', '3': 'annotate', '4': 'diff', '5': 'bench' };
+const shortcuts: Partial<Record<string, StageMode>> = { '1': 'interact', '2': 'spec', '3': 'annotate', '4': 'bench' };
 const modeTools = [
   { id: 'annotate', label: 'stage.annotateTool', Icon: MessageSquarePlus },
   { id: 'spec', label: 'stage.specTool', Icon: Layers },
-  { id: 'diff', label: 'stage.diffTool', Icon: ImageIcon },
   { id: 'bench', label: 'stage.benchTool', Icon: Sliders },
 ] as const;
 const topControl = 'inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-(--cl-radius-control) text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text) aria-pressed:bg-(--cl-accent-soft) aria-pressed:text-(color:--cl-accent-text) aria-expanded:bg-(--cl-hover)';
@@ -104,46 +103,34 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const [docDrawerOpen, setDocDrawerOpen] = useState<boolean>(false);
 
   const [shots, setShots] = useState<ShotFile[]>([]);
-  const [activeShotUrl, setActiveShotUrl] = useState<string>('');
-  const [diffLayout, setDiffLayout] = useState<DiffLayout>('side-by-side');
-  const [diffOpacity, setDiffOpacity] = useState<number>(0.45);
+  const [referenceMenuOpen, setReferenceMenuOpen] = useState(false);
 
   const [layout, setLayout] = useState(() => loadStudyCanvasLayout(manifest));
   const { activePageId, pages } = layout;
   const page = pages.find((entry) => entry.id === activePageId) ?? pages[0];
-  const { artboards, notes, groups, camera = initialCamera } = page;
+  const { artboards, notes, groups, images, camera = initialCamera } = page;
   const [activeArtboardId, setActiveArtboardId] = useState(artboards[0].id);
   const activeArtboard = artboards.find((node) => node.id === activeArtboardId) ?? artboards[0];
   const view = activeArtboard.viewId;
   const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
   const [measuredNoteHeights, setMeasuredNoteHeights] = useState<Record<string, number>>({});
-  const [activeNode, setActiveNode] = useState<{ kind: 'note' | 'group'; id: string } | null>(null);
+  const [measuredImageHeights, setMeasuredImageHeights] = useState<Record<string, number>>({});
+  const [activeNode, setActiveNode] = useState<{ kind: 'note' | 'group' | 'image'; id: string } | null>(null);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [canvasTool, setCanvasTool] = useState<CanvasTool>('select');
   const [spacePressed, setSpacePressed] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [boardGesture, setBoardGesture] = useState(false);
-  const [shotRatio, setShotRatio] = useState<{ url: string; ratio: number } | null>(null);
   const cameraUsed = useRef(Boolean(page.camera));
   const viewportRef = useRef<HTMLDivElement>(null);
   const gesturePointer = useRef<number | null>(null);
   const nodeDrag = useRef<{ pointerId: number; x: number; y: number; zoom: number; move: (dx: number, dy: number) => void } | null>(null);
   const panStart = useRef<{ pointerId: number; screenX: number; screenY: number; camera: CanvasCamera } | null>(null);
   const followingBoard = useRef<{ id: string; viewId: string } | null>(null);
-  const compareFitKey = useRef('');
   const handActive = canvasTool === 'hand' || spacePressed;
 
-  const reference = mode === 'diff' && diffLayout === 'side-by-side' && activeShotUrl ? {
-    id: 'reference',
-    viewId: view,
-    x: activeArtboard.x - activeArtboard.width - 48,
-    y: activeArtboard.y,
-    width: activeArtboard.width,
-    height: shotRatio?.url === activeShotUrl ? activeArtboard.width * shotRatio.ratio : activeArtboard.height,
-  } : null;
-  const visibleBoards = reference ? [...artboards, reference] : artboards;
-  const bounds = computePageBounds(visibleBoards, notes, groups, measuredHeights, measuredNoteHeights);
+  const bounds = computePageBounds(artboards, notes, groups, measuredHeights, measuredNoteHeights, images, measuredImageHeights);
   const { minX, minY, maxX, maxY } = bounds;
   const { width: viewportWidth, height: viewportHeight } = viewport;
 
@@ -228,7 +215,6 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (next.id === activePageId) return;
     cameraUsed.current = Boolean(next.camera);
     followingBoard.current = null;
-    compareFitKey.current = '';
     nodeDrag.current = null;
     gesturePointer.current = null;
     panStart.current = null;
@@ -242,9 +228,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setHoverCalloutId(null);
     setDrawerOpen(false);
     setDocDrawerOpen(false);
-    setMode((current) => current === 'diff' || current === 'bench' ? 'spec' : current);
+    setMode((current) => current === 'bench' ? 'spec' : current);
+    setReferenceMenuOpen(false);
     setMeasuredHeights({});
     setMeasuredNoteHeights({});
+    setMeasuredImageHeights({});
     setLayout({ version: 2, activePageId: next.id, pages: nextPages });
   }
 
@@ -286,8 +274,34 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     updatePage((current) => ({ ...current, groups: current.groups.map((node) => node.id === id ? { ...node, ...patch } : node) }));
   }
 
+  function activateImage(id: string) {
+    setActiveNode({ kind: 'image', id });
+    setFocusNoteId(null);
+  }
+
+  function updateImage(id: string, patch: Partial<CanvasImageNode>) {
+    updatePage((current) => ({ ...current, images: current.images.map((node) => node.id === id ? { ...node, ...patch } : node) }));
+  }
+
+  function addImage(shot: ShotFile, options?: { overlay?: boolean; duplicate?: CanvasImageNode }) {
+    const node = createNextImage(images, artboards, activeArtboard, shot, options);
+    activateImage(node.id);
+    setCanvasTool('select');
+    followingBoard.current = null;
+    cameraUsed.current = false;
+    updatePage((current) => {
+      const nextImages = [...current.images, node];
+      const nextBounds = computePageBounds(current.artboards, current.notes, current.groups,
+        measuredHeights, measuredNoteHeights, nextImages, measuredImageHeights);
+      return { ...current, images: nextImages,
+        camera: viewportWidth && viewportHeight ? computeFitCamera(nextBounds, viewportWidth, viewportHeight) : current.camera };
+    });
+  }
+
   function addGroup() {
-    const node = createNextGroup(groups, artboards, activeArtboard, measuredHeights, { defaultTitle: t('canvas.defaultGroup') });
+    const image = activeNode?.kind === 'image' ? images.find((node) => node.id === activeNode.id) : undefined;
+    const node = createNextGroup(groups, artboards, activeArtboard, measuredHeights,
+      { defaultTitle: t('canvas.defaultGroup'), image, measuredImageHeights });
     updatePage((current) => ({ ...current, groups: [...current.groups, node] }));
     setActiveNode({ kind: 'group', id: node.id });
     setCanvasTool('select');
@@ -334,6 +348,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       height: (measuredHeights[node.id] ?? node.height) + ARTBOARD_HEADER_HEIGHT }, group)).map((node) => [node.id, node]));
     const memberNotes = new Map(notes.filter((node) => isRectInsideGroup({ ...node,
       height: measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT }, group)).map((node) => [node.id, node]));
+    const memberImages = new Map(images.filter((node) => isRectInsideGroup(imageRect(node, measuredImageHeights), group)).map((node) => [node.id, node]));
     startNodeDrag(event, (dx, dy) => {
       function moved<T extends { id: string; x: number; y: number }>(node: T, members: ReadonlyMap<string, T>) {
         const from = members.get(node.id);
@@ -343,6 +358,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         groups: current.groups.map((node) => node.id === group.id ? { ...node, x: group.x + dx, y: group.y + dy } : node),
         artboards: current.artboards.map((node) => moved(node, memberBoards)),
         notes: current.notes.map((node) => moved(node, memberNotes)),
+        images: current.images.map((node) => moved(node, memberImages)),
       }));
     });
   }
@@ -365,6 +381,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   const measureNote = useCallback((id: string, height: number) => {
     setMeasuredNoteHeights((current) => current[id] === height ? current : { ...current, [id]: height });
+  }, []);
+
+  const measureImage = useCallback((id: string, height: number) => {
+    setMeasuredImageHeights((current) => current[id] === height ? current : { ...current, [id]: height });
   }, []);
 
   const activeHeight = measuredHeights[activeArtboard.id] ?? activeArtboard.height;
@@ -396,13 +416,6 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       viewportWidth, viewportHeight);
     updatePage((current) => ({ ...current, camera: next }));
   }, [minX, minY, maxX, maxY, viewportWidth, viewportHeight, updatePage]);
-
-  const currentCompareFitKey = reference ? `${activeShotUrl}:${shotRatio?.url === activeShotUrl ? shotRatio.ratio : ''}` : '';
-  useEffect(() => {
-    if (compareFitKey.current === currentCompareFitKey) return;
-    compareFitKey.current = currentCompareFitKey;
-    if (currentCompareFitKey) fitAll();
-  }, [currentCompareFitKey, fitAll]);
 
   useLayoutEffect(() => {
     if (!boardGesture && !isPanning) {
@@ -441,10 +454,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     fetch(`/api/studies/${manifest.slug}/shots`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.shots) {
-          setShots(data.shots);
-          if (data.shots.length > 0) setActiveShotUrl(data.shots[0].url);
-        }
+        if (data?.shots) setShots(data.shots);
       })
       .catch(() => {});
   }, [manifest.slug]);
@@ -500,7 +510,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       setSelectedAnnId(null);
       return;
     }
-    if (target?.closest?.('input, textarea, select, [role="dialog"][data-floating-ui]') || (target as HTMLElement | null)?.isContentEditable) return;
+    if (target?.closest?.('input, textarea, select') || (target as HTMLElement | null)?.isContentEditable) return;
+    const key = event.key.toLowerCase();
+    if (key === 'i' && !event.repeat && (!target?.closest?.('[role="dialog"][data-floating-ui]') ||
+        target?.closest?.('.canvas-reference-menu'))) {
+      event.preventDefault();
+      setReferenceMenuOpen((open) => !open);
+      return;
+    }
+    if (target?.closest?.('[role="dialog"][data-floating-ui]')) return;
     if (event.code === 'Space') {
       if (target?.closest?.('button, [role="button"]')) return;
       event.preventDefault();
@@ -508,7 +526,6 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       return;
     }
 
-    const key = event.key.toLowerCase();
     const nextMode = shortcuts[key];
     if (nextMode) {
       changeMode(nextMode);
@@ -566,9 +583,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   function handleCanvasPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     const target = event.target;
     if (!(target instanceof Element) || target.closest('[data-floating-ui]')) return;
-    if (event.button === 0 && target.closest('[data-canvas-note], [data-canvas-group]') &&
+    if (event.button === 0 && target.closest('[data-canvas-note], [data-canvas-group], [data-canvas-image]') &&
         (!handActive || target.closest('input, textarea, button'))) return;
-    const onBoard = target.closest('[data-artboard], [data-canvas-reference]');
+    const onBoard = target.closest('[data-artboard], [data-canvas-image]');
     const shouldPan = event.button === 1 || (event.button === 0 &&
       (spacePressed || (!target.closest('[data-artboard] button') && (handActive || !onBoard))));
     if (!shouldPan || !startPan(event.pointerId, event.screenX, event.screenY)) return;
@@ -806,6 +823,32 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <button type="button" className={toolControl} onClick={() => addArtboard()} title={t('stage.addArtboard')} aria-label={t('stage.addArtboard')}>
             <Plus aria-hidden="true" className="size-3.5" />
           </button>
+          <CanvasPopover open={referenceMenuOpen} onOpenChange={setReferenceMenuOpen} align="center" panelClassName="canvas-reference-menu w-72" trigger={
+            <button type="button" className={toolControl} title={t('canvas.addImage')} aria-label={t('canvas.addImage')}>
+              <ImagePlus aria-hidden="true" className="size-3.5" />
+            </button>
+          }>
+            {(close) => <>
+              <div className={menuHeading}>{t('canvas.referenceImages')}</div>
+              {shots.length === 0 ? <p className="px-2 py-2 text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text-subtle)">
+                {t('canvas.imageEmpty', { path: `studies/${manifest.slug}/shots/` })}
+              </p> : shots.map((shot) => (
+                <div key={shot.url} className="flex items-center gap-1">
+                  <button type="button" data-menu-item title={t('canvas.placeImage', { filename: shot.filename })}
+                    aria-label={t('canvas.placeImage', { filename: shot.filename })} className={`${menuItemClass} min-w-0 flex-1`}
+                    onClick={() => { addImage(shot); close(); }}>
+                    <img src={shot.url} alt="" draggable={false} className="h-9 w-12 shrink-0 rounded-(--cl-radius-control) bg-(--cl-bg) object-contain" />
+                    <span className="mr-auto truncate">{shot.filename}</span>
+                  </button>
+                  <button type="button" data-menu-item className={`${topControl} w-7`}
+                    title={t('canvas.overlayImage', { filename: shot.filename })} aria-label={t('canvas.overlayImage', { filename: shot.filename })}
+                    onClick={() => { addImage(shot, { overlay: true }); close(); }}>
+                    <Scan aria-hidden="true" className="size-3.5" />
+                  </button>
+                </div>
+              ))}
+            </>}
+          </CanvasPopover>
           <button type="button" className={toolControl} onClick={() => addNote()} title={t('canvas.addNote')} aria-label={t('canvas.addNote')}>
             <StickyNote aria-hidden="true" className="size-3.5" />
           </button>
@@ -893,29 +936,13 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             onActivate={() => { setActiveNode({ kind: 'group', id: node.id }); setFocusNoteId(null); }}
             onChange={(patch) => updateGroup(node.id, patch)} onDrag={startNodeDrag} onMove={(event) => startGroupMove(event, node)}
             onFit={() => {
-              const rect = computeGroupFitRect(node, artboards, notes, measuredHeights, measuredNoteHeights);
+              const rect = computeGroupFitRect(node, artboards, notes, measuredHeights, measuredNoteHeights, images, measuredImageHeights);
               if (rect) updateGroup(node.id, rect);
             }}
             onRemove={() => {
               updatePage((current) => ({ ...current, groups: current.groups.filter((entry) => entry.id !== node.id) }));
               setActiveNode(null);
             }} />)}
-          {reference && (
-            <div data-canvas-reference="true" className="absolute select-none" style={{ left: reference.x, top: reference.y, width: reference.width }}>
-              <div className="flex items-center justify-between gap-2 px-1 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)" style={{ height: ARTBOARD_HEADER_HEIGHT }}>
-                <span className="inline-flex shrink-0 items-center gap-1.5 font-medium">
-                  <ImageIcon className="size-3.5" />{t('stage.referenceShot')}
-                </span>
-                <span className="truncate font-mono">{shots.find((shot) => shot.url === activeShotUrl)?.filename}</span>
-              </div>
-              <img src={activeShotUrl} alt={t('stage.shotAlt')} draggable={false}
-                className="block w-full rounded-(--cl-radius-window) ring-1 ring-(--cl-border) shadow-(--cl-shadow-window)"
-                onLoad={(event) => {
-                  const { naturalWidth, naturalHeight } = event.currentTarget;
-                  if (naturalWidth) setShotRatio({ url: activeShotUrl, ratio: naturalHeight / naturalWidth });
-                }} />
-            </div>
-          )}
           {artboards.map((node) => (
             <ArtboardCard
               key={node.id}
@@ -938,8 +965,6 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 callouts: visibleCallouts, activeId: hoverCalloutId, onHoverId: setHoverCalloutId,
                 onUpdateCallout: handleUpdateCallout,
               } : undefined}
-              overlay={mode === 'diff' && diffLayout !== 'side-by-side' && activeShotUrl && node.id === activeArtboard.id
-                ? { url: activeShotUrl, opacity: diffOpacity, difference: diffLayout === 'difference' } : undefined}
               frameInput={{ onWheel: handleWheel, onKeyDown: handleKeyDown, onKeyUp: handleKeyUp, onMiddlePan: handleFrameMiddlePan }}
               onActivate={() => activateArtboard(node.id)}
               onChange={(patch) => updateArtboard(node.id, patch)}
@@ -962,6 +987,20 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               updatePage((current) => ({ ...current, notes: current.notes.filter((entry) => entry.id !== node.id) }));
               setActiveNode(null);
               setFocusNoteId(null);
+            }} />)}
+          {images.map((node) => <CanvasImageCard key={node.id} node={node}
+            active={activeNode?.kind === 'image' && activeNode.id === node.id}
+            onActivate={() => activateImage(node.id)} onChange={(patch) => updateImage(node.id, patch)}
+            onDrag={startNodeDrag} onMeasure={measureImage}
+            onAlign={() => {
+              updateImage(node.id, { ...alignImageToArtboard(activeArtboard), opacity: (node.opacity ?? 1) === 1 ? 0.45 : node.opacity });
+              centerArtboard(activeArtboard);
+            }}
+            onDuplicate={() => addImage(node, { duplicate: node })}
+            onRemove={() => {
+              updatePage((current) => ({ ...current, images: current.images.filter((entry) => entry.id !== node.id) }));
+              setMeasuredImageHeights((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== node.id)));
+              setActiveNode(null);
             }} />)}
         </div>
         <div key={`page-controls:${activePageId}`} data-floating-ui="true" className="absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2">
@@ -989,8 +1028,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             </CanvasPopover>
           )}
         </div>
-        <CanvasMinimap key={`minimap:${activePageId}`} artboards={visibleBoards} notes={notes} groups={groups}
-          activeId={activeArtboard.id} measuredHeights={measuredHeights} measuredNoteHeights={measuredNoteHeights}
+        <CanvasMinimap key={`minimap:${activePageId}`} artboards={artboards} notes={notes} groups={groups} images={images}
+          activeId={activeArtboard.id} measuredHeights={measuredHeights} measuredNoteHeights={measuredNoteHeights} measuredImageHeights={measuredImageHeights}
           bounds={bounds} camera={camera} viewportWidth={viewportWidth} viewportHeight={viewportHeight}
           onNavigateWorld={(x, y) => updateCamera((current) => centerCameraOnWorldPoint(current, x, y, viewportWidth, viewportHeight))}
           onZoom={zoomBy} onReset={() => centerArtboard(activeArtboard, true)} onFitAll={fitAll} />
@@ -1008,86 +1047,6 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           onUpdateCallout={handleUpdateCallout}
         />
       </div>
-
-      {/* Diff Control Popover */}
-      {mode === 'diff' && (
-        <div
-          data-floating-ui="true"
-          className="fixed right-4 top-22 z-30 max-h-[calc(100dvh-6.5rem)] w-68 max-w-[calc(100vw-2rem)] overflow-auto rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface) p-3.5 shadow-(--cl-shadow-float) backdrop-blur-xl"
-        >
-          <div className="mb-2.5 flex items-center justify-between text-(length:--cl-font-body) font-semibold">
-            <span>{t('stage.diffTitle')}</span>
-            <ImageIcon className="h-3.5 w-3.5 text-(color:--cl-text-subtle)" />
-          </div>
-          {shots.length === 0 ? (
-            <p className="text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text-subtle)">
-              {t('stage.diffEmpty', { path: `studies/${manifest.slug}/shots/` })}
-            </p>
-          ) : (
-            <div className="space-y-3">
-              <div
-                className="grid grid-cols-3 gap-1 rounded-(--cl-radius-control) border p-0.5 text-(length:--cl-font-caption) font-medium border-(--cl-border) bg-(--cl-surface)"
-              >
-                {(
-                  [
-                    { id: 'side-by-side', label: t('stage.diffSideBySide') },
-                    { id: 'overlay', label: t('stage.diffOverlay') },
-                    { id: 'difference', label: t('stage.diffDifference') },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setDiffLayout(opt.id)}
-                    aria-pressed={diffLayout === opt.id}
-                    className={`rounded-md py-1 transition ${
-                      diffLayout === opt.id
-                        ? 'bg-(--cl-inverse) text-(color:--cl-inverse-text) shadow-(--cl-shadow-small)'
-                        : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              <CanvasPopover align="right" panelClassName="w-60 [--canvas-popover-max-height:192px]" trigger={
-                <button type="button" title={t('stage.chooseShot')} aria-label={t('stage.chooseShot')}
-                  className={`${canvasPillClass} h-6 w-full justify-between text-(length:--cl-font-body)`}>
-                  <span className="truncate">{shots.find((shot) => shot.url === activeShotUrl)?.filename}</span>
-                  <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
-                </button>
-              }>
-                {(close) => shots.map((shot) => (
-                  <button key={shot.url} type="button" data-menu-item className={menuItemClass} aria-pressed={shot.url === activeShotUrl}
-                    onClick={() => { setActiveShotUrl(shot.url); close(); }}>
-                    <span className="truncate">{shot.filename}</span>
-                    {activeShotUrl === shot.url && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
-                  </button>
-                ))}
-              </CanvasPopover>
-
-              {diffLayout !== 'side-by-side' && (
-                <div>
-                  <div className="mb-1 flex justify-between text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-                    <span>{t('stage.diffOpacity')}</span>
-                    <span className="font-mono">{Math.round(diffOpacity * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={diffOpacity}
-                    onChange={(e) => setDiffOpacity(Number(e.target.value))}
-                    className="w-full accent-(--cl-accent)"
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Token Bench Popover */}
       {mode === 'bench' && (

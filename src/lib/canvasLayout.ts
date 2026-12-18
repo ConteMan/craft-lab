@@ -31,6 +31,7 @@ export interface CanvasCamera {
 export type NoteTone = 'neutral' | 'accent' | 'warm' | 'mint';
 export type GroupTone = 'neutral' | 'accent' | 'success' | 'warning';
 export type GroupVerdict = '' | 'compare' | 'recommended' | 'pending';
+export type ImageBlendMode = 'normal' | 'difference';
 
 interface CanvasRect {
   x: number;
@@ -53,12 +54,22 @@ export interface CanvasGroupNode extends CanvasRect {
   tone?: GroupTone;
 }
 
+export interface CanvasImageNode extends Omit<CanvasRect, 'height'> {
+  id: string;
+  url: string;
+  filename: string;
+  title?: string;
+  opacity?: number;
+  blendMode?: ImageBlendMode;
+}
+
 export interface CanvasPage {
   id: string;
   name: string;
   artboards: ArtboardNode[];
   notes: CanvasNoteNode[];
   groups: CanvasGroupNode[];
+  images: CanvasImageNode[];
   camera?: CanvasCamera;
 }
 
@@ -88,6 +99,10 @@ export const MIN_NOTE_WIDTH = 220;
 export const MAX_NOTE_WIDTH = 640;
 export const DEFAULT_NOTE_WIDTH = 280;
 export const DEFAULT_NOTE_HEIGHT = 104;
+export const MIN_IMAGE_WIDTH = 200;
+export const MAX_IMAGE_WIDTH = 2400;
+export const IMAGE_HEADER_HEIGHT = 32;
+export const DEFAULT_IMAGE_HEIGHT = 640;
 export const MIN_GROUP_WIDTH = 320;
 export const MAX_GROUP_WIDTH = 4800;
 export const MIN_GROUP_HEIGHT = 240;
@@ -121,6 +136,14 @@ export function clampArtboardHeight(height: number) {
 
 export function clampNoteWidth(width: number) {
   return Math.round(Math.min(MAX_NOTE_WIDTH, Math.max(MIN_NOTE_WIDTH, width)));
+}
+
+export function clampImageWidth(width: number) {
+  return Math.round(Math.min(MAX_IMAGE_WIDTH, Math.max(MIN_IMAGE_WIDTH, width)));
+}
+
+export function clampImageOpacity(opacity: number) {
+  return Math.round(Math.min(1, Math.max(0.1, opacity)) * 100) / 100;
 }
 
 export function clampGroupWidth(width: number) {
@@ -162,7 +185,7 @@ export function createDefaultLayout(manifest: StudyManifest) {
 }
 
 export function createDefaultPage(manifest: StudyManifest, name = 'Page 1', id = 'page_default'): CanvasPage {
-  return { id, name, artboards: createDefaultLayout(manifest).artboards, notes: [], groups: [] };
+  return { id, name, artboards: createDefaultLayout(manifest).artboards, notes: [], groups: [], images: [] };
 }
 
 function nextId(prefix: string, existing: readonly { id: string }[]) {
@@ -187,6 +210,7 @@ export function createNextPage(
   if (!source) return createDefaultPage(manifest, name, id);
   return { id, name, artboards: source.artboards.map((node) => ({ ...node })),
     notes: source.notes.map((node) => ({ ...node })), groups: source.groups.map((node) => ({ ...node })),
+    images: source.images.map((node) => ({ ...node })),
     ...(source.camera && { camera: { ...source.camera } }) };
 }
 
@@ -228,6 +252,13 @@ function isGroup(value: unknown): value is CanvasGroupNode {
     (value.tone === undefined || GROUP_TONES.some((tone) => tone === value.tone));
 }
 
+function isImage(value: unknown): value is CanvasImageNode {
+  return isPositioned(value) && isId(value.url) && isId(value.filename) && isFiniteNumber(value.width) &&
+    (value.title === undefined || typeof value.title === 'string') &&
+    (value.opacity === undefined || isFiniteNumber(value.opacity)) &&
+    (value.blendMode === undefined || value.blendMode === 'normal' || value.blendMode === 'difference');
+}
+
 function isCamera(value: unknown): value is CanvasCamera {
   return isRecord(value) && isCoordinate(value.x) && isCoordinate(value.y) &&
     isFiniteNumber(value.zoom) && value.zoom > 0 && value.zoom <= MAX_ZOOM;
@@ -249,12 +280,15 @@ function readPage(value: unknown, manifest: StudyManifest): CanvasPage | undefin
       !Array.isArray(value.artboards) || !value.artboards.length || !value.artboards.every(isArtboard) || !uniqueIds(value.artboards) ||
       !Array.isArray(value.notes) || !value.notes.every(isNote) || !uniqueIds(value.notes) ||
       !Array.isArray(value.groups) || !value.groups.every(isGroup) || !uniqueIds(value.groups) ||
+      (value.images !== undefined && (!Array.isArray(value.images) || !value.images.every(isImage) || !uniqueIds(value.images))) ||
       (value.camera !== undefined && !isCamera(value.camera))) return;
   return {
     id: value.id, name: value.name, ...(value.camera && { camera: value.camera }),
     artboards: value.artboards.map((node) => normalizeArtboard(node, manifest)),
     notes: value.notes.map((node) => ({ ...node, width: clampNoteWidth(node.width) })),
     groups: value.groups.map((node) => ({ ...node, width: clampGroupWidth(node.width), height: clampGroupHeight(node.height) })),
+    images: (value.images ?? []).map((node) => ({ ...node, width: clampImageWidth(node.width),
+      opacity: clampImageOpacity(node.opacity ?? 1), blendMode: node.blendMode ?? 'normal' })),
   };
 }
 
@@ -335,6 +369,10 @@ function noteRect(node: CanvasNoteNode, heights?: Heights): CanvasRect {
   return { ...node, height: heights?.[node.id] ?? DEFAULT_NOTE_HEIGHT };
 }
 
+export function imageRect(node: CanvasImageNode, heights?: Heights): CanvasRect {
+  return { ...node, height: IMAGE_HEADER_HEIGHT + (heights?.[node.id] ?? DEFAULT_IMAGE_HEIGHT) };
+}
+
 function computeBounds(rects: readonly CanvasRect[]): WorldBounds {
   if (!rects.length) return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
   let minX = Infinity;
@@ -364,6 +402,26 @@ export function createNextNote(
     x: Number.isFinite(right) ? right + 48 : 0, y: anchor?.y ?? 0, width: DEFAULT_NOTE_WIDTH };
 }
 
+export function alignImageToArtboard(artboard: ArtboardNode) {
+  return { x: artboard.x, y: artboard.y + ARTBOARD_HEADER_HEIGHT - IMAGE_HEADER_HEIGHT, width: artboard.width };
+}
+
+export function createNextImage(
+  existingImages: readonly CanvasImageNode[], artboards: readonly ArtboardNode[], activeArtboard: ArtboardNode | undefined,
+  shot: { url: string; filename: string }, options?: { overlay?: boolean; duplicate?: CanvasImageNode },
+): CanvasImageNode {
+  const id = nextId('image', existingImages);
+  const source = options?.duplicate;
+  if (source) return { ...source, id, x: source.x + 36, y: source.y + 36 };
+  const anchor = activeArtboard ?? artboards[0];
+  if (anchor && options?.overlay) return { ...shot, id, ...alignImageToArtboard(anchor), opacity: 0.45, blendMode: 'normal' };
+  const width = clampImageWidth(anchor?.width ?? 1100);
+  let x = anchor ? anchor.x - width - 48 : 0;
+  const y = anchor?.y ?? 0;
+  while (existingImages.some((node) => node.x === x && node.y === y)) x -= 36;
+  return { ...shot, id, x, y, width, opacity: 1, blendMode: 'normal' };
+}
+
 function paddedGroupRect(bounds: WorldBounds, padding: number, headerHeight = 0): CanvasRect {
   return { x: bounds.minX - padding, y: bounds.minY - padding - headerHeight,
     width: clampGroupWidth(bounds.width + padding * 2), height: clampGroupHeight(bounds.height + padding * 2 + headerHeight) };
@@ -371,7 +429,7 @@ function paddedGroupRect(bounds: WorldBounds, padding: number, headerHeight = 0)
 
 export function createNextGroup(
   existingGroups: readonly CanvasGroupNode[], artboards: readonly ArtboardNode[], activeArtboard?: ArtboardNode,
-  measuredHeights?: Heights, options?: { defaultTitle?: string },
+  measuredHeights?: Heights, options?: { defaultTitle?: string; image?: CanvasImageNode; measuredImageHeights?: Heights },
 ): CanvasGroupNode {
   const anchor = activeArtboard ?? artboards[0];
   const nearby = anchor ? artboards.filter((node) => node.id !== anchor.id).sort((left, right) => {
@@ -388,7 +446,11 @@ export function createNextGroup(
     bounds = candidate;
     if (boards.length === 3) break;
   }
-  if (anchor && boards.length === 1) bounds.width = anchor.width * 2 + 72;
+  const imageBounds = options?.image && computeBounds([...boards.map((node) => artboardRect(node, measuredHeights)),
+    imageRect(options.image, options.measuredImageHeights)]);
+  if (imageBounds && imageBounds.width + 80 <= MAX_GROUP_WIDTH && imageBounds.height + 80 + GROUP_HEADER_HEIGHT <= MAX_GROUP_HEIGHT) {
+    bounds = imageBounds;
+  } else if (anchor && boards.length === 1) bounds.width = anchor.width * 2 + 72;
   return { id: nextId('group', existingGroups), title: options?.defaultTitle ?? 'Comparison group',
     ...paddedGroupRect(bounds, 40, GROUP_HEADER_HEIGHT) };
 }
@@ -402,18 +464,21 @@ export function isRectInsideGroup(rect: CanvasRect, group: CanvasGroupNode): boo
 export function computeGroupFitRect(
   group: CanvasGroupNode, artboards: readonly ArtboardNode[], notes: readonly CanvasNoteNode[],
   measuredArtboardHeights?: Heights, measuredNoteHeights?: Heights,
+  images: readonly CanvasImageNode[] = [], measuredImageHeights?: Heights,
 ): CanvasRect | undefined {
   const members = [...artboards.map((node) => artboardRect(node, measuredArtboardHeights)),
-    ...notes.map((node) => noteRect(node, measuredNoteHeights))].filter((rect) => isRectInsideGroup(rect, group));
+    ...notes.map((node) => noteRect(node, measuredNoteHeights)),
+    ...images.map((node) => imageRect(node, measuredImageHeights))].filter((rect) => isRectInsideGroup(rect, group));
   return members.length ? paddedGroupRect(computeBounds(members), 36) : undefined;
 }
 
 export function computePageBounds(
   artboards: readonly ArtboardNode[], notes: readonly CanvasNoteNode[], groups: readonly CanvasGroupNode[],
   measuredArtboardHeights?: Heights, measuredNoteHeights?: Heights,
+  images: readonly CanvasImageNode[] = [], measuredImageHeights?: Heights,
 ): WorldBounds {
   return computeBounds([...artboards.map((node) => artboardRect(node, measuredArtboardHeights)),
-    ...notes.map((node) => noteRect(node, measuredNoteHeights)), ...groups]);
+    ...notes.map((node) => noteRect(node, measuredNoteHeights)), ...images.map((node) => imageRect(node, measuredImageHeights)), ...groups]);
 }
 
 export function computeFitCamera(bounds: WorldBounds, viewportW: number, viewportH: number, padding = 56): CanvasCamera {
