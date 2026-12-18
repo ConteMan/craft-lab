@@ -1,12 +1,18 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { Maximize, Minus, Plus } from 'lucide-react';
-import { ARTBOARD_HEADER_HEIGHT, type ArtboardNode, type CanvasCamera, type WorldBounds } from '../lib/canvasLayout';
+import { ARTBOARD_HEADER_HEIGHT, DEFAULT_NOTE_HEIGHT, type ArtboardNode, type CanvasCamera,
+  type CanvasGroupNode, type CanvasNoteNode, type WorldBounds } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
+import { groupToneColors } from './CanvasGroupFrame';
+import { noteToneColors } from './CanvasNoteCard';
 
 interface CanvasMinimapProps {
   artboards: readonly ArtboardNode[];
+  notes: readonly CanvasNoteNode[];
+  groups: readonly CanvasGroupNode[];
   activeId: string;
   measuredHeights: Readonly<Record<string, number>>;
+  measuredNoteHeights: Readonly<Record<string, number>>;
   bounds: WorldBounds;
   camera: CanvasCamera;
   viewportWidth: number;
@@ -23,7 +29,7 @@ const MAP_PADDING = 8;
 const controlClass = 'flex h-6 min-w-6 items-center justify-center rounded-(--cl-radius-control) px-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)';
 
 export function CanvasMinimap({
-  artboards, activeId, measuredHeights, bounds, camera, viewportWidth, viewportHeight,
+  artboards, notes, groups, activeId, measuredHeights, measuredNoteHeights, bounds, camera, viewportWidth, viewportHeight,
   onNavigateWorld, onZoom, onReset, onFitAll,
 }: CanvasMinimapProps) {
   const { t } = useI18n();
@@ -84,6 +90,12 @@ export function CanvasMinimap({
         onClick={(event) => { if (event.detail === 0) onFitAll(); }}
         onDoubleClick={onFitAll}
       >
+        {groups.map((node) => (
+          <span key={node.id} data-minimap-group={node.id} aria-hidden="true"
+            className="pointer-events-none absolute rounded-[2px] border border-dashed"
+            style={{ ...mapRect(node.x, node.y, node.width, node.height),
+              borderColor: `color-mix(in srgb, ${groupToneColors[node.tone ?? 'neutral']} 60%, transparent)` }} />
+        ))}
         {artboards.map((node) => (
           <span
             key={node.id}
@@ -93,6 +105,12 @@ export function CanvasMinimap({
               : 'border-(--cl-border-strong) bg-(--cl-hover)'}`}
             style={mapRect(node.x, node.y, node.width, ARTBOARD_HEADER_HEIGHT + (measuredHeights[node.id] ?? node.height))}
           />
+        ))}
+        {notes.map((node) => (
+          <span key={node.id} data-minimap-note={node.id} aria-hidden="true"
+            className="pointer-events-none absolute rounded-[2px]"
+            style={{ ...mapRect(node.x, node.y, node.width, measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT),
+              backgroundColor: `color-mix(in srgb, ${noteToneColors[node.tone ?? 'neutral']} 60%, transparent)` }} />
         ))}
         <span
           aria-hidden="true"

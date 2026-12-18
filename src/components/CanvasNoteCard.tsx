@@ -1,0 +1,95 @@
+import { useLayoutEffect, useRef, type PointerEvent } from 'react';
+import { Copy, GripHorizontal, Trash2 } from 'lucide-react';
+import { clampNoteWidth, DEFAULT_NOTE_HEIGHT, NOTE_TONES, type CanvasNoteNode, type NoteTone } from '../lib/canvasLayout';
+import { useI18n } from '../lib/i18n';
+
+export type StartCanvasDrag = (event: PointerEvent<HTMLElement>, move: (dx: number, dy: number) => void) => void;
+
+export const noteToneColors: Record<NoteTone, string> = {
+  neutral: 'var(--cl-text-muted)', accent: 'var(--cl-accent)', warm: 'var(--cl-warning)', mint: 'var(--cl-success)',
+};
+
+interface CanvasNoteCardProps {
+  node: CanvasNoteNode;
+  active: boolean;
+  autoFocus: boolean;
+  onActivate: () => void;
+  onChange: (patch: Partial<CanvasNoteNode>) => void;
+  onMeasure: (id: string, height: number) => void;
+  onDrag: StartCanvasDrag;
+  onDuplicate: () => void;
+  onRemove: () => void;
+}
+
+const action = 'grid size-6 place-items-center rounded-(--cl-radius-control) hover:bg-(--cl-hover)';
+const textField = 'block w-full min-w-0 rounded-(--cl-radius-control) bg-transparent px-1.5 outline-none focus:bg-(--cl-hover) focus-visible:ring-1 focus-visible:ring-(--cl-accent) placeholder:text-(color:--cl-text-muted)';
+
+export function CanvasNoteCard({ node, active, autoFocus, onActivate, onChange, onMeasure, onDrag, onDuplicate, onRemove }: CanvasNoteCardProps) {
+  const { t } = useI18n();
+  const cardRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const tone = node.tone ?? 'neutral';
+
+  useLayoutEffect(() => {
+    if (!autoFocus) return;
+    titleRef.current?.focus({ preventScroll: true });
+    titleRef.current?.select();
+  }, [autoFocus]);
+
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    body.style.height = 'auto';
+    body.style.height = `${body.scrollHeight}px`;
+  }, [node.body, node.width]);
+
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    const measure = () => onMeasure(node.id, card.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [node.id, onMeasure]);
+
+  return (
+    <article ref={cardRef} data-canvas-note={node.id} data-tone={tone} onPointerDown={onActivate} onFocus={onActivate}
+      className={`group/note absolute rounded-(--cl-radius-window) border p-2 text-(color:--cl-text) shadow-(--cl-shadow-small) ${active ? 'z-30 border-(--cl-accent)' : 'z-20 border-(--cl-border-strong)'}`}
+      style={{ left: node.x, top: node.y, width: node.width, minHeight: DEFAULT_NOTE_HEIGHT,
+        backgroundColor: tone === 'neutral' ? 'var(--cl-surface-solid)' : `color-mix(in srgb, ${noteToneColors[tone]} 9%, var(--cl-surface-solid))` }}>
+      <div data-canvas-note-grip className="flex h-6 touch-none cursor-grab select-none items-center justify-between px-0.5 text-(color:--cl-text-subtle) active:cursor-grabbing"
+        title={t('canvas.moveNote')} onPointerDown={(event) => {
+          if ((event.target as Element).closest('button')) return;
+          onDrag(event, (dx, dy) => onChange({ x: node.x + dx, y: node.y + dy }));
+        }}>
+        <GripHorizontal aria-hidden="true" className="size-4" />
+        <div className={`flex items-center gap-0.5 ${active ? '' : 'opacity-40 group-hover/note:opacity-100 group-focus-within/note:opacity-100'}`}>
+          {NOTE_TONES.map((option) => {
+            const label = t(`canvas.tone.${option}`);
+            return <button key={option} type="button" className={action} title={label} aria-label={label} aria-pressed={tone === option}
+              onClick={() => onChange({ tone: option })}>
+              <span className="size-2 rounded-full" style={{ backgroundColor: noteToneColors[option],
+                outline: tone === option ? `1px solid ${noteToneColors[option]}` : undefined, outlineOffset: 2 }} />
+            </button>;
+          })}
+          <button type="button" className={action} title={t('canvas.duplicateNote')} aria-label={t('canvas.duplicateNote')} onClick={onDuplicate}>
+            <Copy aria-hidden="true" className="size-3.5" />
+          </button>
+          <button type="button" className={`${action} hover:text-(color:--cl-danger-text)`} title={t('canvas.removeNote')} aria-label={t('canvas.removeNote')} onClick={onRemove}>
+            <Trash2 aria-hidden="true" className="size-3.5" />
+          </button>
+        </div>
+      </div>
+      <input ref={titleRef} className={`${textField} mt-1 py-0.5 text-(length:--cl-font-title) font-semibold`}
+        aria-label={t('canvas.noteTitle')} placeholder={t('canvas.noteTitle')} value={node.title}
+        onChange={(event) => onChange({ title: event.target.value })} />
+      <textarea ref={bodyRef} rows={2} className={`${textField} mt-0.5 resize-none overflow-hidden text-(length:--cl-font-body) leading-relaxed`}
+        aria-label={t('canvas.noteBody')} placeholder={t('canvas.noteBody')} value={node.body}
+        onChange={(event) => onChange({ body: event.target.value })} />
+      <div data-canvas-note-resize className="absolute inset-y-1 -right-1 w-2 touch-none cursor-ew-resize" title={t('canvas.resizeNote')}
+        onPointerDown={(event) => onDrag(event, (dx) => onChange({ width: clampNoteWidth(node.width + dx) }))} />
+    </article>
+  );
+}

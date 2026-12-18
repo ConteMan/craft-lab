@@ -1,0 +1,113 @@
+import { Check, ChevronDown, GripHorizontal, Palette, Scan, Tag, Trash2 } from 'lucide-react';
+import { clampGroupHeight, clampGroupWidth, GROUP_BADGE_MAX_LENGTH, GROUP_HEADER_HEIGHT, GROUP_TONES,
+  type CanvasGroupNode, type GroupTone, type GroupVerdict } from '../lib/canvasLayout';
+import { useI18n } from '../lib/i18n';
+import type { StartCanvasDrag } from './CanvasNoteCard';
+import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
+
+export const groupToneColors: Record<GroupTone, string> = {
+  neutral: 'var(--cl-text-muted)', accent: 'var(--cl-accent)', success: 'var(--cl-success)', warning: 'var(--cl-warning)',
+};
+
+interface CanvasGroupFrameProps {
+  node: CanvasGroupNode;
+  active: boolean;
+  onActivate: () => void;
+  onChange: (patch: Partial<CanvasGroupNode>) => void;
+  onDrag: StartCanvasDrag;
+  onMove: (event: Parameters<StartCanvasDrag>[0]) => void;
+  onFit: () => void;
+  onRemove: () => void;
+}
+
+const verdicts = ['compare', 'recommended', 'pending', ''] as const satisfies readonly GroupVerdict[];
+const handles = [
+  { id: 'width', className: 'inset-y-2 -right-1 w-2 cursor-ew-resize' },
+  { id: 'height', className: 'inset-x-2 -bottom-1 h-2 cursor-ns-resize' },
+  { id: 'both', className: '-bottom-1 -right-1 size-3 cursor-nwse-resize' },
+] as const;
+const action = 'grid size-6 shrink-0 place-items-center rounded-(--cl-radius-control) hover:bg-(--cl-hover)';
+
+export function CanvasGroupFrame({ node, active, onActivate, onChange, onDrag, onMove, onFit, onRemove }: CanvasGroupFrameProps) {
+  const { t } = useI18n();
+  const tone = node.tone ?? 'neutral';
+  const color = groupToneColors[tone];
+  const badge = node.badge ?? '';
+  function verdictLabel(value: GroupVerdict) {
+    return t(value ? `canvas.verdict.${value}` : 'canvas.clearBadge');
+  }
+  const preset = verdicts.find((value) => value === badge);
+  const badgeText = preset ? verdictLabel(preset) : badge;
+
+  return (
+    <section data-canvas-group={node.id} data-tone={tone} className="group/frame pointer-events-none absolute select-none rounded-(--cl-radius-panel)"
+      style={{ left: node.x, top: node.y, width: node.width, height: node.height,
+        border: `1.5px dashed color-mix(in srgb, ${color} ${active ? 76 : 50}%, transparent)`,
+        backgroundColor: `color-mix(in srgb, ${color} 5%, transparent)` }}>
+      <div data-canvas-group-label className="pointer-events-auto absolute left-1.5 top-0 flex max-w-[calc(100%-12px)] touch-none items-center gap-0.5 text-(color:--cl-text-subtle)"
+        style={{ height: GROUP_HEADER_HEIGHT }} onFocus={onActivate} onPointerDown={(event) => {
+          onActivate();
+          if (!(event.target as Element).closest('input, button, [data-floating-ui]')) onMove(event);
+        }}>
+        <span className="grid size-5 shrink-0 cursor-grab place-items-center active:cursor-grabbing" title={t('canvas.moveGroup')}>
+          <GripHorizontal aria-hidden="true" className="size-4" />
+        </span>
+        <input value={node.title} aria-label={t('canvas.groupTitle')} placeholder={t('canvas.groupTitle')}
+          onChange={(event) => onChange({ title: event.target.value })}
+          className="w-40 min-w-16 rounded-(--cl-radius-control) bg-transparent px-1 py-0.5 text-(length:--cl-font-body) font-semibold text-(color:--cl-text) outline-none focus:bg-(--cl-surface-solid) focus-visible:ring-1 focus-visible:ring-(--cl-accent)" />
+        <CanvasPopover panelClassName="w-56" trigger={
+          <button type="button" title={t('canvas.groupBadge')} aria-label={t('canvas.groupBadge')}
+            className={`${canvasPillClass} h-5 max-w-28 shrink-0 text-(length:--cl-font-caption) ${badge === 'recommended' ? 'bg-(--cl-success)/10 text-(color:--cl-success-text)' : ''}`}>
+            {badgeText ? <span className="truncate">{badgeText}</span> : <Tag aria-hidden="true" className="size-3" />}
+            <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+          </button>
+        }>
+          {(close) => <>
+            {verdicts.map((option) => <button key={option} type="button" data-menu-item className={menuItemClass} aria-pressed={badge === option}
+              onClick={() => { onChange({ badge: option }); close(); }}>
+              {verdictLabel(option)}{badge === option && <Check aria-hidden="true" className="size-3.5" />}
+            </button>)}
+            <form className="mt-1 border-t border-(--cl-border) p-1" onSubmit={(event) => {
+              event.preventDefault();
+              const data = new FormData(event.currentTarget);
+              onChange({ badge: String(data.get('badge') ?? '').trim() });
+              close();
+            }}>
+              <input name="badge" maxLength={GROUP_BADGE_MAX_LENGTH} aria-label={t('canvas.customBadge')}
+                placeholder={t('canvas.customBadge')} defaultValue={verdicts.some((value) => value === badge) ? '' : badge}
+                className="w-full rounded-(--cl-radius-control) border border-(--cl-border-strong) bg-(--cl-bg) px-2 py-1 text-(length:--cl-font-body) outline-none focus:border-(--cl-accent)" />
+            </form>
+          </>}
+        </CanvasPopover>
+        <div className={`flex shrink-0 items-center ${active ? '' : 'opacity-40 group-hover/frame:opacity-100 group-focus-within/frame:opacity-100'}`}>
+          <button type="button" className={action} title={t('canvas.fitGroup')} aria-label={t('canvas.fitGroup')} onClick={onFit}>
+            <Scan aria-hidden="true" className="size-3.5" />
+          </button>
+          <CanvasPopover panelClassName="w-36" trigger={
+            <button type="button" className={action} title={t('canvas.groupTone')} aria-label={t('canvas.groupTone')}>
+              <Palette aria-hidden="true" className="size-3.5" />
+            </button>
+          }>
+            {(close) => GROUP_TONES.map((option) => <button key={option} type="button" data-menu-item className={menuItemClass}
+              aria-pressed={tone === option} onClick={() => { onChange({ tone: option }); close(); }}>
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: groupToneColors[option] }} />
+              <span className="mr-auto">{t(`canvas.tone.${option}`)}</span>
+              {tone === option && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+            </button>)}
+          </CanvasPopover>
+          <button type="button" className={`${action} hover:text-(color:--cl-danger-text)`} title={t('canvas.removeGroup')} aria-label={t('canvas.removeGroup')} onClick={onRemove}>
+            <Trash2 aria-hidden="true" className="size-3.5" />
+          </button>
+        </div>
+      </div>
+      {handles.map(({ id, className }) => (
+        <div key={id} data-canvas-group-resize={id} title={t(`canvas.resizeGroup.${id}`)}
+          className={`pointer-events-auto absolute touch-none ${className}`} onPointerDown={(event) => {
+            onActivate();
+            onDrag(event, (dx, dy) => onChange({ width: id === 'height' ? node.width : clampGroupWidth(node.width + dx),
+              height: id === 'width' ? node.height : clampGroupHeight(node.height + dy) }));
+          }} />
+      ))}
+    </section>
+  );
+}
