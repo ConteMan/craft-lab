@@ -39,7 +39,6 @@ interface ArtboardCardProps {
   showPins: boolean;
   annotation: AnnotationProps;
   callout?: CalloutProps;
-  overlay?: { url: string; opacity: number; difference: boolean };
   frameInput: FrameInput;
   onActivate: () => void;
   onChange: (patch: Partial<ArtboardNode>) => void;
@@ -100,7 +99,7 @@ const resizeHandles = [
 
 export function ArtboardCard({
   node, manifest, camera, Specimen, specimenProps, mode, active, canRemove, inputSuspended,
-  showPins, annotation, callout, overlay, frameInput, onActivate, onChange, onViewChange, onMeasure,
+  showPins, annotation, callout, frameInput, onActivate, onChange, onViewChange, onMeasure,
   onGestureStart, onGestureEnd, onDuplicate, onRemove,
 }: ArtboardCardProps) {
   const { t } = useI18n();
@@ -390,9 +389,6 @@ export function ArtboardCard({
               {t('stage.loadingSpecimen')}
             </div>
           )}
-          {overlay && <img src={overlay.url} alt={t('stage.overlayAlt')} draggable={false}
-            className="pointer-events-none absolute inset-0 z-25 size-full object-contain object-top"
-            style={{ opacity: overlay.opacity, mixBlendMode: overlay.difference ? 'difference' : 'normal' }} />}
           <AnnotationLayer {...annotation} key={node.viewId} windowRef={windowRef}
             iframeRef={liveUrl ? iframeRef : undefined} iframeKey={iframeKey} active={active && mode === 'annotate'}
             suspended={inputSuspended} showPins={showPins} view={node.viewId} zoom={zoom} pan={pan} />

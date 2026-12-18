@@ -4,7 +4,7 @@ export type StudyKind = 'study' | 'upgrade';
 
 export type StudyStatus = string;
 
-export type StageMode = 'interact' | 'spec' | 'annotate' | 'diff' | 'bench';
+export type StageMode = 'interact' | 'spec' | 'annotate' | 'bench';
 
 export type AnnotationTag = 'tweak' | 'adopt' | 'question' | 'pattern';
 
