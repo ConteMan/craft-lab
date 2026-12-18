@@ -10,7 +10,7 @@ type StudyModalProps = (
   | { mode: 'edit'; manifest: StudyManifest }
 ) & {
   onClose: () => void;
-  onComplete: (notice: StudyNotice) => void;
+  onComplete: (notice: StudyNotice, manifest?: StudyManifest) => void;
 };
 
 const controlClass = 'w-full min-w-0 rounded-(--cl-radius-control) border border-(--cl-border-strong) bg-(--cl-bg) px-3 py-2 text-(color:--cl-text) focus-visible:outline-2 focus-visible:outline-(--cl-accent) aria-invalid:border-(--cl-danger)';
@@ -107,7 +107,7 @@ export function StudyModal({ mode, manifest, onClose, onComplete }: StudyModalPr
         setError(Object.hasOwn(apiErrors, result?.code) ? apiErrors[result.code] : 'studyModal.requestFailed');
         return;
       }
-      onComplete(method === 'POST' ? 'gallery.created' : method === 'PATCH' ? 'gallery.saved' : 'gallery.deleted');
+      onComplete(method === 'POST' ? 'gallery.created' : method === 'PATCH' ? 'gallery.saved' : 'gallery.deleted', result.manifest);
     } catch {
       setError('studyModal.requestFailed');
     } finally {

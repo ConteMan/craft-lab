@@ -3,6 +3,7 @@ import { Check, ChevronDown, Copy, Files, Pencil, Plus, Trash2 } from 'lucide-re
 import type { CanvasPage } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
+import { CanvasTooltip } from './CanvasTooltip';
 
 interface CanvasPageSwitcherProps {
   pages: readonly CanvasPage[];
@@ -25,8 +26,8 @@ export function CanvasPageSwitcher({ pages, activePageId, onSelect, onRename, on
 
   return (
     <CanvasPopover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setEditing(null); }}
-      panelClassName="w-64" trigger={
-        <button type="button" className={`${canvasPillClass} h-6 max-w-48 text-(length:--cl-font-caption)`} title={label} aria-label={label}>
+      panelClassName="w-64" tooltip={{ label }} trigger={
+        <button type="button" className={`${canvasPillClass} h-6 max-w-48 text-(length:--cl-font-caption)`} aria-label={label}>
           <Files aria-hidden="true" className="size-3 shrink-0" />
           <span className="truncate">{active.name}</span>
           {pages.length > 1 && <span className="shrink-0 font-mono tabular-nums">{index + 1}/{pages.length}</span>}
@@ -53,18 +54,18 @@ export function CanvasPageSwitcher({ pages, activePageId, onSelect, onRename, on
                 {page.id === activePageId && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
               </button>
             )}
-            <button type="button" className={rowAction} title={t('canvas.renamePage')} aria-label={t('canvas.renamePage')}
+            <CanvasTooltip label={t('canvas.renamePage')}><button type="button" className={rowAction} aria-label={t('canvas.renamePage')}
               onClick={() => setEditing({ id: page.id, name: page.name })}>
               <Pencil aria-hidden="true" className="size-3" />
-            </button>
-            <button type="button" className={rowAction} title={t('canvas.duplicatePage')} aria-label={t('canvas.duplicatePage')}
+            </button></CanvasTooltip>
+            <CanvasTooltip label={t('canvas.duplicatePage')}><button type="button" className={rowAction} aria-label={t('canvas.duplicatePage')}
               onClick={() => { close(); onAdd(page); }}>
               <Copy aria-hidden="true" className="size-3" />
-            </button>
-            <button type="button" className={`${rowAction} enabled:hover:text-(color:--cl-danger-text)`} disabled={pages.length === 1}
-              title={t('canvas.removePage')} aria-label={t('canvas.removePage')} onClick={() => { close(); onRemove(page.id); }}>
+            </button></CanvasTooltip>
+            <CanvasTooltip label={t('canvas.removePage')}><button type="button" className={`${rowAction} enabled:hover:text-(color:--cl-danger-text)`} disabled={pages.length === 1}
+              aria-label={t('canvas.removePage')} onClick={() => { close(); onRemove(page.id); }}>
               <Trash2 aria-hidden="true" className="size-3" />
-            </button>
+            </button></CanvasTooltip>
           </div>
         ))}
         <div className="mt-1 border-t border-(--cl-border) pt-1">

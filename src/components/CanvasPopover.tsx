@@ -3,6 +3,7 @@ import {
   type ComponentPropsWithRef, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { CanvasTooltip, type CanvasTooltipContent } from './CanvasTooltip';
 
 export const menuItemClass = 'flex w-full items-center justify-between gap-2 rounded-(--cl-radius-control) px-2 py-1.5 text-left text-(length:--cl-font-body) hover:bg-(--cl-hover) focus-visible:bg-(--cl-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--cl-accent) aria-pressed:bg-(--cl-accent-soft) aria-pressed:text-(color:--cl-accent-text)';
 export const canvasPillClass = 'inline-flex min-w-0 items-center gap-1 rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg)/70 px-1.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text) aria-expanded:bg-(--cl-hover)';
@@ -12,6 +13,7 @@ interface CanvasPopoverProps {
   onOpenChange?: (open: boolean) => void;
   align?: 'left' | 'right' | 'center';
   panelClassName?: string;
+  tooltip?: CanvasTooltipContent;
   trigger: ReactElement<ComponentPropsWithRef<'button'>>;
   children: ReactNode | ((close: () => void) => ReactNode);
 }
@@ -22,13 +24,14 @@ const viewportGap = 8;
 const triggerGap = 4;
 
 export function CanvasPopover({
-  open, onOpenChange, align = 'left', panelClassName = '', trigger, children,
+  open, onOpenChange, align = 'left', panelClassName = '', tooltip, trigger, children,
 }: CanvasPopoverProps) {
   const id = useId();
   const [internalOpen, setInternalOpen] = useState(false);
   const isOpen = open ?? internalOpen;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const openingKey = useRef<string | null>(null);
   const dismissRef = useRef<(restoreFocus?: boolean) => void>(() => {});
   const [portalHost, setPortalHost] = useState<Element | null>(null);
@@ -51,21 +54,25 @@ export function CanvasPopover({
     dismissRef.current = dismiss;
     const anchor = triggerRef.current;
     const panel = panelRef.current;
-    if (!isOpen || !anchor || !panel) return;
+    const content = contentRef.current;
+    if (!isOpen || !anchor || !panel || !content) return;
 
     function positionPanel() {
-      if (!anchor || !panel) return;
+      if (!anchor || !panel || !content) return;
       const rect = anchor.getBoundingClientRect();
       const { clientWidth, clientHeight } = document.documentElement;
       const below = Math.max(0, clientHeight - rect.bottom - triggerGap - viewportGap);
       const above = Math.max(0, rect.top - triggerGap - viewportGap);
-      const maxHeight = parseFloat(getComputedStyle(panel).getPropertyValue('--canvas-popover-max-height'));
-      const desiredHeight = Math.min(panel.scrollHeight + 2, Number.isFinite(maxHeight) ? maxHeight : Infinity);
+      const style = getComputedStyle(panel);
+      const desiredHeight = content.offsetHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+        + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
       const openAbove = desiredHeight > below && above > below;
+      const availableHeight = openAbove ? above : below;
       const width = panel.offsetWidth;
       const alignedLeft = align === 'right' ? rect.right - width : align === 'center' ? (rect.left + rect.right - width) / 2 : rect.left;
       panel.style.left = `${Math.max(viewportGap, Math.min(alignedLeft, clientWidth - width - viewportGap))}px`;
-      panel.style.maxHeight = `${Math.min(openAbove ? above : below, desiredHeight)}px`;
+      panel.style.maxHeight = desiredHeight > availableHeight ? `${availableHeight}px` : '';
+      panel.style.overflowY = desiredHeight > availableHeight ? 'auto' : '';
       panel.style.top = `${openAbove ? Math.min(clientHeight - viewportGap, rect.top - triggerGap) - panel.offsetHeight : Math.max(viewportGap, rect.bottom + triggerGap)}px`;
       panel.style.visibility = rect.bottom <= 0 || rect.top >= clientHeight || rect.right <= 0 || rect.left >= clientWidth ? 'hidden' : '';
     }
@@ -73,7 +80,7 @@ export function CanvasPopover({
     positionPanel();
     const observer = new ResizeObserver(positionPanel);
     observer.observe(anchor);
-    observer.observe(panel);
+    observer.observe(content);
     window.addEventListener('resize', positionPanel);
     return () => {
       observer.disconnect();
@@ -179,9 +186,7 @@ export function CanvasPopover({
     }
   }
 
-  return (
-    <>
-      {cloneElement(trigger, {
+  const triggerButton = cloneElement(trigger, {
         id: `${id}-trigger`,
         ref: bindTrigger,
         'aria-expanded': isOpen,
@@ -192,12 +197,18 @@ export function CanvasPopover({
           if (!event.defaultPrevented) changeOpen(!isOpen);
         },
         onKeyDown: handleTriggerKey,
-      })}
+  });
+
+  return (
+    <>
+      {tooltip ? <CanvasTooltip {...tooltip}>{triggerButton}</CanvasTooltip> : triggerButton}
       {isOpen && portalHost && createPortal(
         <div ref={panelRef} id={id} role="dialog" aria-labelledby={`${id}-trigger`} tabIndex={-1}
           data-floating-ui="true" onKeyDown={moveFocus}
-          className={`fixed z-50 max-w-[calc(100vw-1rem)] cursor-default overflow-auto overscroll-contain rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-1 text-(color:--cl-text) shadow-(--cl-shadow-float) outline-none [--canvas-popover-max-height:352px] ${panelClassName}`}>
-          {typeof children === 'function' ? children(() => dismiss(true)) : children}
+          className={`fixed z-50 max-w-[calc(100vw-1rem)] cursor-default overscroll-contain rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-1 text-(color:--cl-text) shadow-(--cl-shadow-float) outline-none ${panelClassName}`}>
+          <div ref={contentRef} className="flow-root">
+            {typeof children === 'function' ? children(() => dismiss(true)) : children}
+          </div>
         </div>, portalHost,
       )}
     </>

@@ -4,6 +4,7 @@ import { clampGroupHeight, clampGroupWidth, GROUP_BADGE_MAX_LENGTH, GROUP_HEADER
 import { useI18n } from '../lib/i18n';
 import type { StartCanvasDrag } from './CanvasNoteCard';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
+import { CanvasTooltip } from './CanvasTooltip';
 
 export const groupToneColors: Record<GroupTone, string> = {
   neutral: 'var(--cl-text-muted)', accent: 'var(--cl-accent)', success: 'var(--cl-success)', warning: 'var(--cl-warning)',
@@ -55,8 +56,8 @@ export function CanvasGroupFrame({ node, active, onActivate, onChange, onDrag, o
         <input value={node.title} aria-label={t('canvas.groupTitle')} placeholder={t('canvas.groupTitle')}
           onChange={(event) => onChange({ title: event.target.value })}
           className="w-40 min-w-16 rounded-(--cl-radius-control) bg-transparent px-1 py-0.5 text-(length:--cl-font-body) font-semibold text-(color:--cl-text) outline-none focus:bg-(--cl-surface-solid) focus-visible:ring-1 focus-visible:ring-(--cl-accent)" />
-        <CanvasPopover panelClassName="w-56" trigger={
-          <button type="button" title={t('canvas.groupBadge')} aria-label={t('canvas.groupBadge')}
+        <CanvasPopover panelClassName="w-56" tooltip={{ label: t('canvas.groupBadge') }} trigger={
+          <button type="button" aria-label={t('canvas.groupBadge')}
             className={`${canvasPillClass} h-5 max-w-28 shrink-0 text-(length:--cl-font-caption) ${badge === 'recommended' ? 'bg-(--cl-success)/10 text-(color:--cl-success-text)' : ''}`}>
             {badgeText ? <span className="truncate">{badgeText}</span> : <Tag aria-hidden="true" className="size-3" />}
             <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
@@ -80,11 +81,11 @@ export function CanvasGroupFrame({ node, active, onActivate, onChange, onDrag, o
           </>}
         </CanvasPopover>
         <div className={`flex shrink-0 items-center ${active ? '' : 'opacity-40 group-hover/frame:opacity-100 group-focus-within/frame:opacity-100'}`}>
-          <button type="button" className={action} title={t('canvas.fitGroup')} aria-label={t('canvas.fitGroup')} onClick={onFit}>
+          <CanvasTooltip label={t('canvas.fitGroup')}><button type="button" className={action} aria-label={t('canvas.fitGroup')} onClick={onFit}>
             <Scan aria-hidden="true" className="size-3.5" />
-          </button>
-          <CanvasPopover panelClassName="w-36" trigger={
-            <button type="button" className={action} title={t('canvas.groupTone')} aria-label={t('canvas.groupTone')}>
+          </button></CanvasTooltip>
+          <CanvasPopover panelClassName="w-36" tooltip={{ label: t('canvas.groupTone') }} trigger={
+            <button type="button" className={action} aria-label={t('canvas.groupTone')}>
               <Palette aria-hidden="true" className="size-3.5" />
             </button>
           }>
@@ -95,9 +96,9 @@ export function CanvasGroupFrame({ node, active, onActivate, onChange, onDrag, o
               {tone === option && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
             </button>)}
           </CanvasPopover>
-          <button type="button" className={`${action} hover:text-(color:--cl-danger-text)`} title={t('canvas.removeGroup')} aria-label={t('canvas.removeGroup')} onClick={onRemove}>
+          <CanvasTooltip label={t('canvas.removeGroup')}><button type="button" className={`${action} hover:text-(color:--cl-danger-text)`} aria-label={t('canvas.removeGroup')} onClick={onRemove}>
             <Trash2 aria-hidden="true" className="size-3.5" />
-          </button>
+          </button></CanvasTooltip>
         </div>
       </div>
       {handles.map(({ id, className }) => (

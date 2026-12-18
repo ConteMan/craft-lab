@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentType } from 'react';
+import type { ComponentType, DragEvent } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -17,6 +17,7 @@ import {
   Monitor,
   Moon,
   MousePointer2,
+  Pencil,
   Plus,
   RotateCcw,
   Scan,
@@ -24,6 +25,7 @@ import {
   Sliders,
   StickyNote,
   Sun,
+  Upload,
   X,
 } from 'lucide-react';
 import type {
@@ -39,8 +41,8 @@ import { annotationTagKeys, useI18n } from '../lib/i18n';
 import { getPresetsForKind, getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
 import {
-  ARTBOARD_HEADER_HEIGHT, DEFAULT_NOTE_HEIGHT, MIN_ZOOM, alignImageToArtboard, centerCameraOnWorldPoint, computeFitCamera, computeGroupFitRect, computePageBounds,
-  createNextArtboard, createNextGroup, createNextImage, createNextNote, createNextPage, imageRect, isRectInsideGroup, loadStudyCanvasLayout,
+  ARTBOARD_HEADER_HEIGHT, DEFAULT_NOTE_HEIGHT, IMAGE_HEADER_HEIGHT, MIN_ZOOM, alignImageToArtboard, centerCameraOnWorldPoint, computeFitCamera, computeGroupFitRect, computePageBounds,
+  clampImageWidth, createNextArtboard, createNextGroup, createNextImage, createNextNote, createNextPage, imageRect, isRectInsideGroup, loadStudyCanvasLayout,
   resolveViewLiveUrl, saveStudyCanvasLayout, zoomAtPoint,
   type ArtboardNode, type CanvasCamera, type CanvasGroupNode, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool,
 } from '../lib/canvasLayout';
@@ -51,13 +53,11 @@ import { CanvasMinimap } from './CanvasMinimap';
 import { CanvasNoteCard, type StartCanvasDrag } from './CanvasNoteCard';
 import { CanvasPageSwitcher } from './CanvasPageSwitcher';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
+import { CanvasTooltip } from './CanvasTooltip';
 import { SpecDocDrawer } from './SpecDocDrawer';
 import { BrandLogo } from './BrandLogo';
-
-interface ShotFile {
-  filename: string;
-  url: string;
-}
+import { StudyModal } from './StudyModal';
+import { importCanvasImage, isImageTransfer, type ShotFile } from '../lib/canvasImageFiles';
 
 interface SpecimenStageProps {
   study: LoadedStudy;
@@ -67,14 +67,16 @@ interface SpecimenStageProps {
 const initialCamera: CanvasCamera = { x: 0, y: 0, zoom: 1 };
 const shortcuts: Partial<Record<string, StageMode>> = { '1': 'interact', '2': 'spec', '3': 'annotate', '4': 'bench' };
 const modeTools = [
-  { id: 'annotate', label: 'stage.annotateTool', Icon: MessageSquarePlus },
-  { id: 'spec', label: 'stage.specTool', Icon: Layers },
-  { id: 'bench', label: 'stage.benchTool', Icon: Sliders },
+  { id: 'annotate', label: 'stage.annotateTool', hint: 'stage.annotateHint', shortcut: '3', Icon: MessageSquarePlus },
+  { id: 'spec', label: 'stage.specTool', hint: 'stage.specHint', shortcut: '2', Icon: Layers },
+  { id: 'bench', label: 'stage.benchTool', hint: 'stage.benchTitle', shortcut: '4', Icon: Sliders },
 ] as const;
 const topControl = 'inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-(--cl-radius-control) text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text) aria-pressed:bg-(--cl-accent-soft) aria-pressed:text-(color:--cl-accent-text) aria-expanded:bg-(--cl-hover)';
 const toolControl = `${topControl} w-6 max-[479px]:w-5 max-[359px]:w-[17px] sm:w-7`;
 const sideControl = `${topControl} w-6 max-[479px]:w-5 max-[379px]:w-[18px] max-[359px]:w-4 sm:w-7`;
 const menuHeading = 'px-2 pb-0.5 pt-1.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle)';
+const emptyAction = `${topControl} border border-(--cl-border) bg-(--cl-bg) px-2`;
+const textInput = 'input, textarea, select, [role="textbox"]';
 
 function zoomCanvasAtPoint(camera: CanvasCamera, nextZoom: number, x: number, y: number) {
   if (camera.zoom < MIN_ZOOM && nextZoom <= camera.zoom) return camera;
@@ -84,10 +86,11 @@ function zoomCanvasAtPoint(camera: CanvasCamera, nextZoom: number, x: number, y:
 export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const { t, locale, setLocale } = useI18n();
   const shell = useShellTheme();
-  const { manifest } = study;
+  const [manifest, setManifest] = useState(study.manifest);
+  const [editingStudy, setEditingStudy] = useState(false);
 
   const [SpecimenComp, setSpecimenComp] = useState<ComponentType<SpecimenProps> | null>(null);
-  const [status, setStatus] = useState<StudyStatus>(() => normalizeStatus(manifest.status));
+  const status = normalizeStatus(manifest.status);
   const [customStatusInput, setCustomStatusInput] = useState<string>('');
 
   const [mode, setMode] = useState<StageMode>('spec');
@@ -104,14 +107,19 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   const [shots, setShots] = useState<ShotFile[]>([]);
   const [referenceMenuOpen, setReferenceMenuOpen] = useState(false);
+  const [draggingImages, setDraggingImages] = useState(false);
+  const [imageImportFailed, setImageImportFailed] = useState(false);
+  const dragDepth = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const [layout, setLayout] = useState(() => loadStudyCanvasLayout(manifest));
   const { activePageId, pages } = layout;
   const page = pages.find((entry) => entry.id === activePageId) ?? pages[0];
   const { artboards, notes, groups, images, camera = initialCamera } = page;
-  const [activeArtboardId, setActiveArtboardId] = useState(artboards[0].id);
-  const activeArtboard = artboards.find((node) => node.id === activeArtboardId) ?? artboards[0];
-  const view = activeArtboard.viewId;
+  const [activeArtboardId, setActiveArtboardId] = useState<string | null>(artboards[0]?.id ?? null);
+  const activeArtboard = artboards.find((node) => node.id === activeArtboardId) ?? artboards[0] ?? null;
+  const view = activeArtboard?.viewId ?? manifest.views[0]?.id ?? '';
+  const emptyPage = !artboards.length && !notes.length && !groups.length && !images.length;
   const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
   const [measuredNoteHeights, setMeasuredNoteHeights] = useState<Record<string, number>>({});
   const [measuredImageHeights, setMeasuredImageHeights] = useState<Record<string, number>>({});
@@ -127,7 +135,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const gesturePointer = useRef<number | null>(null);
   const nodeDrag = useRef<{ pointerId: number; x: number; y: number; zoom: number; move: (dx: number, dy: number) => void } | null>(null);
   const panStart = useRef<{ pointerId: number; screenX: number; screenY: number; camera: CanvasCamera } | null>(null);
-  const followingBoard = useRef<{ id: string; viewId: string } | null>(null);
+  const followingBoard = useRef<{ id: string; viewId: string; fit?: boolean } | null>(null);
   const handActive = canvasTool === 'hand' || spacePressed;
 
   const bounds = computePageBounds(artboards, notes, groups, measuredHeights, measuredNoteHeights, images, measuredImageHeights);
@@ -151,10 +159,25 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   const fitAll = useCallback(() => {
     if (!viewportWidth || !viewportHeight) return;
-    const next = computeFitCamera({ minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY },
+    const next = emptyPage ? initialCamera : computeFitCamera({ minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY },
       viewportWidth, viewportHeight);
+    if (emptyPage && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      viewportRef.current?.animate([
+        { backgroundPosition: `${camera.x}px ${camera.y}px`, backgroundSize: `${Math.max(8, 20 * camera.zoom)}px` },
+        { backgroundPosition: '0px 0px', backgroundSize: '20px' },
+      ], { duration: 180, easing: 'ease-out' });
+    }
     updateCamera(() => next);
-  }, [minX, minY, maxX, maxY, viewportWidth, viewportHeight, updateCamera]);
+  }, [emptyPage, minX, minY, maxX, maxY, viewportWidth, viewportHeight, camera, updateCamera]);
+
+  function worldPoint(x = viewportWidth / 2, y = viewportHeight / 2) {
+    return { x: (x - camera.x) / camera.zoom, y: (y - camera.y) / camera.zoom };
+  }
+
+  function centeredPosition(width: number, height: number) {
+    const center = worldPoint();
+    return { x: center.x - width / 2, y: center.y - height / 2 };
+  }
 
   function centerArtboard(node: ArtboardNode, reset = false) {
     const height = measuredHeights[node.id] ?? node.height;
@@ -166,10 +189,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     updateCamera((current) => zoomCanvasAtPoint(current, current.zoom + delta, viewportWidth / 2, viewportHeight / 2));
   }
 
-  function activateArtboard(id: string) {
+  function resetZoom() {
+    if (activeArtboard) centerArtboard(activeArtboard, true);
+    else updateCamera((current) => zoomCanvasAtPoint(current, 1, viewportWidth / 2, viewportHeight / 2));
+  }
+
+  function activateArtboard(id: string | null) {
     setActiveNode(null);
     setFocusNoteId(null);
-    if (id === activeArtboard.id) return;
+    if (id === activeArtboard?.id) return;
     followingBoard.current = null;
     setActiveArtboardId(id);
     setSelectedAnnId(null);
@@ -191,27 +219,30 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setSelectedAnnId(null);
   }
 
-  function addArtboard(duplicate?: ArtboardNode) {
-    const node = createNextArtboard(artboards, manifest, { base: duplicate ?? activeArtboard, duplicate: Boolean(duplicate) });
+  function addArtboard(duplicate?: ArtboardNode, viewId?: string) {
+    const node = createNextArtboard(artboards, manifest, { base: duplicate ?? activeArtboard ?? undefined, duplicate: Boolean(duplicate), viewId });
     updatePage((current) => ({ ...current, artboards: [...current.artboards, node] }));
     activateArtboard(node.id);
-    centerArtboard(node);
+    if (artboards.length) centerArtboard(node);
+    else {
+      cameraUsed.current = true;
+      followingBoard.current = { id: node.id, viewId: node.viewId, fit: true };
+    }
   }
 
   function removeArtboard(id: string) {
-    if (artboards.length < 2) return;
     const index = artboards.findIndex((node) => node.id === id);
     const remaining = artboards.filter((node) => node.id !== id);
     updatePage((current) => ({ ...current, artboards: remaining }));
     setMeasuredHeights((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)));
-    if (activeArtboard.id === id) {
+    if (activeArtboard?.id === id) {
       const next = remaining[Math.min(index, remaining.length - 1)];
-      activateArtboard(next.id);
-      centerArtboard(next);
+      activateArtboard(next?.id ?? null);
+      if (next) centerArtboard(next);
     }
   }
 
-  function switchPage(next: CanvasPage, nextPages = pages) {
+  function switchPage(next: CanvasPage, changePages = (current: CanvasPage[]) => current) {
     if (next.id === activePageId) return;
     cameraUsed.current = Boolean(next.camera);
     followingBoard.current = null;
@@ -221,7 +252,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setBoardGesture(false);
     setIsPanning(false);
     setSpacePressed(false);
-    setActiveArtboardId(next.artboards[0].id);
+    setActiveArtboardId(next.artboards[0]?.id ?? null);
     setActiveNode(null);
     setFocusNoteId(null);
     setSelectedAnnId(null);
@@ -233,19 +264,20 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setMeasuredHeights({});
     setMeasuredNoteHeights({});
     setMeasuredImageHeights({});
-    setLayout({ version: 2, activePageId: next.id, pages: nextPages });
+    setLayout((current) => ({ ...current, activePageId: next.id, pages: changePages(current.pages) }));
   }
 
   function addPage(duplicate?: CanvasPage) {
-    const next = createNextPage(pages, manifest, { duplicate, defaultNamePrefix: t('canvas.pagePrefix') });
-    switchPage(next, [...pages, next]);
+    const next = createNextPage(pages, { duplicate, defaultNamePrefix: t('canvas.pagePrefix') });
+    switchPage(next, (current) => [...current, next]);
   }
 
   function removePage(id: string) {
     if (pages.length < 2) return;
     const remaining = pages.filter((entry) => entry.id !== id);
     if (id === activePageId) {
-      switchPage(remaining[Math.min(pages.findIndex((entry) => entry.id === id), remaining.length - 1)], remaining);
+      switchPage(remaining[Math.min(pages.findIndex((entry) => entry.id === id), remaining.length - 1)],
+        (current) => current.filter((entry) => entry.id !== id));
     } else {
       setLayout((current) => ({ ...current, pages: current.pages.filter((entry) => entry.id !== id) }));
     }
@@ -256,8 +288,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function addNote(source?: CanvasNoteNode) {
-    const placement = createNextNote(notes, artboards, activeArtboard, { defaultTitle: t('canvas.defaultNote') });
-    const node = source ? { ...source, id: placement.id, x: placement.x, y: source.y } : placement;
+    const placement = createNextNote(notes, artboards, activeArtboard ?? undefined, { defaultTitle: t('canvas.defaultNote') });
+    const node = source ? { ...source, id: placement.id, x: placement.x, y: source.y }
+      : activeArtboard ? placement : { ...placement, ...centeredPosition(placement.width, DEFAULT_NOTE_HEIGHT) };
     updatePage((current) => ({ ...current, notes: [...current.notes, node] }));
     setActiveNode({ kind: 'note', id: node.id });
     setFocusNoteId(node.id);
@@ -284,10 +317,17 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function addImage(shot: ShotFile, options?: { overlay?: boolean; duplicate?: CanvasImageNode }) {
-    const node = createNextImage(images, artboards, activeArtboard, shot, options);
+    const placement = createNextImage(images, artboards, activeArtboard ?? undefined, shot, options);
+    const node = activeArtboard || options?.duplicate ? placement
+      : { ...placement, ...centeredPosition(placement.width, imageRect(placement).height) };
     activateImage(node.id);
     setCanvasTool('select');
     followingBoard.current = null;
+    if (!activeArtboard && !options?.duplicate) {
+      cameraUsed.current = true;
+      updatePage((current) => ({ ...current, images: [...current.images, node] }));
+      return;
+    }
     cameraUsed.current = false;
     updatePage((current) => {
       const nextImages = [...current.images, node];
@@ -298,14 +338,91 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     });
   }
 
+  async function importImages(files: readonly File[], drop?: { x: number; y: number }) {
+    if (!files.length) return;
+    cameraUsed.current = true;
+    followingBoard.current = null;
+    setImageImportFailed(false);
+    const origin = drop ?? worldPoint();
+    let nextLeft: number | undefined = drop?.x;
+    for (const file of files) {
+      try {
+        const { shot, shots: updatedShots, width: naturalWidth, height } = await importCanvasImage(manifest.slug, file);
+        if (updatedShots) {
+          setShots((current) => Array.from(new Map([...current, ...updatedShots].map((entry) => [entry.url, entry])).values())
+            .sort((left, right) => left.filename.localeCompare(right.filename)));
+        }
+        const width = clampImageWidth(Math.min(naturalWidth, (viewportWidth - 64) / camera.zoom,
+          ((viewportHeight - 64) / camera.zoom - IMAGE_HEADER_HEIGHT) * naturalWidth / height));
+        const x = nextLeft ?? origin.x - width / 2;
+        const y = drop?.y ?? origin.y - (height * width / naturalWidth + IMAGE_HEADER_HEIGHT) / 2;
+        updatePage((current) => ({ ...current, images: [...current.images,
+          { ...createNextImage(current.images, [], undefined, shot), width, x, y }] }));
+        nextLeft = x + width + 24;
+      } catch {
+        setImageImportFailed(true);
+      }
+    }
+  }
+
+  function handleDragEnter(event: DragEvent<HTMLElement>) {
+    if (!isImageTransfer(event.dataTransfer)) return;
+    event.preventDefault();
+    dragDepth.current += 1;
+    setDraggingImages(true);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLElement>) {
+    if (!dragDepth.current && !isImageTransfer(event.dataTransfer)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+
+  function handleDragLeave() {
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (!dragDepth.current) setDraggingImages(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLElement>) {
+    const hasImages = isImageTransfer(event.dataTransfer);
+    dragDepth.current = 0;
+    setDraggingImages(false);
+    if (!hasImages) return;
+    event.preventDefault();
+    const { left, top } = event.currentTarget.getBoundingClientRect();
+    void importImages(Array.from(event.dataTransfer.files), worldPoint(event.clientX - left, event.clientY - top));
+  }
+
+  function handlePaste(event: ClipboardEvent) {
+    const target = event.target as HTMLElement | null;
+    if (editingStudy || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
+    const clipboard = event.clipboardData;
+    if (!clipboard) return;
+    const files = Array.from(clipboard.files).filter((file) => file.type.startsWith('image/'));
+    if (!files.length) {
+      for (const item of Array.from(clipboard.items)) {
+        if (item.kind !== 'file' || !item.type.startsWith('image/')) continue;
+        const file = item.getAsFile();
+        if (file) files.push(file);
+      }
+    }
+    if (!files.length) return;
+    event.preventDefault();
+    void importImages(files);
+  }
+
   function addGroup() {
     const image = activeNode?.kind === 'image' ? images.find((node) => node.id === activeNode.id) : undefined;
-    const node = createNextGroup(groups, artboards, activeArtboard, measuredHeights,
+    const placement = createNextGroup(groups, artboards, activeArtboard ?? undefined, measuredHeights,
       { defaultTitle: t('canvas.defaultGroup'), image, measuredImageHeights });
+    const node = activeArtboard || image ? placement
+      : { ...placement, ...centeredPosition(placement.width, placement.height) };
     updatePage((current) => ({ ...current, groups: [...current.groups, node] }));
     setActiveNode({ kind: 'group', id: node.id });
     setCanvasTool('select');
-    if (viewportWidth && viewportHeight) updateCamera(() => computeFitCamera(computePageBounds([], [], [node]), viewportWidth, viewportHeight));
+    if ((activeArtboard || image) && viewportWidth && viewportHeight) {
+      updateCamera(() => computeFitCamera(computePageBounds([], [], [node]), viewportWidth, viewportHeight));
+    }
   }
 
   function startBoardGesture(pointerId: number) {
@@ -364,11 +481,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function focusView(viewId: string) {
-    const node = activeArtboard.viewId === viewId ? activeArtboard : artboards.find((board) => board.viewId === viewId);
+    const node = activeArtboard?.viewId === viewId ? activeArtboard : artboards.find((board) => board.viewId === viewId);
     if (node) {
       activateArtboard(node.id);
       centerArtboard(node);
     } else if (manifest.views.some((entry) => entry.id === viewId)) {
+      if (!activeArtboard) { addArtboard(undefined, viewId); return; }
       changeArtboardView(activeArtboard, viewId);
       centerArtboard(activeArtboard);
       followingBoard.current = { id: activeArtboard.id, viewId };
@@ -387,15 +505,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setMeasuredImageHeights((current) => current[id] === height ? current : { ...current, [id]: height });
   }, []);
 
-  const activeHeight = measuredHeights[activeArtboard.id] ?? activeArtboard.height;
+  const activeHeight = activeArtboard ? measuredHeights[activeArtboard.id] ?? activeArtboard.height : 0;
   useLayoutEffect(() => {
     const following = followingBoard.current;
-    if (following?.id !== activeArtboard.id || following.viewId !== activeArtboard.viewId || !viewportWidth || !viewportHeight) return;
+    if (!activeArtboard || following?.id !== activeArtboard.id || following.viewId !== activeArtboard.viewId || !viewportWidth || !viewportHeight) return;
     updatePage((current) => {
-      const next = centerCameraOnWorldPoint(current.camera ?? initialCamera,
-        activeArtboard.x + activeArtboard.width / 2,
-        activeArtboard.y + (activeHeight + ARTBOARD_HEADER_HEIGHT) / 2,
-        viewportWidth, viewportHeight);
+      const next = following.fit
+        ? computeFitCamera(computePageBounds([activeArtboard], [], [], { [activeArtboard.id]: activeHeight }), viewportWidth, viewportHeight)
+        : centerCameraOnWorldPoint(current.camera ?? initialCamera, activeArtboard.x + activeArtboard.width / 2,
+          activeArtboard.y + (activeHeight + ARTBOARD_HEADER_HEIGHT) / 2, viewportWidth, viewportHeight);
       return { ...current, camera: next };
     });
   }, [activeArtboard, activeHeight, viewportWidth, viewportHeight, updatePage]);
@@ -412,10 +530,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   useLayoutEffect(() => {
     if (cameraUsed.current || !viewportWidth || !viewportHeight) return;
-    const next = computeFitCamera({ minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY },
+    const next = emptyPage ? initialCamera : computeFitCamera({ minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY },
       viewportWidth, viewportHeight);
     updatePage((current) => ({ ...current, camera: next }));
-  }, [minX, minY, maxX, maxY, viewportWidth, viewportHeight, updatePage]);
+  }, [emptyPage, minX, minY, maxX, maxY, viewportWidth, viewportHeight, updatePage]);
 
   useLayoutEffect(() => {
     if (!boardGesture && !isPanning) {
@@ -454,7 +572,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     fetch(`/api/studies/${manifest.slug}/shots`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.shots) setShots(data.shots);
+        if (data?.shots) setShots((current) => Array.from(new Map<string, ShotFile>(
+          [...data.shots, ...current].map((entry) => [entry.url, entry])).values()));
       })
       .catch(() => {});
   }, [manifest.slug]);
@@ -502,7 +621,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   function handleKeyDown(event: KeyboardEvent) {
     const target = event.target as Element | null;
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+    if (editingStudy || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
     if (event.key === 'Escape') {
       if (target?.closest?.('[data-canvas-note] input, [data-canvas-note] textarea, [data-canvas-group] input')) {
         (target as HTMLElement).blur();
@@ -533,7 +652,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     else if (key === 'n' && !event.repeat) addNote();
     else if (key === 'g' && !event.repeat) addGroup();
     else if (key === 'f') fitAll();
-    else if (key === '0') centerArtboard(activeArtboard, true);
+    else if (key === '0') resetZoom();
     else if (key === 'v') usePointerTool();
     else if (key === 'h') setCanvasTool('hand');
     else if (key === '+' || key === '=') zoomBy(0.1);
@@ -551,10 +670,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', blur);
+    window.addEventListener('paste', handlePaste);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', blur);
+      window.removeEventListener('paste', handlePaste);
     };
   });
 
@@ -634,7 +755,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const dotSpacing = Math.max(8, 20 * camera.zoom);
 
   const handleChangeStatus = async (next: StudyStatus) => {
-    setStatus(next);
+    setManifest((current) => ({ ...current, status: next }));
     await fetch(`/api/studies/${manifest.slug}/manifest`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -656,7 +777,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   const handleFocusCalloutFromDoc = (item: CalloutItem) => {
     setMode('spec');
-    focusView(item.views?.length && !item.views.includes(view) ? item.views[0] : view);
+    const targetView = item.views?.length && !item.views.includes(view) ? item.views[0] : view;
+    if (targetView) focusView(targetView);
     if (activeLayer !== 'all' && activeLayer !== item.layer) {
       setActiveLayer('all');
     }
@@ -740,19 +862,23 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       <header data-floating-ui="true"
         className="relative z-40 grid h-11 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center border-b border-(--cl-border) bg-(--cl-surface) px-1 sm:px-3">
         <div className="flex min-w-0 items-center gap-0.5 sm:gap-2">
-          <button type="button" onClick={onBack} title={t('stage.backGallery')} aria-label={t('stage.backGallery')}
+          <CanvasTooltip label={t('stage.backGallery')}><button type="button" onClick={onBack} aria-label={t('stage.backGallery')}
             className={`${topControl} px-0.5 sm:px-1.5`}>
             <ArrowLeft aria-hidden="true" className="size-3.5" />
-            <BrandLogo size={16} className="shrink-0" />
+            <BrandLogo size={16} className="shrink-0 max-[419px]:hidden" />
             <span className="hidden text-(length:--cl-font-body) xl:inline">{t('stage.backGallery')}</span>
-          </button>
+          </button></CanvasTooltip>
           <span aria-hidden="true" className="hidden text-(color:--cl-text-faint) sm:inline">/</span>
           <h1 title={manifest.title} className="min-w-0 truncate text-(length:--cl-font-body) font-semibold tracking-tight max-[359px]:sr-only">{manifest.title}</h1>
           {manifest.version && <span className="hidden shrink-0 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-faint) lg:inline">
             {/^[vV]/.test(manifest.version) ? manifest.version : `v${manifest.version}`}
           </span>}
-          <CanvasPopover panelClassName="w-76" trigger={
-            <button type="button" title={t('stage.statusSwitchTitle')} aria-label={t('stage.statusCurrent', { status: currentStatusMeta.label })}
+          <CanvasTooltip label={t('stage.editProject')}><button type="button" className={sideControl}
+            onClick={() => setEditingStudy(true)} aria-label={t('stage.editProject')}>
+            <Pencil aria-hidden="true" className="size-3.5" />
+          </button></CanvasTooltip>
+          <CanvasPopover panelClassName="w-76" tooltip={{ label: t('stage.statusSwitchTitle') }} trigger={
+            <button type="button" aria-label={t('stage.statusCurrent', { status: currentStatusMeta.label })}
               className={`${canvasPillClass} h-6 max-w-32 shrink-0 max-sm:px-1`}>
               <span className={`size-1.5 shrink-0 rounded-full ${currentStatusMeta.dot}`} />
               <span className="hidden truncate text-(length:--cl-font-caption) font-medium md:inline">{currentStatusMeta.label}</span>
@@ -804,32 +930,37 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
         <div role="group" aria-label={t('stage.canvasTools')}
           className="flex items-center gap-0.5 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-bg)/70 p-0.5 max-[399px]:gap-px max-[359px]:px-0">
-          <button type="button" className={toolControl} onClick={usePointerTool} aria-pressed={canvasTool === 'select' && mode !== 'annotate'}
-            title={t('stage.selectTool')} aria-label={t('stage.selectTool')}>
+          <CanvasTooltip label={t('stage.selectHint')} shortcut="V"><button type="button" className={toolControl} onClick={usePointerTool} aria-pressed={canvasTool === 'select' && mode !== 'annotate'}
+            aria-label={t('stage.selectTool')}>
             <MousePointer2 aria-hidden="true" className="size-3.5" />
-          </button>
-          <button type="button" className={toolControl} onClick={() => setCanvasTool('hand')} aria-pressed={canvasTool === 'hand'}
-            title={t('stage.handTool')} aria-label={t('stage.handTool')}>
+          </button></CanvasTooltip>
+          <CanvasTooltip label={t('stage.handHint')} shortcut="H"><button type="button" className={toolControl} onClick={() => setCanvasTool('hand')} aria-pressed={canvasTool === 'hand'}
+            aria-label={t('stage.handTool')}>
             <Hand aria-hidden="true" className="size-3.5" />
-          </button>
+          </button></CanvasTooltip>
           <span aria-hidden="true" className="h-3 w-px bg-(--cl-border-strong)" />
-          {modeTools.map(({ id, label, Icon }) => (
-            <button key={id} type="button" className={toolControl} onClick={() => changeMode(mode === id ? 'interact' : id)}
-              aria-pressed={mode === id} title={t(label)} aria-label={t(label)}>
+          {modeTools.map(({ id, label, hint, shortcut, Icon }) => (
+            <CanvasTooltip key={id} label={t(hint)} shortcut={shortcut}><button type="button" className={toolControl} onClick={() => changeMode(mode === id ? 'interact' : id)}
+              aria-pressed={mode === id} aria-label={t(label)}>
               <Icon aria-hidden="true" className="size-3.5" />
-            </button>
+            </button></CanvasTooltip>
           ))}
           <span aria-hidden="true" className="h-3 w-px bg-(--cl-border-strong)" />
-          <button type="button" className={toolControl} onClick={() => addArtboard()} title={t('stage.addArtboard')} aria-label={t('stage.addArtboard')}>
+          <CanvasTooltip label={t('stage.addArtboard')}><button type="button" className={toolControl} onClick={() => addArtboard()} aria-label={t('stage.addArtboard')}>
             <Plus aria-hidden="true" className="size-3.5" />
-          </button>
-          <CanvasPopover open={referenceMenuOpen} onOpenChange={setReferenceMenuOpen} align="center" panelClassName="canvas-reference-menu w-72" trigger={
-            <button type="button" className={toolControl} title={t('canvas.addImage')} aria-label={t('canvas.addImage')}>
+          </button></CanvasTooltip>
+          <CanvasPopover open={referenceMenuOpen} onOpenChange={setReferenceMenuOpen} align="center" panelClassName="canvas-reference-menu w-72"
+            tooltip={{ label: t('canvas.referenceImages'), shortcut: 'I' }} trigger={
+            <button type="button" className={toolControl} aria-label={t('canvas.addImage')}>
               <ImagePlus aria-hidden="true" className="size-3.5" />
             </button>
           }>
             {(close) => <>
               <div className={menuHeading}>{t('canvas.referenceImages')}</div>
+              <button type="button" data-menu-item className={`${menuItemClass} justify-start`}
+                onClick={() => { close(); fileInput.current?.click(); }}>
+                <Upload aria-hidden="true" className="size-3.5 shrink-0" />{t('canvas.uploadImage')}
+              </button>
               {shots.length === 0 ? <p className="px-2 py-2 text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text-subtle)">
                 {t('canvas.imageEmpty', { path: `studies/${manifest.slug}/shots/` })}
               </p> : shots.map((shot) => (
@@ -840,44 +971,46 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                     <img src={shot.url} alt="" draggable={false} className="h-9 w-12 shrink-0 rounded-(--cl-radius-control) bg-(--cl-bg) object-contain" />
                     <span className="mr-auto truncate">{shot.filename}</span>
                   </button>
-                  <button type="button" data-menu-item className={`${topControl} w-7`}
-                    title={t('canvas.overlayImage', { filename: shot.filename })} aria-label={t('canvas.overlayImage', { filename: shot.filename })}
+                  {activeArtboard && <CanvasTooltip label={t('canvas.overlayImage', { filename: shot.filename })}>
+                    <button type="button" data-menu-item className={`${topControl} w-7`}
+                      aria-label={t('canvas.overlayImage', { filename: shot.filename })}
                     onClick={() => { addImage(shot, { overlay: true }); close(); }}>
                     <Scan aria-hidden="true" className="size-3.5" />
-                  </button>
+                    </button>
+                  </CanvasTooltip>}
                 </div>
               ))}
             </>}
           </CanvasPopover>
-          <button type="button" className={toolControl} onClick={() => addNote()} title={t('canvas.addNote')} aria-label={t('canvas.addNote')}>
+          <CanvasTooltip label={t('canvas.addNoteHint')} shortcut="N"><button type="button" className={toolControl} onClick={() => addNote()} aria-label={t('canvas.addNote')}>
             <StickyNote aria-hidden="true" className="size-3.5" />
-          </button>
-          <button type="button" className={toolControl} onClick={addGroup} title={t('canvas.addGroup')} aria-label={t('canvas.addGroup')}>
+          </button></CanvasTooltip>
+          <CanvasTooltip label={t('canvas.addGroupHint')} shortcut="G"><button type="button" className={toolControl} onClick={addGroup} aria-label={t('canvas.addGroup')}>
             <Group aria-hidden="true" className="size-3.5" />
-          </button>
+          </button></CanvasTooltip>
         </div>
 
         <div className="flex min-w-0 items-center justify-end gap-px sm:gap-0.5">
-          <button type="button" onClick={() => setDocDrawerOpen((value) => !value)} aria-pressed={docDrawerOpen}
-            title={t('stage.docsOpenTitle')} aria-label={t('stage.docsOpenTitle')}
+          <CanvasTooltip label={t('stage.docsHint')} shortcut="D"><button type="button" onClick={() => setDocDrawerOpen((value) => !value)} aria-pressed={docDrawerOpen}
+            aria-label={t('stage.docsOpenTitle')}
             className={`${sideControl} lg:w-auto lg:px-1.5`}>
             <BookOpen aria-hidden="true" className="size-3.5" />
             <span className="hidden whitespace-nowrap text-(length:--cl-font-body) lg:inline">{t('stage.docsButton')}</span>
-          </button>
-          <button type="button" onClick={() => setDrawerOpen((value) => !value)} aria-pressed={drawerOpen}
-            title={t('stage.inboxPending', { count: pendingCount })} aria-label={t('stage.inboxPending', { count: pendingCount })}
+          </button></CanvasTooltip>
+          <CanvasTooltip label={t('stage.inboxPending', { count: pendingCount })}><button type="button" onClick={() => setDrawerOpen((value) => !value)} aria-pressed={drawerOpen}
+            aria-label={t('stage.inboxPending', { count: pendingCount })}
             className={`${sideControl} relative sm:w-auto sm:px-1.5`}>
             <Inbox aria-hidden="true" className="size-3.5" />
             <span aria-hidden="true" className={`absolute -right-0.5 top-0 min-w-2.5 rounded-full px-0.5 text-center font-mono text-[8px] leading-none sm:static sm:px-1 sm:text-(length:--cl-font-caption) sm:leading-tight ${pendingCount > 0
               ? 'bg-(--cl-accent-soft) text-(color:--cl-accent-text)' : 'bg-(--cl-bg) text-(color:--cl-text-subtle)'}`}>
               {pendingCount > 99 ? '99+' : pendingCount}
             </span>
-          </button>
-          <button type="button" className={sideControl} onClick={shell.cycleTheme} title={shellThemeLabel} aria-label={shellThemeLabel}>
+          </button></CanvasTooltip>
+          <CanvasTooltip label={shellThemeLabel}><button type="button" className={sideControl} onClick={shell.cycleTheme} aria-label={shellThemeLabel}>
             <ShellThemeIcon aria-hidden="true" className="size-3.5" />
-          </button>
-          <CanvasPopover align="right" panelClassName="w-56" trigger={
-            <button type="button" className={sideControl} title={t('stage.environment')} aria-label={t('stage.environment')}>
+          </button></CanvasTooltip>
+          <CanvasPopover align="right" panelClassName="w-56" tooltip={{ label: t('stage.environment') }} trigger={
+            <button type="button" className={sideControl} aria-label={t('stage.environment')}>
               <Settings2 aria-hidden="true" className="size-3.5" />
             </button>
           }>
@@ -911,6 +1044,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
       <main
         ref={viewportRef}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
         onPointerDownCapture={handleCanvasPointerDown}
         onPointerMove={(event) => { moveNodeDrag(event); movePan(event.pointerId, event.screenX, event.screenY); }}
         onPointerUp={(event) => {
@@ -924,7 +1061,21 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         style={{ backgroundPosition: `${camera.x}px ${camera.y}px`,
           backgroundSize: `${dotSpacing}px ${dotSpacing}px` }}
       >
+        <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(event) => {
+          void importImages(Array.from(event.currentTarget.files ?? []));
+          event.currentTarget.value = '';
+        }} />
         <div className="absolute inset-0 touch-none" aria-hidden="true" />
+        {emptyPage && <div className="pointer-events-none absolute inset-0 grid place-items-center p-4">
+          <div data-canvas-empty data-floating-ui="true" className="pointer-events-auto max-w-full rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) p-3 text-center text-(length:--cl-font-body) shadow-(--cl-shadow-float)">
+            <p className="mb-2 text-(color:--cl-text-subtle)">{t('canvas.emptyPage')}</p>
+            <div className="flex flex-wrap justify-center gap-1.5">
+              <button type="button" className={emptyAction} onClick={() => addArtboard()}><Plus aria-hidden="true" className="size-3.5" />{t('stage.addArtboard')}</button>
+              <button type="button" className={emptyAction} onClick={() => fileInput.current?.click()}><Upload aria-hidden="true" className="size-3.5" />{t('canvas.emptyUpload')}</button>
+              <button type="button" className={emptyAction} onClick={() => addNote()}><Plus aria-hidden="true" className="size-3.5" />{t('canvas.addNoteHint')}</button>
+            </div>
+          </div>
+        </div>}
         <div
           key={`world:${activePageId}`}
           data-canvas-world="true"
@@ -952,20 +1103,20 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               Specimen={SpecimenComp}
               specimenProps={{ theme, tokens, windowFocused }}
               mode={mode}
-              active={node.id === activeArtboard.id}
-              canRemove={artboards.length > 1}
+              active={node.id === activeArtboard?.id}
+              canRemove={true}
               inputSuspended={handActive || isPanning || boardGesture}
               showPins={mode === 'annotate' || drawerOpen}
               annotation={{
-                viewportRef, annotations, selectedId: node.id === activeArtboard.id ? selectedAnnId : null,
+                viewportRef, annotations, selectedId: node.id === activeArtboard?.id ? selectedAnnId : null,
                 onSelectId: (id) => { activateArtboard(node.id); setSelectedAnnId(id); },
                 onCreate: handleCreateAnnotation, onToggleStatus: handleToggleStatus, onDelete: handleDeleteAnnotation,
               }}
-              callout={mode === 'spec' && node.id === activeArtboard.id ? {
+              callout={mode === 'spec' && node.id === activeArtboard?.id ? {
                 callouts: visibleCallouts, activeId: hoverCalloutId, onHoverId: setHoverCalloutId,
                 onUpdateCallout: handleUpdateCallout,
               } : undefined}
-              frameInput={{ onWheel: handleWheel, onKeyDown: handleKeyDown, onKeyUp: handleKeyUp, onMiddlePan: handleFrameMiddlePan }}
+              frameInput={{ onWheel: handleWheel, onKeyDown: handleKeyDown, onKeyUp: handleKeyUp, onMiddlePan: handleFrameMiddlePan, onPaste: handlePaste }}
               onActivate={() => activateArtboard(node.id)}
               onChange={(patch) => updateArtboard(node.id, patch)}
               onViewChange={(viewId) => changeArtboardView(node, viewId)}
@@ -992,10 +1143,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             active={activeNode?.kind === 'image' && activeNode.id === node.id}
             onActivate={() => activateImage(node.id)} onChange={(patch) => updateImage(node.id, patch)}
             onDrag={startNodeDrag} onMeasure={measureImage}
-            onAlign={() => {
+            onAlign={activeArtboard ? () => {
               updateImage(node.id, { ...alignImageToArtboard(activeArtboard), opacity: (node.opacity ?? 1) === 1 ? 0.45 : node.opacity });
               centerArtboard(activeArtboard);
-            }}
+            } : undefined}
             onDuplicate={() => addImage(node, { duplicate: node })}
             onRemove={() => {
               updatePage((current) => ({ ...current, images: current.images.filter((entry) => entry.id !== node.id) }));
@@ -1007,9 +1158,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <CanvasPageSwitcher pages={pages} activePageId={activePageId} onAdd={addPage} onRemove={removePage}
             onSelect={(id) => { const next = pages.find((entry) => entry.id === id); if (next) switchPage(next); }}
             onRename={(id, name) => setLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === id ? { ...entry, name } : entry) }))} />
-          {mode === 'spec' && calloutLayers.length > 0 && (
-            <CanvasPopover panelClassName="w-52" trigger={
-              <button type="button" title={t('stage.layerFilter')} aria-label={t('stage.layerFilterCurrent', { layer: currentLayer.label, count: currentLayer.count })}
+          {activeArtboard && mode === 'spec' && calloutLayers.length > 0 && (
+            <CanvasPopover panelClassName="w-52" tooltip={{ label: t('stage.layerFilter') }} trigger={
+              <button type="button" aria-label={t('stage.layerFilterCurrent', { layer: currentLayer.label, count: currentLayer.count })}
                 className={`${canvasPillClass} h-6 max-w-48 text-(length:--cl-font-caption)`}>
                 <Layers aria-hidden="true" className="size-3 shrink-0" />
                 <span className="truncate">{currentLayer.label}</span>
@@ -1029,11 +1180,24 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           )}
         </div>
         <CanvasMinimap key={`minimap:${activePageId}`} artboards={artboards} notes={notes} groups={groups} images={images}
-          activeId={activeArtboard.id} measuredHeights={measuredHeights} measuredNoteHeights={measuredNoteHeights} measuredImageHeights={measuredImageHeights}
+          activeId={activeArtboard?.id ?? null} measuredHeights={measuredHeights} measuredNoteHeights={measuredNoteHeights} measuredImageHeights={measuredImageHeights}
           bounds={bounds} camera={camera} viewportWidth={viewportWidth} viewportHeight={viewportHeight}
           onNavigateWorld={(x, y) => updateCamera((current) => centerCameraOnWorldPoint(current, x, y, viewportWidth, viewportHeight))}
-          onZoom={zoomBy} onReset={() => centerArtboard(activeArtboard, true)} onFitAll={fitAll} />
+          onZoom={zoomBy} onReset={resetZoom} onFitAll={fitAll} />
+        {draggingImages && <div data-canvas-image-drop className="pointer-events-none absolute inset-2 z-30 grid place-items-center rounded-(--cl-radius-panel) border-2 border-dashed border-(--cl-accent) bg-(--cl-accent-soft)/30">
+          <span className="rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-surface-solid) px-3 py-1.5 text-(length:--cl-font-body) font-medium text-(color:--cl-text) shadow-(--cl-shadow-float)">{t('canvas.dropImages')}</span>
+        </div>}
+        {imageImportFailed && <div data-floating-ui="true" role="alert" className="absolute bottom-4 left-3 z-30 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-surface-solid) px-2 py-1 text-(length:--cl-font-caption) text-(color:--cl-danger-text) shadow-(--cl-shadow-float)">
+          {t('canvas.imageImportFailed')}
+          <CanvasTooltip label={t('app.close')} side="top"><button type="button" className={topControl} aria-label={t('app.close')} onClick={() => setImageImportFailed(false)}><X aria-hidden="true" className="size-3.5" /></button></CanvasTooltip>
+        </div>}
       </main>
+      {editingStudy && <StudyModal mode="edit" manifest={manifest} onClose={() => setEditingStudy(false)}
+        onComplete={(notice, updatedManifest) => {
+          setEditingStudy(false);
+          if (notice === 'gallery.deleted') onBack();
+          else if (updatedManifest) setManifest(updatedManifest);
+        }} />}
 
       {/* Left-side Combined Spec Doc & Design System Drawer */}
       <div className="[&>aside]:top-22">
@@ -1117,15 +1281,14 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 {t('stage.inboxCliHint')}
               </div>
             </div>
-            <button
+            <CanvasTooltip label={t('app.close')}><button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              title={t('app.close')}
               aria-label={t('app.close')}
               className="rounded-md p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
             >
               <X className="h-4 w-4" />
-            </button>
+            </button></CanvasTooltip>
           </div>
           <div className="flex-1 space-y-2 overflow-y-auto p-3">
             {annotations.length === 0 ? (
