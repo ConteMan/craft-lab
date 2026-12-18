@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  Download,
   Eye,
   EyeOff,
   FolderOpen,
@@ -136,8 +137,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const [referenceMenuOpen, setReferenceMenuOpen] = useState(false);
   const [draggingImages, setDraggingImages] = useState(false);
   const [imageImportFailed, setImageImportFailed] = useState(false);
+  const [canvasNotice, setCanvasNotice] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragDepth = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const canvasFileInput = useRef<HTMLInputElement>(null);
 
   const [layout, setLayout] = useState(() => restoreCanvas(study,
     parseCanvasDocument(loadLocalCanvasDraft(manifest.slug), manifest) ?? study.initialCanvas));
@@ -912,6 +916,71 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     await defaultStudyStorage.openDesign(manifest.designFile || manifest.slug);
   };
 
+  const showCanvasNotice = useCallback((tone: 'info' | 'error', text: string) => {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    setCanvasNotice({ tone, text });
+    noticeTimer.current = setTimeout(() => {
+      noticeTimer.current = null;
+      setCanvasNotice(null);
+    }, 2800);
+  }, []);
+
+  useEffect(() => () => {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+  }, []);
+
+  const handleSaveCanvasAs = () => {
+    const doc = toCanvasDocument(layout);
+    const date = new Date().toISOString().slice(0, 10);
+    const filename = `${manifest.slug}-canvas-${date}.json`;
+    const payload = {
+      format: 'craft-lab-canvas',
+      studySlug: manifest.slug,
+      exportedAt: new Date().toISOString(),
+      ...doc,
+    };
+    const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showCanvasNotice('info', t('canvas.documentSaved', { filename }));
+  };
+
+  const handleOpenCanvasFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      const doc = parseCanvasDocument(parsed, manifest);
+      if (!doc) {
+        showCanvasNotice('error', t('canvas.documentInvalid'));
+        return;
+      }
+      const restored = mergeCanvasDocumentWithCameras(doc, {});
+      const targetPage = restored.pages.find((entry) => entry.id === restored.activePageId) ?? restored.pages[0];
+      cameraUsed.current = false;
+      followingBoard.current = null;
+      lastPages.current = restored.pages;
+      lastContent.current = JSON.stringify(doc.pages);
+      setLayout(restored);
+      setActiveArtboardId(targetPage.artboards[0]?.id ?? null);
+      setActiveNode(null);
+      setFocusNoteId(null);
+      setSelectedAnnId(null);
+      saveLocalActivePage(manifest.slug, restored.activePageId);
+      const saved = await defaultStudyStorage.saveCanvas(manifest.slug, doc);
+      if (saved) clearLocalCanvasDraft(manifest.slug, doc);
+      else saveLocalCanvasDraft(manifest.slug, doc);
+      showCanvasNotice('info', t('canvas.documentLoaded', { count: doc.pages.length }));
+    } catch {
+      showCanvasNotice('error', t('canvas.documentInvalid'));
+    }
+  };
+
   const layerOptions = [
     { id: 'all', label: t('stage.allCallouts'), count: callouts.length }, ...calloutLayers,
   ];
@@ -1104,6 +1173,21 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 <FolderOpen aria-hidden="true" className="size-3.5" />
                 <span className="mr-auto">{t('stage.openDesign')}</span><span className="font-mono text-(color:--cl-text-subtle)">.pen</span>
               </button>
+              <div className="mt-1 border-t border-(--cl-border) pt-1">
+                <div className={menuHeading}>{t('canvas.documentSection')}</div>
+                <button type="button" data-menu-item className={menuItemClass}
+                  onClick={() => { handleSaveCanvasAs(); close(); }}>
+                  <Download aria-hidden="true" className="size-3.5" />
+                  <span className="mr-auto">{t('canvas.saveDocumentAs')}</span>
+                  <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
+                </button>
+                <button type="button" data-menu-item className={menuItemClass}
+                  onClick={() => { close(); canvasFileInput.current?.click(); }}>
+                  <Upload aria-hidden="true" className="size-3.5" />
+                  <span className="mr-auto">{t('canvas.openDocument')}</span>
+                  <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
+                </button>
+              </div>
             </>}
           </CanvasPopover>
         </div>
@@ -1130,6 +1214,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       >
         <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(event) => {
           void importImages(Array.from(event.currentTarget.files ?? []));
+          event.currentTarget.value = '';
+        }} />
+        <input ref={canvasFileInput} type="file" accept=".json,application/json" hidden onChange={(event) => {
+          void handleOpenCanvasFile(event.currentTarget.files?.[0]);
           event.currentTarget.value = '';
         }} />
         <div className="absolute inset-0 touch-none" aria-hidden="true" />
@@ -1398,6 +1486,20 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         </aside>
       )}
 
+      {canvasNotice && (
+        <div
+          role="status"
+          data-canvas-toast={canvasNotice.tone}
+          data-floating-ui="true"
+          className={`fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-(--cl-radius-window) border px-3 py-1.5 text-(length:--cl-font-body) shadow-(--cl-shadow-float) ${
+            canvasNotice.tone === 'error'
+              ? 'border-(--cl-danger)/40 bg-(--cl-surface-solid) text-(color:--cl-danger-text)'
+              : 'border-(--cl-border) bg-(--cl-surface-solid) text-(color:--cl-text)'
+          }`}
+        >
+          {canvasNotice.text}
+        </div>
+      )}
     </div>
   );
 }
