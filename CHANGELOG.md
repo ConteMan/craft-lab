@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+
+### Added
+
+- **多页画布与 v1 → v2 无损迁移（`CLB-5` Step 3）**：升级 `src/lib/canvasLayout.ts` 至 `version: 2` 多页模型（`pages[]` 各自独立保存画板、Note、Group 与相机状态），读取旧 `v1` 存储时自动无损迁入第一页；新增左上角轻浮多页胶囊 `src/components/CanvasPageSwitcher.tsx`，支持新建、切换、重命名、复制与删除画布页，并与拆解图层筛选胶囊并排不重叠。
+- **画布原生 Note 说明卡**：新增 `src/components/CanvasNoteCard.tsx`，支持顶栏快捷按钮或快捷键 `N` 在画布空白处放置说明卡并自动聚焦、原地编辑标题与自适应高度多行正文、4 档语义色调、自由拖拽、右边拉伸宽度、复制与删除，自然衔接文档型拆解（`CLB-1`）。
+- **Group 对比分组框（pen.dev / Artideck 思路）**：新增 `src/components/CanvasGroupFrame.tsx`，支持顶栏按钮或快捷键 `G` 智能框选相邻多画板建立空间对比关系，支持原地编辑主题、预设/自定义状态徽章（对比 / 推荐方案 / 待决策）、4 档色调、一键贴合内部元素、三向拉伸尺寸，**拖动分组框时联动平移框内全部画板与 Note**，删除分组仅移除框体而保留内容。
+- **Minimap 全元素映射**：升级 `src/components/CanvasMinimap.tsx`，按等比例同步绘制分组虚线框、Note 卡片、画板与当前视口框；同步补齐 `src/lib/i18n.tsx` 中英双语词条。
+
 ## [0.5.0] - 2026-12-17
 
 ### Added
