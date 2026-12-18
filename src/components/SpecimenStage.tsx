@@ -41,7 +41,7 @@ import { annotationTagKeys, useI18n } from '../lib/i18n';
 import { getPresetsForKind, getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
 import {
-  ARTBOARD_HEADER_HEIGHT, DEFAULT_NOTE_HEIGHT, IMAGE_HEADER_HEIGHT, MIN_ZOOM, alignImageToArtboard, centerCameraOnWorldPoint, computeFitCamera, computeGroupFitRect, computePageBounds,
+  DEFAULT_NOTE_HEIGHT, IMAGE_HEADER_HEIGHT, MIN_ZOOM, alignImageToArtboard, centerCameraOnWorldPoint, computeFitCamera, computeGroupFitRect, computePageBounds,
   clampImageWidth, createNextArtboard, createNextGroup, createNextImage, createNextNote, createNextPage, imageRect, isRectInsideGroup, loadStudyCanvasLayout,
   resolveViewLiveUrl, saveStudyCanvasLayout, zoomAtPoint,
   type ArtboardNode, type CanvasCamera, type CanvasGroupNode, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool,
@@ -182,7 +182,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   function centerArtboard(node: ArtboardNode, reset = false) {
     const height = measuredHeights[node.id] ?? node.height;
     updateCamera((current) => centerCameraOnWorldPoint(reset ? { ...current, zoom: 1 } : current,
-      node.x + node.width / 2, node.y + (height + ARTBOARD_HEADER_HEIGHT) / 2, viewportWidth, viewportHeight));
+      node.x + node.width / 2, node.y + height / 2, viewportWidth, viewportHeight));
   }
 
   function zoomBy(delta: number) {
@@ -353,9 +353,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             .sort((left, right) => left.filename.localeCompare(right.filename)));
         }
         const width = clampImageWidth(Math.min(naturalWidth, (viewportWidth - 64) / camera.zoom,
-          ((viewportHeight - 64) / camera.zoom - IMAGE_HEADER_HEIGHT) * naturalWidth / height));
+          ((viewportHeight - 64 - IMAGE_HEADER_HEIGHT) / camera.zoom) * naturalWidth / height));
         const x = nextLeft ?? origin.x - width / 2;
-        const y = drop?.y ?? origin.y - (height * width / naturalWidth + IMAGE_HEADER_HEIGHT) / 2;
+        const y = drop?.y ?? origin.y - height * width / naturalWidth / 2;
         updatePage((current) => ({ ...current, images: [...current.images,
           { ...createNextImage(current.images, [], undefined, shot), width, x, y }] }));
         nextLeft = x + width + 24;
@@ -462,7 +462,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   function startGroupMove(event: Parameters<StartCanvasDrag>[0], group: CanvasGroupNode) {
     const memberBoards = new Map(artboards.filter((node) => isRectInsideGroup({ ...node,
-      height: (measuredHeights[node.id] ?? node.height) + ARTBOARD_HEADER_HEIGHT }, group)).map((node) => [node.id, node]));
+      height: measuredHeights[node.id] ?? node.height }, group)).map((node) => [node.id, node]));
     const memberNotes = new Map(notes.filter((node) => isRectInsideGroup({ ...node,
       height: measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT }, group)).map((node) => [node.id, node]));
     const memberImages = new Map(images.filter((node) => isRectInsideGroup(imageRect(node, measuredImageHeights), group)).map((node) => [node.id, node]));
@@ -513,7 +513,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       const next = following.fit
         ? computeFitCamera(computePageBounds([activeArtboard], [], [], { [activeArtboard.id]: activeHeight }), viewportWidth, viewportHeight)
         : centerCameraOnWorldPoint(current.camera ?? initialCamera, activeArtboard.x + activeArtboard.width / 2,
-          activeArtboard.y + (activeHeight + ARTBOARD_HEADER_HEIGHT) / 2, viewportWidth, viewportHeight);
+          activeArtboard.y + activeHeight / 2, viewportWidth, viewportHeight);
       return { ...current, camera: next };
     });
   }, [activeArtboard, activeHeight, viewportWidth, viewportHeight, updatePage]);
@@ -1082,7 +1082,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           className="absolute left-0 top-0 origin-top-left"
           style={{ transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})` }}
         >
-          {groups.map((node) => <CanvasGroupFrame key={node.id} node={node}
+          {groups.map((node) => <CanvasGroupFrame key={node.id} node={node} zoom={camera.zoom}
             active={activeNode?.kind === 'group' && activeNode.id === node.id}
             onActivate={() => { setActiveNode({ kind: 'group', id: node.id }); setFocusNoteId(null); }}
             onChange={(patch) => updateGroup(node.id, patch)} onDrag={startNodeDrag} onMove={(event) => startGroupMove(event, node)}
@@ -1127,7 +1127,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               onRemove={() => removeArtboard(node.id)}
             />
           ))}
-          {notes.map((node) => <CanvasNoteCard key={node.id} node={node}
+          {notes.map((node) => <CanvasNoteCard key={node.id} node={node} zoom={camera.zoom}
             active={activeNode?.kind === 'note' && activeNode.id === node.id} autoFocus={focusNoteId === node.id}
             onActivate={() => {
               setActiveNode({ kind: 'note', id: node.id });
@@ -1139,7 +1139,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               setActiveNode(null);
               setFocusNoteId(null);
             }} />)}
-          {images.map((node) => <CanvasImageCard key={node.id} node={node}
+          {images.map((node) => <CanvasImageCard key={node.id} node={node} zoom={camera.zoom}
             active={activeNode?.kind === 'image' && activeNode.id === node.id}
             onActivate={() => activateImage(node.id)} onChange={(patch) => updateImage(node.id, patch)}
             onDrag={startNodeDrag} onMeasure={measureImage}

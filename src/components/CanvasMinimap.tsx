@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { Maximize, Minus, Plus } from 'lucide-react';
-import { ARTBOARD_HEADER_HEIGHT, DEFAULT_NOTE_HEIGHT, imageRect, type ArtboardNode, type CanvasCamera,
+import { DEFAULT_NOTE_HEIGHT, imageRect, type ArtboardNode, type CanvasCamera,
   type CanvasGroupNode, type CanvasImageNode, type CanvasNoteNode, type WorldBounds } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import { groupToneColors } from './CanvasGroupFrame';
@@ -105,7 +105,7 @@ export function CanvasMinimap({
             className={`pointer-events-none absolute rounded-[2px] border ${node.id === activeId
               ? 'border-(--cl-accent)/70 bg-(--cl-accent-soft)'
               : 'border-(--cl-border-strong) bg-(--cl-hover)'}`}
-            style={mapRect(node.x, node.y, node.width, ARTBOARD_HEADER_HEIGHT + (measuredHeights[node.id] ?? node.height))}
+            style={mapRect(node.x, node.y, node.width, measuredHeights[node.id] ?? node.height)}
           />
         ))}
         {notes.map((node) => (

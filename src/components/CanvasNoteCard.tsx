@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type PointerEvent } from 'react';
 import { Copy, GripHorizontal, Trash2 } from 'lucide-react';
-import { clampNoteWidth, DEFAULT_NOTE_HEIGHT, NOTE_TONES, type CanvasNoteNode, type NoteTone } from '../lib/canvasLayout';
+import { clampNoteWidth, DEFAULT_NOTE_HEIGHT, NOTE_TONES, resizeHandleStyle, type CanvasNoteNode, type NoteTone } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import { CanvasTooltip } from './CanvasTooltip';
 
@@ -12,6 +12,7 @@ export const noteToneColors: Record<NoteTone, string> = {
 
 interface CanvasNoteCardProps {
   node: CanvasNoteNode;
+  zoom: number;
   active: boolean;
   autoFocus: boolean;
   onActivate: () => void;
@@ -25,7 +26,7 @@ interface CanvasNoteCardProps {
 const action = 'grid size-6 place-items-center rounded-(--cl-radius-control) hover:bg-(--cl-hover)';
 const textField = 'block w-full min-w-0 rounded-(--cl-radius-control) bg-transparent px-1.5 outline-none focus:bg-(--cl-hover) focus-visible:ring-1 focus-visible:ring-(--cl-accent) placeholder:text-(color:--cl-text-muted)';
 
-export function CanvasNoteCard({ node, active, autoFocus, onActivate, onChange, onMeasure, onDrag, onDuplicate, onRemove }: CanvasNoteCardProps) {
+export function CanvasNoteCard({ node, zoom, active, autoFocus, onActivate, onChange, onMeasure, onDrag, onDuplicate, onRemove }: CanvasNoteCardProps) {
   const { t } = useI18n();
   const cardRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -89,7 +90,7 @@ export function CanvasNoteCard({ node, active, autoFocus, onActivate, onChange, 
       <textarea ref={bodyRef} rows={2} className={`${textField} mt-0.5 resize-none overflow-hidden text-(length:--cl-font-body) leading-relaxed`}
         aria-label={t('canvas.noteBody')} placeholder={t('canvas.noteBody')} value={node.body}
         onChange={(event) => onChange({ body: event.target.value })} />
-      <div data-canvas-note-resize className="absolute inset-y-1 -right-1 w-2 touch-none cursor-ew-resize" title={t('canvas.resizeNote')}
+      <div data-canvas-note-resize className="absolute inset-y-1 touch-none cursor-ew-resize" title={t('canvas.resizeNote')} style={resizeHandleStyle('width', zoom)}
         onPointerDown={(event) => onDrag(event, (dx) => onChange({ width: clampNoteWidth(node.width + dx) }))} />
     </article>
   );

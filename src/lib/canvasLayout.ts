@@ -94,20 +94,20 @@ export const MIN_ARTBOARD_WIDTH = 320;
 export const MAX_ARTBOARD_WIDTH = 2400;
 export const MIN_ARTBOARD_HEIGHT = 320;
 export const MAX_ARTBOARD_HEIGHT = 4800;
-export const ARTBOARD_HEADER_HEIGHT = 36;
+export const ARTBOARD_HEADER_HEIGHT = 32;
 export const MIN_NOTE_WIDTH = 220;
 export const MAX_NOTE_WIDTH = 640;
 export const DEFAULT_NOTE_WIDTH = 280;
 export const DEFAULT_NOTE_HEIGHT = 104;
 export const MIN_IMAGE_WIDTH = 200;
 export const MAX_IMAGE_WIDTH = 2400;
-export const IMAGE_HEADER_HEIGHT = 32;
+export const IMAGE_HEADER_HEIGHT = 30;
 export const DEFAULT_IMAGE_HEIGHT = 640;
 export const MIN_GROUP_WIDTH = 320;
 export const MAX_GROUP_WIDTH = 4800;
 export const MIN_GROUP_HEIGHT = 240;
 export const MAX_GROUP_HEIGHT = 4800;
-export const GROUP_HEADER_HEIGHT = 32;
+export const GROUP_HEADER_HEIGHT = 30;
 export const GROUP_BADGE_MAX_LENGTH = 24;
 export const NOTE_TONES: readonly NoteTone[] = ['neutral', 'accent', 'warm', 'mint'];
 export const GROUP_TONES: readonly GroupTone[] = ['neutral', 'accent', 'success', 'warning'];
@@ -275,7 +275,7 @@ function normalizeArtboard(node: ArtboardNode, manifest: StudyManifest): Artboar
   return { ...normalized, heightAuto: !resolveViewLiveUrl(manifest, viewId), fullPageHeight: false };
 }
 
-function readPage(value: unknown, manifest: StudyManifest): CanvasPage | undefined {
+function readPage(value: unknown, manifest: StudyManifest, legacyCoordinates: boolean): CanvasPage | undefined {
   if (!isRecord(value) || !isId(value.id) || !isId(value.name) ||
       !Array.isArray(value.artboards) || !value.artboards.every(isArtboard) || !uniqueIds(value.artboards) ||
       !Array.isArray(value.notes) || !value.notes.every(isNote) || !uniqueIds(value.notes) ||
@@ -284,10 +284,10 @@ function readPage(value: unknown, manifest: StudyManifest): CanvasPage | undefin
       (value.camera !== undefined && !isCamera(value.camera))) return;
   return {
     id: value.id, name: value.name, ...(value.camera && { camera: value.camera }),
-    artboards: value.artboards.map((node) => normalizeArtboard(node, manifest)),
+    artboards: value.artboards.map((node) => normalizeArtboard({ ...node, y: node.y + (legacyCoordinates ? 36 : 0) }, manifest)),
     notes: value.notes.map((node) => ({ ...node, width: clampNoteWidth(node.width) })),
     groups: value.groups.map((node) => ({ ...node, width: clampGroupWidth(node.width), height: clampGroupHeight(node.height) })),
-    images: (value.images ?? []).map((node) => ({ ...node, width: clampImageWidth(node.width),
+    images: (value.images ?? []).map((node) => ({ ...node, y: node.y + (legacyCoordinates ? 32 : 0), width: clampImageWidth(node.width),
       opacity: clampImageOpacity(node.opacity ?? 1), blendMode: node.blendMode ?? 'normal' })),
   };
 }
@@ -302,7 +302,7 @@ export function loadStudyCanvasLayout(manifest: StudyManifest): StudyCanvasLayou
       if (!isRecord(saved) || saved.version !== 2 || !Array.isArray(saved.pages)) return fallback;
       const pages: CanvasPage[] = [];
       for (const item of saved.pages) {
-        const parsed = readPage(item, manifest);
+        const parsed = readPage(item, manifest, saved.coordinateSpace !== 'content');
         if (!parsed) return fallback;
         pages.push(parsed);
       }
@@ -318,7 +318,7 @@ export function loadStudyCanvasLayout(manifest: StudyManifest): StudyCanvasLayou
     const artboards = legacy.artboards.filter(isArtboard).flatMap((node) => {
       if (seen.has(node.id)) return [];
       seen.add(node.id);
-      const normalized = normalizeArtboard(node, manifest);
+      const normalized = normalizeArtboard({ ...node, y: node.y + 36 }, manifest);
       return [normalized.heightAuto === undefined ? { ...normalized, heightAuto: !resolveViewLiveUrl(manifest, normalized.viewId) } : normalized];
     });
     if (!artboards.length) return fallback;
@@ -331,7 +331,7 @@ export function loadStudyCanvasLayout(manifest: StudyManifest): StudyCanvasLayou
 
 export function saveStudyCanvasLayout(slug: string, layout: StudyCanvasLayout) {
   try {
-    globalThis.localStorage.setItem(getCanvasStorageKeyV2(slug), JSON.stringify(layout));
+    globalThis.localStorage.setItem(getCanvasStorageKeyV2(slug), JSON.stringify({ ...layout, coordinateSpace: 'content' }));
   } catch {
     return;
   }
@@ -362,7 +362,7 @@ export function createNextArtboard(
 type Heights = Readonly<Record<string, number>>;
 
 function artboardRect(node: ArtboardNode, heights?: Heights): CanvasRect {
-  return { ...node, height: ARTBOARD_HEADER_HEIGHT + (heights?.[node.id] ?? node.height) };
+  return { ...node, height: heights?.[node.id] ?? node.height };
 }
 
 function noteRect(node: CanvasNoteNode, heights?: Heights): CanvasRect {
@@ -370,7 +370,7 @@ function noteRect(node: CanvasNoteNode, heights?: Heights): CanvasRect {
 }
 
 export function imageRect(node: CanvasImageNode, heights?: Heights): CanvasRect {
-  return { ...node, height: IMAGE_HEADER_HEIGHT + (heights?.[node.id] ?? DEFAULT_IMAGE_HEIGHT) };
+  return { ...node, height: heights?.[node.id] ?? DEFAULT_IMAGE_HEIGHT };
 }
 
 function computeBounds(rects: readonly CanvasRect[]): WorldBounds {
@@ -403,7 +403,7 @@ export function createNextNote(
 }
 
 export function alignImageToArtboard(artboard: ArtboardNode) {
-  return { x: artboard.x, y: artboard.y + ARTBOARD_HEADER_HEIGHT - IMAGE_HEADER_HEIGHT, width: artboard.width };
+  return { x: artboard.x, y: artboard.y, width: artboard.width };
 }
 
 export function createNextImage(
@@ -422,9 +422,9 @@ export function createNextImage(
   return { ...shot, id, x, y, width, opacity: 1, blendMode: 'normal' };
 }
 
-function paddedGroupRect(bounds: WorldBounds, padding: number, headerHeight = 0): CanvasRect {
-  return { x: bounds.minX - padding, y: bounds.minY - padding - headerHeight,
-    width: clampGroupWidth(bounds.width + padding * 2), height: clampGroupHeight(bounds.height + padding * 2 + headerHeight) };
+function paddedGroupRect(bounds: WorldBounds, padding: number): CanvasRect {
+  return { x: bounds.minX - padding, y: bounds.minY - padding,
+    width: clampGroupWidth(bounds.width + padding * 2), height: clampGroupHeight(bounds.height + padding * 2) };
 }
 
 export function createNextGroup(
@@ -441,18 +441,18 @@ export function createNextGroup(
   let bounds = computeArtboardsBounds(boards, measuredHeights);
   for (const node of nearby) {
     const candidate = computeArtboardsBounds([...boards, node], measuredHeights);
-    if (candidate.width + 80 > MAX_GROUP_WIDTH || candidate.height + 80 + GROUP_HEADER_HEIGHT > MAX_GROUP_HEIGHT) continue;
+    if (candidate.width + 80 > MAX_GROUP_WIDTH || candidate.height + 80 > MAX_GROUP_HEIGHT) continue;
     boards.push(node);
     bounds = candidate;
     if (boards.length === 3) break;
   }
   const imageBounds = options?.image && computeBounds([...boards.map((node) => artboardRect(node, measuredHeights)),
     imageRect(options.image, options.measuredImageHeights)]);
-  if (imageBounds && imageBounds.width + 80 <= MAX_GROUP_WIDTH && imageBounds.height + 80 + GROUP_HEADER_HEIGHT <= MAX_GROUP_HEIGHT) {
+  if (imageBounds && imageBounds.width + 80 <= MAX_GROUP_WIDTH && imageBounds.height + 80 <= MAX_GROUP_HEIGHT) {
     bounds = imageBounds;
   } else if (anchor && boards.length === 1) bounds.width = anchor.width * 2 + 72;
   return { id: nextId('group', existingGroups), title: options?.defaultTitle ?? 'Comparison group',
-    ...paddedGroupRect(bounds, 40, GROUP_HEADER_HEIGHT) };
+    ...paddedGroupRect(bounds, 40) };
 }
 
 export function isRectInsideGroup(rect: CanvasRect, group: CanvasGroupNode): boolean {
@@ -481,12 +481,28 @@ export function computePageBounds(
     ...notes.map((node) => noteRect(node, measuredNoteHeights)), ...images.map((node) => imageRect(node, measuredImageHeights)), ...groups]);
 }
 
-export function computeFitCamera(bounds: WorldBounds, viewportW: number, viewportH: number, padding = 56): CanvasCamera {
-  const availableWidth = Math.max(1, viewportW - 2 * Math.min(padding, viewportW / 4));
-  const availableHeight = Math.max(1, viewportH - 2 * Math.min(padding, viewportH / 4));
+type FitPadding = { top: number; right: number; bottom: number; left: number };
+
+export function computeFitCamera(bounds: WorldBounds, viewportW: number, viewportH: number,
+  padding: number | FitPadding = { top: 88, right: 56, bottom: 56, left: 56 }): CanvasCamera {
+  const sides = typeof padding === 'number' ? { top: padding, right: padding, bottom: padding, left: padding } : padding;
+  const left = Math.min(sides.left, viewportW / 4);
+  const right = Math.min(sides.right, viewportW / 4);
+  const top = Math.min(sides.top, viewportH / 2);
+  const bottom = Math.min(sides.bottom, viewportH / 4);
+  const availableWidth = Math.max(1, viewportW - left - right);
+  const availableHeight = Math.max(1, viewportH - top - bottom);
   const zoom = Math.min(1, availableWidth / Math.max(1, bounds.width), availableHeight / Math.max(1, bounds.height));
-  return centerCameraOnWorldPoint({ x: 0, y: 0, zoom },
-    bounds.minX + bounds.width / 2, bounds.minY + bounds.height / 2, viewportW, viewportH);
+  return { x: left + (availableWidth - bounds.width * zoom) / 2 - bounds.minX * zoom,
+    y: top + (availableHeight - bounds.height * zoom) / 2 - bounds.minY * zoom, zoom };
+}
+
+export function resizeHandleStyle(kind: 'width' | 'height' | 'both', zoom: number) {
+  const edge = Math.max(8, Math.round(10 / zoom));
+  const corner = Math.max(12, Math.round(14 / zoom));
+  if (kind === 'width') return { width: edge, right: -edge / 2 };
+  if (kind === 'height') return { height: edge, bottom: -edge / 2 };
+  return { width: corner, height: corner, right: -corner / 2, bottom: -corner / 2 };
 }
 
 export function zoomAtPoint(camera: CanvasCamera, nextZoom: number, vpX: number, vpY: number): CanvasCamera {
