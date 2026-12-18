@@ -11,9 +11,11 @@ import {
   FolderOpen,
   Group,
   Hand,
+  Image as ImageIcon,
   ImagePlus,
   Inbox,
   Layers,
+  MapPin,
   MessageSquarePlus,
   Monitor,
   Moon,
@@ -30,14 +32,15 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AnnotationAnchor,
   AnnotationItem,
-  AnnotationTag,
   CalloutItem,
   LoadedStudy,
   SpecimenProps,
   StageMode,
   StudyStatus,
 } from '../types';
+import { clampAnnotationPercent, getAnnotationAnchor } from '../lib/annotations';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
 import { getPresetsForKind, getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
@@ -48,6 +51,7 @@ import {
   type ArtboardNode, type CanvasCamera, type CanvasDocument, type CanvasGroupNode, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool, type StudyCanvasLayout,
 } from '../lib/canvasLayout';
 import { ArtboardCard } from './ArtboardCard';
+import { CanvasAnnotationDraftPin, CanvasAnnotationPin, CanvasAnnotationPopover } from './CanvasAnnotationPopover';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
 import { CanvasImageCard } from './CanvasImageCard';
 import { CanvasMinimap } from './CanvasMinimap';
@@ -59,7 +63,7 @@ import { SpecDocDrawer } from './SpecDocDrawer';
 import { BrandLogo } from './BrandLogo';
 import { StudyModal } from './StudyModal';
 import { isImageTransfer, type ShotFile } from '../lib/canvasImageFiles';
-import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveLocalCanvasDraft } from '../lib/storageAdapter';
+import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveLocalCanvasDraft, type AnnotationPayload } from '../lib/storageAdapter';
 
 interface SpecimenStageProps {
   study: LoadedStudy;
@@ -79,6 +83,12 @@ const sideControl = `${topControl} w-6 max-[479px]:w-5 max-[379px]:w-[18px] max-
 const menuHeading = 'px-2 pb-0.5 pt-1.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle)';
 const emptyAction = `${topControl} border border-(--cl-border) bg-(--cl-bg) px-2`;
 const textInput = 'input, textarea, select, [role="textbox"]';
+const annotationBackgroundExclusions = '[data-artboard], [data-canvas-image], [data-canvas-note], [data-canvas-group], [data-annotation-ui], header, button, input, textarea';
+const annotationClickDistance = 5;
+
+type CanvasAnchor = Exclude<AnnotationAnchor, { kind: 'dom' }>;
+type ImageAnchor = Extract<CanvasAnchor, { kind: 'node' }>;
+type CanvasAnnotation = { item: AnnotationItem; anchor: CanvasAnchor; number: number };
 
 function zoomCanvasAtPoint(camera: CanvasCamera, nextZoom: number, x: number, y: number) {
   if (camera.zoom < MIN_ZOOM && nextZoom <= camera.zoom) return camera;
@@ -130,6 +140,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const [callouts, setCallouts] = useState<CalloutItem[]>(study.callouts);
   const [annotations, setAnnotations] = useState<AnnotationItem[]>(study.initialAnnotations);
   const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null);
+  const [draftAnchor, setDraftAnchor] = useState<CanvasAnchor | null>(null);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [docDrawerOpen, setDocDrawerOpen] = useState<boolean>(false);
 
@@ -174,8 +185,20 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const gesturePointer = useRef<number | null>(null);
   const nodeDrag = useRef<{ pointerId: number; x: number; y: number; zoom: number; move: (dx: number, dy: number) => void } | null>(null);
   const panStart = useRef<{ pointerId: number; screenX: number; screenY: number; camera: CanvasCamera } | null>(null);
+  const annotationPress = useRef<{ pointerId: number; x: number; y: number; screenX: number; screenY: number; image: HTMLImageElement | null; moved: boolean } | null>(null);
+  const annotationPin = useRef<HTMLElement | null>(null);
+  const bindAnnotationPin = useCallback((element: HTMLElement | null) => { annotationPin.current = element; }, []);
   const followingBoard = useRef<{ id: string; viewId: string; fit?: boolean } | null>(null);
+  const followingImagePin = useRef<ImageAnchor | null>(null);
   const handActive = canvasTool === 'hand' || spacePressed;
+  const annotatingCanvas = mode === 'annotate' && !handActive && !isPanning && !boardGesture;
+  const showPins = mode === 'annotate' || drawerOpen;
+  const pageAnnotations = useMemo(() => annotations.flatMap<CanvasAnnotation>((item, index) => {
+    const anchor = getAnnotationAnchor(item);
+    return anchor.kind !== 'dom' && anchor.pageId === page.id ? [{ item, anchor, number: index + 1 }] : [];
+  }), [annotations, page.id]);
+  const selectedCanvasAnnotation = showPins ? pageAnnotations.find(({ item, anchor }) => item.id === selectedAnnId &&
+    (anchor.kind === 'canvas' || images.some((node) => node.id === anchor.nodeId))) : undefined;
 
   const bounds = computePageBounds(artboards, notes, groups, measuredHeights, measuredNoteHeights, images, measuredImageHeights);
   const { minX, minY, maxX, maxY } = bounds;
@@ -193,6 +216,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const updateCamera = useCallback((change: (current: CanvasCamera) => CanvasCamera) => {
     cameraUsed.current = true;
     followingBoard.current = null;
+    followingImagePin.current = null;
     updatePage((current) => ({ ...current, camera: change(current.camera ?? initialCamera) }));
   }, [updatePage]);
 
@@ -285,9 +309,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (next.id === activePageId) return;
     cameraUsed.current = Boolean(next.camera);
     followingBoard.current = null;
+    followingImagePin.current = null;
     nodeDrag.current = null;
     gesturePointer.current = null;
     panStart.current = null;
+    annotationPress.current = null;
     setBoardGesture(false);
     setIsPanning(false);
     setSpacePressed(false);
@@ -295,6 +321,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setActiveNode(null);
     setFocusNoteId(null);
     setSelectedAnnId(null);
+    setDraftAnchor(null);
     setHoverCalloutId(null);
     setDrawerOpen(false);
     setDocDrawerOpen(false);
@@ -470,6 +497,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (gesturePointer.current !== null || panStart.current) return false;
     cameraUsed.current = true;
     followingBoard.current = null;
+    followingImagePin.current = null;
     gesturePointer.current = pointerId;
     setBoardGesture(true);
     return true;
@@ -545,6 +573,16 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const measureImage = useCallback((id: string, height: number) => {
     setMeasuredImageHeights((current) => current[id] === height ? current : { ...current, [id]: height });
   }, []);
+
+  useLayoutEffect(() => {
+    const anchor = followingImagePin.current;
+    if (!anchor || anchor.pageId !== page.id || !selectedCanvasAnnotation) return;
+    const node = images.find((entry) => entry.id === anchor.nodeId);
+    const height = measuredImageHeights[anchor.nodeId];
+    if (!node || height === undefined) return;
+    updateCamera((current) => centerCameraOnWorldPoint(current, node.x + node.width * anchor.xPct,
+      node.y + height * anchor.yPct, viewportWidth, viewportHeight));
+  }, [page.id, selectedCanvasAnnotation, images, measuredImageHeights, updateCamera, viewportWidth, viewportHeight]);
 
   const activeHeight = activeArtboard ? measuredHeights[activeArtboard.id] ?? activeArtboard.height : 0;
   useLayoutEffect(() => {
@@ -709,11 +747,13 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   function usePointerTool() {
     setCanvasTool('select');
+    setDraftAnchor(null);
     setMode((current) => current === 'annotate' ? 'interact' : current);
   }
 
   function changeMode(next: StageMode) {
     if (next === 'annotate' || next === 'interact') setCanvasTool('select');
+    if (next !== 'annotate') setDraftAnchor(null);
     setMode(next);
   }
 
@@ -781,6 +821,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (panStart.current || gesturePointer.current !== null) return false;
     cameraUsed.current = true;
     followingBoard.current = null;
+    followingImagePin.current = null;
     panStart.current = { pointerId, screenX, screenY, camera };
     setIsPanning(true);
     return true;
@@ -799,9 +840,24 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setIsPanning(false);
   }
 
-  function handleCanvasPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+  function handleCanvasPointerDown(event: React.PointerEvent<HTMLElement>) {
     const target = event.target;
     if (!(target instanceof Element) || target.closest('[data-floating-ui]')) return;
+    if (event.button === 0 && target.closest('[data-canvas-pin]')) return;
+    if (event.button === 0 && event.isPrimary && annotatingCanvas && !annotationPress.current && !panStart.current && gesturePointer.current === null) {
+      const image = target.closest<HTMLImageElement>('img[data-canvas-image-content]');
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const point = worldPoint(event.clientX - bounds.left, event.clientY - bounds.top);
+      const inGroup = groups.some((group) => point.x >= group.x && point.x <= group.x + group.width &&
+        point.y >= group.y && point.y <= group.y + group.height);
+      if (image || (!target.closest(annotationBackgroundExclusions) && !inGroup)) {
+        annotationPress.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+          screenX: event.screenX, screenY: event.screenY, image, moved: false };
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        return;
+      }
+    }
     if (event.button === 0 && target.closest('[data-canvas-note], [data-canvas-group], [data-canvas-image]') &&
         (!handActive || target.closest('input, textarea, button'))) return;
     const onBoard = target.closest('[data-artboard], [data-canvas-image]');
@@ -816,6 +872,42 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveAnnotationPress(event: React.PointerEvent<HTMLElement>) {
+    const press = annotationPress.current;
+    if (press?.pointerId !== event.pointerId || press.moved) return;
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < annotationClickDistance) return;
+    press.moved = true;
+    if (!press.image && startPan(event.pointerId, press.screenX, press.screenY)) {
+      setActiveNode(null);
+      setFocusNoteId(null);
+    }
+  }
+
+  function endAnnotationPress(event: React.PointerEvent<HTMLElement>) {
+    const press = annotationPress.current;
+    if (press?.pointerId !== event.pointerId) return;
+    annotationPress.current = null;
+    if (event.type !== 'pointerup' || !annotatingCanvas || press.moved ||
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) >= annotationClickDistance) return;
+
+    if (press.image) {
+      const nodeId = press.image.closest<HTMLElement>('[data-canvas-image]')?.dataset.canvasImage;
+      const node = images.find((entry) => entry.id === nodeId);
+      const rect = press.image.getBoundingClientRect();
+      if (!node || !rect.width || !rect.height) return;
+      activateImage(node.id);
+      setDraftAnchor({ kind: 'node', nodeType: 'image', pageId: page.id, nodeId: node.id, nodeTitle: node.title || node.filename,
+        xPct: clampAnnotationPercent((event.clientX - rect.left) / rect.width),
+        yPct: clampAnnotationPercent((event.clientY - rect.top) / rect.height) });
+    } else {
+      const rect = event.currentTarget.getBoundingClientRect();
+      setActiveNode(null);
+      setFocusNoteId(null);
+      setDraftAnchor({ kind: 'canvas', pageId: page.id, ...worldPoint(event.clientX - rect.left, event.clientY - rect.top) });
+    }
+    setSelectedAnnId(null);
   }
 
   function handleFrameMiddlePan(event: PointerEvent) {
@@ -875,25 +967,17 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     }, 2200);
   };
 
-  const handleCreateAnnotation = async (payload: {
-    view: string;
-    selector: string;
-    targetLabel: string;
-    xPct: number;
-    yPct: number;
-    docX?: number;
-    docY?: number;
-    elXPct?: number;
-    elYPct?: number;
-    scrollY?: number;
-    tag: AnnotationTag;
-    note: string;
-  }) => {
+  const saveAnnotation = async (payload: AnnotationPayload) => {
     const data = await defaultStudyStorage.createAnnotation(manifest.slug, payload);
     if (data) {
       setAnnotations(data.annotations);
-      setSelectedAnnId(data.annotation.id);
+      return data.annotation;
     }
+  };
+
+  const handleCreateAnnotation = async (payload: AnnotationPayload) => {
+    const item = await saveAnnotation(payload);
+    if (item) setSelectedAnnId(item.id);
   };
 
   const handleToggleStatus = async (item: AnnotationItem) => {
@@ -908,9 +992,68 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     const items = await defaultStudyStorage.deleteAnnotation(manifest.slug, id);
     if (items) {
       setAnnotations(items);
-      if (selectedAnnId === id) setSelectedAnnId(null);
+      setSelectedAnnId((current) => current === id ? null : current);
     }
   };
+
+  function closeCanvasAnnotation() {
+    followingImagePin.current = null;
+    setDraftAnchor(null);
+    setSelectedAnnId(null);
+  }
+
+  function selectCanvasPin(item: AnnotationItem) {
+    followingImagePin.current = null;
+    setDraftAnchor(null);
+    setSelectedAnnId(selectedAnnId === item.id ? null : item.id);
+  }
+
+  function canvasAnchorLabel(anchor: CanvasAnchor, item?: AnnotationItem) {
+    const pageTitle = pages.find((entry) => entry.id === anchor.pageId)?.name ?? anchor.pageId;
+    if (anchor.kind === 'canvas') return `${t('canvas.freePinTarget')} · ${pageTitle}`;
+    const title = anchor.nodeTitle || item?.targetLabel || t('canvas.imagePinTarget');
+    return anchor.pageId === page.id ? title : `${title} · ${pageTitle}`;
+  }
+
+  function focusAnnotation(item: AnnotationItem) {
+    const anchor = getAnnotationAnchor(item);
+    closeCanvasAnnotation();
+    if (anchor.kind === 'dom') {
+      const otherPage = artboards.some((node) => node.viewId === item.view) ? undefined
+        : pages.find((entry) => entry.id !== page.id && entry.artboards.some((node) => node.viewId === item.view));
+      const node = otherPage?.artboards.find((entry) => entry.viewId === item.view);
+      if (otherPage && node) {
+        switchPage(otherPage);
+        cameraUsed.current = true;
+        followingBoard.current = { id: node.id, viewId: node.viewId };
+        setActiveArtboardId(node.id);
+      } else {
+        focusView(item.view);
+      }
+    } else {
+      const targetPage = pages.find((entry) => entry.id === anchor.pageId);
+      if (!targetPage) return;
+      const samePage = targetPage.id === page.id;
+      const focusPoint = (x: number, y: number) => {
+        const nextCamera = centerCameraOnWorldPoint(camera, x, y, viewportWidth, viewportHeight);
+        if (samePage) updateCamera(() => nextCamera);
+        else switchPage({ ...targetPage, camera: nextCamera }, (current) => current.map((entry) =>
+          entry.id === targetPage.id ? { ...entry, camera: nextCamera } : entry));
+      };
+      if (anchor.kind === 'canvas') {
+        focusPoint(anchor.x, anchor.y);
+      } else {
+        const node = targetPage.images.find((entry) => entry.id === anchor.nodeId);
+        if (!node) return;
+        const heights = samePage ? measuredImageHeights : undefined;
+        focusPoint(node.x + node.width * anchor.xPct, node.y + imageRect(node, heights).height * anchor.yPct);
+        if (heights?.[node.id] === undefined) followingImagePin.current = anchor;
+        activateImage(node.id);
+      }
+    }
+    setDrawerOpen(true);
+    setSelectedAnnId(item.id);
+  }
 
   const handleOpenDesign = async () => {
     await defaultStudyStorage.openDesign(manifest.designFile || manifest.slug);
@@ -1200,15 +1343,20 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onPointerDownCapture={handleCanvasPointerDown}
-        onPointerMove={(event) => { moveNodeDrag(event); movePan(event.pointerId, event.screenX, event.screenY); }}
+        onPointerMove={(event) => {
+          moveAnnotationPress(event);
+          moveNodeDrag(event);
+          movePan(event.pointerId, event.screenX, event.screenY);
+        }}
         onPointerUp={(event) => {
+          endAnnotationPress(event);
           endNodeDrag(event);
           movePan(event.pointerId, event.screenX, event.screenY);
           endPan(event.pointerId);
         }}
-        onPointerCancel={(event) => { endNodeDrag(event); endPan(event.pointerId); }}
-        onLostPointerCapture={(event) => { endNodeDrag(event); endPan(event.pointerId); }}
-        className={`studio-canvas relative min-h-0 flex-1 overflow-clip ${isPanning ? 'cursor-grabbing' : handActive ? 'touch-none cursor-grab' : ''}`}
+        onPointerCancel={(event) => { endAnnotationPress(event); endNodeDrag(event); endPan(event.pointerId); }}
+        onLostPointerCapture={(event) => { endAnnotationPress(event); endNodeDrag(event); endPan(event.pointerId); }}
+        className={`studio-canvas relative min-h-0 flex-1 overflow-clip ${isPanning ? 'cursor-grabbing' : handActive ? 'touch-none cursor-grab' : annotatingCanvas ? 'cursor-crosshair' : ''}`}
         style={{ backgroundPosition: `${camera.x}px ${camera.y}px`,
           backgroundSize: `${dotSpacing}px ${dotSpacing}px` }}
       >
@@ -1261,7 +1409,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               active={node.id === activeArtboard?.id}
               canRemove={true}
               inputSuspended={handActive || isPanning || boardGesture}
-              showPins={mode === 'annotate' || drawerOpen}
+              showPins={showPins}
               annotation={{
                 viewportRef, annotations, selectedId: node.id === activeArtboard?.id ? selectedAnnId : null,
                 onSelectId: (id) => { activateArtboard(node.id); setSelectedAnnId(id); },
@@ -1296,6 +1444,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             }} />)}
           {images.map((node) => <CanvasImageCard key={node.id} node={node} zoom={camera.zoom}
             active={activeNode?.kind === 'image' && activeNode.id === node.id}
+            annotating={annotatingCanvas}
             onActivate={() => activateImage(node.id)} onChange={(patch) => updateImage(node.id, patch)}
             onDrag={startNodeDrag} onMeasure={measureImage}
             onAlign={activeArtboard ? () => {
@@ -1307,8 +1456,40 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               updatePage((current) => ({ ...current, images: current.images.filter((entry) => entry.id !== node.id) }));
               setMeasuredImageHeights((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== node.id)));
               setActiveNode(null);
-            }} />)}
+            }}>
+            {showPins && pageAnnotations.map(({ item, anchor, number }) => anchor.kind === 'node' && anchor.nodeId === node.id && (
+              <CanvasAnnotationPin key={item.id} item={item} nodeId={node.id} number={number} zoom={camera.zoom}
+                position={{ left: `${anchor.xPct * 100}%`, top: `${anchor.yPct * 100}%` }}
+                selected={selectedAnnId === item.id} pinRef={selectedAnnId === item.id ? bindAnnotationPin : undefined}
+                onSelect={() => selectCanvasPin(item)} />
+            ))}
+            {draftAnchor?.kind === 'node' && draftAnchor.nodeId === node.id && (
+              <CanvasAnnotationDraftPin zoom={camera.zoom} pinRef={bindAnnotationPin}
+                position={{ left: `${draftAnchor.xPct * 100}%`, top: `${draftAnchor.yPct * 100}%` }} />
+            )}
+          </CanvasImageCard>)}
+          {showPins && pageAnnotations.map(({ item, anchor, number }) => anchor.kind === 'canvas' && (
+            <CanvasAnnotationPin key={item.id} item={item} number={number} zoom={camera.zoom}
+              position={{ left: anchor.x, top: anchor.y }} selected={selectedAnnId === item.id}
+              pinRef={selectedAnnId === item.id ? bindAnnotationPin : undefined} onSelect={() => selectCanvasPin(item)} />
+          ))}
+          {draftAnchor?.kind === 'canvas' && <CanvasAnnotationDraftPin zoom={camera.zoom} pinRef={bindAnnotationPin}
+            position={{ left: draftAnchor.x, top: draftAnchor.y }} />}
         </div>
+        {draftAnchor && <CanvasAnnotationPopover key="draft" pinRef={annotationPin} viewportRef={viewportRef}
+          label={draftAnchor.kind === 'node'
+            ? `${canvasAnchorLabel(draftAnchor)} (${Math.round(draftAnchor.xPct * 100)}%, ${Math.round(draftAnchor.yPct * 100)}%)`
+            : canvasAnchorLabel(draftAnchor)} onClose={closeCanvasAnnotation}
+          content={{ kind: 'draft', onSave: (tag, note) => saveAnnotation({
+            anchor: draftAnchor, targetLabel: canvasAnchorLabel(draftAnchor), view: '', selector: '', tag, note,
+            xPct: draftAnchor.kind === 'node' ? draftAnchor.xPct : 0.5, yPct: draftAnchor.kind === 'node' ? draftAnchor.yPct : 0.5,
+          }), onSaved: (item) => { setDraftAnchor(null); setSelectedAnnId(item.id); } }} />}
+        {selectedCanvasAnnotation && <CanvasAnnotationPopover key={selectedCanvasAnnotation.item.id} pinRef={annotationPin} viewportRef={viewportRef}
+          label={selectedCanvasAnnotation.item.targetLabel || canvasAnchorLabel(selectedCanvasAnnotation.anchor, selectedCanvasAnnotation.item)}
+          onClose={closeCanvasAnnotation}
+          content={{ kind: 'detail', item: selectedCanvasAnnotation.item,
+            onToggleStatus: () => handleToggleStatus(selectedCanvasAnnotation.item),
+            onDelete: () => handleDeleteAnnotation(selectedCanvasAnnotation.item.id) }} />}
         <div key={`page-controls:${activePageId}`} data-floating-ui="true" className="absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2">
           <CanvasPageSwitcher pages={pages} activePageId={activePageId} onAdd={addPage} onRemove={removePage}
             onSelect={(id) => { const next = pages.find((entry) => entry.id === id); if (next) switchPage(next); }}
@@ -1451,36 +1632,39 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 {t('stage.inboxEmpty')}
               </div>
             ) : (
-              annotations.map((ann, idx) => (
-                <button
-                  key={ann.id}
-                  type="button"
-                  onClick={() => {
-                    focusView(ann.view);
-                    setSelectedAnnId(ann.id);
-                  }}
-                  className={`block w-full rounded-(--cl-radius-window) border p-2.5 text-left transition ${
-                    selectedAnnId === ann.id
-                      ? 'border-(--cl-accent)/60 bg-(--cl-accent-soft)'
-                      : 'border-(--cl-border) hover:border-(--cl-border-strong)'
-                  }`}
-                >
-                  <div className="mb-1 flex items-center justify-between gap-2 text-(length:--cl-font-caption)">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-full text-(length:--cl-font-caption) font-bold text-(color:--cl-inverse-text) ${
-                          ann.status === 'resolved' ? 'bg-(--cl-success-text)' : 'bg-(--cl-danger-text)'
-                        }`}
-                      >
-                        {ann.status === 'resolved' ? <Check className="h-2.5 w-2.5" /> : idx + 1}
-                      </span>
-                      <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{ann.view}</span>
+              annotations.map((ann, idx) => {
+                const anchor = getAnnotationAnchor(ann);
+                const label = anchor.kind === 'dom' ? ann.view : canvasAnchorLabel(anchor, ann);
+                const Icon = anchor.kind === 'node' ? ImageIcon : MapPin;
+                return (
+                  <button
+                    key={ann.id}
+                    type="button"
+                    onClick={() => focusAnnotation(ann)}
+                    className={`block w-full rounded-(--cl-radius-window) border p-2.5 text-left transition ${
+                      selectedAnnId === ann.id
+                        ? 'border-(--cl-accent)/60 bg-(--cl-accent-soft)'
+                        : 'border-(--cl-border) hover:border-(--cl-border-strong)'
+                    }`}
+                  >
+                    <div className="mb-1 flex items-center justify-between gap-2 text-(length:--cl-font-caption)">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className={`flex size-4 shrink-0 items-center justify-center rounded-full text-(length:--cl-font-caption) font-bold text-(color:--cl-inverse-text) ${
+                            ann.status === 'resolved' ? 'bg-(--cl-success-text)' : 'bg-(--cl-danger-text)'
+                          }`}
+                        >
+                          {ann.status === 'resolved' ? <Check className="h-2.5 w-2.5" /> : idx + 1}
+                        </span>
+                        {anchor.kind !== 'dom' && <Icon aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-subtle)" />}
+                        <span title={label} className="truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{label}</span>
+                      </div>
+                      <span className="shrink-0 text-(color:--cl-text-subtle)">{t(annotationTagKeys[ann.tag] ?? annotationTagKeys.tweak)}</span>
                     </div>
-                    <span className="text-(color:--cl-text-subtle)">{t(annotationTagKeys[ann.tag] ?? annotationTagKeys.tweak)}</span>
-                  </div>
-                  <p className="text-(length:--cl-font-body) leading-relaxed">{ann.note}</p>
-                </button>
-              ))
+                    <p className="text-(length:--cl-font-body) leading-relaxed">{ann.note}</p>
+                  </button>
+                );
+              })
             )}
           </div>
         </aside>

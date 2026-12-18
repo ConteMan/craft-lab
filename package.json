@@ -1,6 +1,6 @@
 {
   "name": "craft-lab",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "packageManager": "pnpm@11.23.0",
   "private": true,
   "type": "module",

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { formatAnnotationAnchor } from './lib/annotation-label.mjs';
 import { CRAFT_LAB_ROOT, resolveStudiesDir } from './lib/studies-dir.mjs';
 
 const ROOT_DIR = CRAFT_LAB_ROOT;
@@ -169,7 +170,9 @@ if (pendingAnnotations.length === 0) {
   lines.push('_None._');
 } else {
   for (const a of pendingAnnotations) {
-    lines.push(`- **#${a.id}** [${a.tag}] @ \`${a.view}\` (${a.targetLabel || a.selector || 'canvas'}): ${a.note}`);
+    const location = a.anchor?.kind === 'node' || a.anchor?.kind === 'canvas' ? formatAnnotationAnchor(a) : `\`${a.view}\``;
+    const target = a.targetLabel || a.selector;
+    lines.push(`- **#${a.id}** [${a.tag}] @ ${location}${target ? ` (${target})` : ''}: ${a.note}`);
   }
 }
 

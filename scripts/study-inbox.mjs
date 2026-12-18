@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { formatAnnotationAnchor } from './lib/annotation-label.mjs';
 import { resolveStudiesDir } from './lib/studies-dir.mjs';
 
 const asJson = process.argv.includes('--json');
@@ -42,7 +43,7 @@ if (pending.length === 0) {
 
 console.log(`Pending annotations (${pending.length}):\n`);
 for (const item of pending) {
-  console.log(`- [${item.slug}] (${item.tag}) #${item.id} @ view=${item.view}`);
+  console.log(`- [${item.slug}] (${item.tag}) #${item.id} @ ${formatAnnotationAnchor(item)}`);
   if (item.targetLabel || item.selector) {
     console.log(`  target: ${item.targetLabel || item.selector}`);
   }

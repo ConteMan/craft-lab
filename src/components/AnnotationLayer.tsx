@@ -3,9 +3,11 @@ import type { ReactNode, RefObject } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
 import type { AnnotationItem, AnnotationTag } from '../types';
+import { getAnnotationAnchor } from '../lib/annotations';
+import type { AnnotationPayload } from '../lib/storageAdapter';
 import { getIframeTargetClip, observeCanvasContent } from './CalloutOverlay';
 
-const TAG_META: Record<AnnotationTag, { color: string; bg: string }> = {
+export const TAG_META: Record<AnnotationTag, { color: string; bg: string }> = {
   tweak: { color: 'text-(color:--cl-danger-text)', bg: 'bg-(--cl-danger)/10 border-(--cl-danger)/25' },
   adopt: { color: 'text-(color:--cl-success-text)', bg: 'bg-(--cl-success)/10 border-(--cl-success)/25' },
   question: { color: 'text-(color:--cl-warning-text)', bg: 'bg-(--cl-warning)/10 border-(--cl-warning)/25' },
@@ -99,20 +101,7 @@ interface AnnotationLayerProps {
   annotations: AnnotationItem[];
   selectedId: string | null;
   onSelectId: (id: string | null) => void;
-  onCreate: (payload: {
-    view: string;
-    selector: string;
-    targetLabel: string;
-    xPct: number;
-    yPct: number;
-    docX?: number;
-    docY?: number;
-    elXPct?: number;
-    elYPct?: number;
-    scrollY?: number;
-    tag: AnnotationTag;
-    note: string;
-  }) => Promise<void>;
+  onCreate: (payload: AnnotationPayload) => Promise<void>;
   onToggleStatus: (item: AnnotationItem) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }
@@ -250,7 +239,10 @@ export function AnnotationLayer({
     element?.focus({ preventScroll: true });
   }, []);
 
-  const viewAnnotations = useMemo(() => annotations.filter((item) => item.view === view), [annotations, view]);
+  const viewAnnotations = useMemo(() => annotations.flatMap((item) => {
+    const anchor = getAnnotationAnchor(item);
+    return anchor.kind === 'dom' && item.view === view ? [{ ...item, ...anchor }] : [];
+  }), [annotations, view]);
   const selectedItem = viewAnnotations.find((item) => item.id === selectedId);
   const selectedSelector = selectedItem?.selector;
   const selectedDocY = selectedItem?.docY;
@@ -505,20 +497,9 @@ export function AnnotationLayer({
     if (!draft || saving || !note.trim()) return;
     setSaving(true);
     try {
-      await onCreate({
-        view,
-        selector: draft.selector,
-        targetLabel: draft.targetLabel,
-        xPct: draft.xPct,
-        yPct: draft.yPct,
-        docX: draft.docX,
-        docY: draft.docY,
-        elXPct: draft.elXPct,
-        elYPct: draft.elYPct,
-        scrollY: draft.scrollY,
-        tag,
-        note: note.trim(),
-      });
+      const { selector, xPct, yPct, docX, docY, elXPct, elYPct, scrollY } = draft;
+      const position = { view, selector, xPct, yPct, docX, docY, elXPct, elYPct, scrollY };
+      await onCreate({ ...position, anchor: { kind: 'dom', ...position }, targetLabel: draft.targetLabel, tag, note: note.trim() });
       setDraft(null);
       setNote('');
     } finally {

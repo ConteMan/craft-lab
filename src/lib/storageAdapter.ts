@@ -2,7 +2,7 @@ import type { AnnotationItem, CalloutItem, StudyManifest } from '../types';
 import type { CanvasDocument } from './canvasLayout';
 import { importCanvasImage, type ShotFile } from './canvasImageFiles';
 
-type AnnotationPayload = Omit<AnnotationItem, 'id' | 'status' | 'resolution' | 'createdAt' | 'updatedAt'>;
+export type AnnotationPayload = Omit<AnnotationItem, 'id' | 'status' | 'resolution' | 'createdAt' | 'updatedAt'>;
 type AnnotationResponse = { annotation: AnnotationItem; annotations: AnnotationItem[] };
 
 export interface StudyStorageAdapter {

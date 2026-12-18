@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Copy, GripHorizontal, Image as ImageIcon, Layers, Scan, Trash2 } from 'lucide-react';
 import { clampImageOpacity, clampImageWidth, DEFAULT_IMAGE_HEIGHT, IMAGE_HEADER_HEIGHT, resizeHandleStyle,
   type CanvasImageNode, type ImageBlendMode } from '../lib/canvasLayout';
@@ -12,6 +12,8 @@ interface CanvasImageCardProps {
   node: CanvasImageNode;
   zoom: number;
   active: boolean;
+  annotating: boolean;
+  children?: ReactNode;
   onActivate: () => void;
   onChange: (patch: Partial<CanvasImageNode>) => void;
   onMeasure: (id: string, height: number) => void;
@@ -28,7 +30,7 @@ const handles = [
   { id: 'both', className: 'cursor-nwse-resize' },
 ] as const;
 
-export function CanvasImageCard({ node, zoom, active, onActivate, onChange, onMeasure, onDrag, onAlign, onDuplicate, onRemove }: CanvasImageCardProps) {
+export function CanvasImageCard({ node, zoom, active, annotating, children, onActivate, onChange, onMeasure, onDrag, onAlign, onDuplicate, onRemove }: CanvasImageCardProps) {
   const { t } = useI18n();
   const imageRef = useRef<HTMLImageElement>(null);
   const [height, setHeight] = useState(DEFAULT_IMAGE_HEIGHT);
@@ -59,8 +61,9 @@ export function CanvasImageCard({ node, zoom, active, onActivate, onChange, onMe
     if (!image) return;
     const measure = () => {
       if (!image.naturalWidth || !image.offsetHeight) return;
-      setHeight(image.offsetHeight);
-      onMeasure(node.id, image.offsetHeight);
+      const renderedHeight = parseFloat(getComputedStyle(image).height);
+      setHeight(Math.round(renderedHeight));
+      onMeasure(node.id, renderedHeight);
     };
     measure();
     image.addEventListener('load', measure);
@@ -140,8 +143,8 @@ export function CanvasImageCard({ node, zoom, active, onActivate, onChange, onMe
         </div>}
       </header>
       <div className="relative">
-        <img ref={imageRef} src={src} alt={title} draggable={false} onPointerDown={moveImage}
-          className={`relative block h-auto w-full touch-none cursor-grab select-none active:cursor-grabbing ${overlay
+        <img ref={imageRef} src={src} alt={title} draggable={false} data-canvas-image-content="true" onPointerDown={annotating ? undefined : moveImage}
+          className={`relative block h-auto w-full touch-none select-none ${annotating ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} ${overlay
             ? '' : 'rounded-(--cl-radius-window) shadow-(--cl-shadow-window)'}`}
           style={{ opacity, mixBlendMode: blendMode, zIndex: layer }} />
         {(active || !overlay) && <div aria-hidden="true" className={`pointer-events-none absolute inset-0 outline ${active ? 'outline-(--cl-accent)/55' : 'outline-(--cl-border)'} ${overlay ? '' : 'rounded-(--cl-radius-window)'}`}
@@ -154,6 +157,7 @@ export function CanvasImageCard({ node, zoom, active, onActivate, onChange, onMe
         ))}
         {resizing && <span className="pointer-events-none absolute top-full right-0 whitespace-nowrap rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)"
           style={{ zIndex: layer + 1, marginTop: 8 * invZoom, transform: `scale(${invZoom})`, transformOrigin: 'top right' }}>{node.width} × {height}px</span>}
+        {children}
       </div>
     </article>
   );

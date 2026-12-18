@@ -10,6 +10,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { version } from './package.json';
 import type { StudyManifest, StudyViewDef } from './src/types';
+import { sanitizeAnnotationAnchor } from './src/lib/annotations';
 
 const ROOT_DIR = process.cwd();
 
@@ -664,9 +665,11 @@ function craftLabApiPlugin(): Plugin {
               }
               if (req.method === 'POST' && !id) {
                 const annotations = await readJsonFile<Record<string, unknown>[]>(filePath, []);
+                const anchor = sanitizeAnnotationAnchor(body.anchor);
                 const now = new Date().toISOString();
                 const item = {
                   id: `ann_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+                  ...(anchor && { anchor }),
                   view: String(body.view ?? 'main'),
                   selector: String(body.selector ?? ''),
                   targetLabel: String(body.targetLabel ?? ''),

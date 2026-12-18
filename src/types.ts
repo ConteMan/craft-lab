@@ -65,8 +65,38 @@ export interface CalloutItem {
   accent?: string;
 }
 
+export type AnnotationAnchor =
+  | {
+      kind: 'dom';
+      view: string;
+      selector: string;
+      xPct: number;
+      yPct: number;
+      docX?: number;
+      docY?: number;
+      elXPct?: number;
+      elYPct?: number;
+      scrollY?: number;
+    }
+  | {
+      kind: 'node';
+      nodeType: 'image';
+      pageId: string;
+      nodeId: string;
+      nodeTitle?: string;
+      xPct: number;
+      yPct: number;
+    }
+  | {
+      kind: 'canvas';
+      pageId: string;
+      x: number;
+      y: number;
+    };
+
 export interface AnnotationItem {
   id: string;
+  anchor?: AnnotationAnchor;
   view: string;
   selector: string;
   targetLabel?: string;
