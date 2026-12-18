@@ -63,17 +63,28 @@ export interface CanvasImageNode extends Omit<CanvasRect, 'height'> {
   blendMode?: ImageBlendMode;
 }
 
-export interface CanvasPage {
+export interface CanvasPageDocument {
   id: string;
   name: string;
   artboards: ArtboardNode[];
   notes: CanvasNoteNode[];
   groups: CanvasGroupNode[];
   images: CanvasImageNode[];
+}
+
+export interface CanvasDocument {
+  version: 2;
+  activePageId: string;
+  pages: CanvasPageDocument[];
+}
+
+export type CanvasCameraMap = Record<string, CanvasCamera>;
+
+export interface CanvasPage extends CanvasPageDocument {
   camera?: CanvasCamera;
 }
 
-export interface StudyCanvasLayout {
+export interface StudyCanvasLayout extends CanvasDocument {
   version: 2;
   activePageId: string;
   pages: CanvasPage[];
@@ -160,6 +171,10 @@ export function getCanvasStorageKey(slug: string) {
 
 export function getCanvasStorageKeyV2(slug: string) {
   return `craft-lab:canvas-layout:v2:${slug}`;
+}
+
+export function getCanvasCameraStorageKey(slug: string) {
+  return `craft-lab:canvas-camera:v1:${slug}`;
 }
 
 export function resolveViewLiveUrl(manifest: StudyManifest, viewId: string) {
@@ -270,50 +285,108 @@ function uniqueIds(nodes: readonly { id: string }[]) {
 
 function normalizeArtboard(node: ArtboardNode, manifest: StudyManifest): ArtboardNode {
   const viewId = manifest.views.some((view) => view.id === node.viewId) ? node.viewId : defaultView(manifest);
-  const normalized = { ...node, viewId, width: clampArtboardWidth(node.width), height: clampArtboardHeight(node.height) };
+  const { id, x, y, title, heightAuto, fullPageHeight } = node;
+  const normalized = { id, x, y, ...(title !== undefined && { title }), ...(heightAuto !== undefined && { heightAuto }),
+    ...(fullPageHeight !== undefined && { fullPageHeight }), viewId,
+    width: clampArtboardWidth(node.width), height: clampArtboardHeight(node.height) };
   if (viewId === node.viewId) return normalized;
   return { ...normalized, heightAuto: !resolveViewLiveUrl(manifest, viewId), fullPageHeight: false };
 }
 
-function readPage(value: unknown, manifest: StudyManifest, legacyCoordinates: boolean): CanvasPage | undefined {
+function readPage(value: unknown, manifest: StudyManifest, legacyCoordinates: boolean, legacy = false): CanvasPage | undefined {
   if (!isRecord(value) || !isId(value.id) || !isId(value.name) ||
       !Array.isArray(value.artboards) || !value.artboards.every(isArtboard) || !uniqueIds(value.artboards) ||
       !Array.isArray(value.notes) || !value.notes.every(isNote) || !uniqueIds(value.notes) ||
       !Array.isArray(value.groups) || !value.groups.every(isGroup) || !uniqueIds(value.groups) ||
-      (value.images !== undefined && (!Array.isArray(value.images) || !value.images.every(isImage) || !uniqueIds(value.images))) ||
-      (value.camera !== undefined && !isCamera(value.camera))) return;
+      ((!legacy || value.images !== undefined) && (!Array.isArray(value.images) || !value.images.every(isImage) || !uniqueIds(value.images))) ||
+      (legacy && value.camera !== undefined && !isCamera(value.camera))) return;
   return {
-    id: value.id, name: value.name, ...(value.camera && { camera: value.camera }),
+    id: value.id, name: value.name, ...(legacy && isCamera(value.camera) && { camera: value.camera }),
     artboards: value.artboards.map((node) => normalizeArtboard({ ...node, y: node.y + (legacyCoordinates ? 36 : 0) }, manifest)),
-    notes: value.notes.map((node) => ({ ...node, width: clampNoteWidth(node.width) })),
-    groups: value.groups.map((node) => ({ ...node, width: clampGroupWidth(node.width), height: clampGroupHeight(node.height) })),
-    images: (value.images ?? []).map((node) => ({ ...node, y: node.y + (legacyCoordinates ? 32 : 0), width: clampImageWidth(node.width),
-      opacity: clampImageOpacity(node.opacity ?? 1), blendMode: node.blendMode ?? 'normal' })),
+    notes: value.notes.map(({ id, x, y, title, body, tone, width }) => ({ id, x, y, title, body,
+      ...(tone !== undefined && { tone }), width: clampNoteWidth(width) })),
+    groups: value.groups.map(({ id, x, y, title, badge, tone, width, height }) => ({ id, x, y, title,
+      ...(badge !== undefined && { badge }), ...(tone !== undefined && { tone }),
+      width: clampGroupWidth(width), height: clampGroupHeight(height) })),
+    images: (value.images ?? []).map(({ id, x, y, title, filename, url, width, opacity, blendMode }) => ({ id, x,
+      y: y + (legacyCoordinates ? 32 : 0), ...(title !== undefined && { title }), filename, url, width: clampImageWidth(width),
+      opacity: clampImageOpacity(opacity ?? 1), blendMode: blendMode ?? 'normal' })),
   };
 }
 
-export function loadStudyCanvasLayout(manifest: StudyManifest): StudyCanvasLayout {
+function readLayout(raw: unknown, manifest: StudyManifest, legacy = false): StudyCanvasLayout | null {
+  if (!isRecord(raw) || raw.version !== 2 || !Array.isArray(raw.pages) || !isId(raw.activePageId)) return null;
+  const pages: CanvasPage[] = [];
+  for (const item of raw.pages) {
+    const parsed = readPage(item, manifest, legacy && raw.coordinateSpace !== 'content', legacy);
+    if (!parsed) return null;
+    pages.push(parsed);
+  }
+  return uniqueIds(pages) && pages.some((page) => page.id === raw.activePageId)
+    ? { version: 2, activePageId: raw.activePageId, pages } : null;
+}
+
+export function parseCanvasDocument(raw: unknown, manifest: StudyManifest): CanvasDocument | null {
+  return readLayout(raw, manifest);
+}
+
+export function toCanvasDocument(layout: StudyCanvasLayout): CanvasDocument {
+  return { version: 2, activePageId: layout.activePageId, pages: layout.pages.map(({ id, name, artboards, images, notes, groups }) =>
+    ({ id, name, artboards, images, notes, groups })) };
+}
+
+export function mergeCanvasDocumentWithCameras(doc: CanvasDocument, cameras: CanvasCameraMap): StudyCanvasLayout {
+  return { ...doc, pages: doc.pages.map((page) => ({ ...page,
+    ...(Object.hasOwn(cameras, page.id) && isCamera(cameras[page.id]) && { camera: cameras[page.id] }) })) };
+}
+
+export function loadLocalCameras(slug: string): CanvasCameraMap {
+  try {
+    const raw: unknown = JSON.parse(globalThis.localStorage.getItem(getCanvasCameraStorageKey(slug)) ?? 'null');
+    if (isRecord(raw)) return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, CanvasCamera] => isCamera(entry[1])));
+  } catch {
+    return {};
+  }
+  return {};
+}
+
+export function saveLocalCameras(slug: string, layout: StudyCanvasLayout) {
+  try {
+    const cameras = Object.fromEntries(layout.pages.flatMap(({ id, camera }) =>
+      isCamera(camera) ? [[id, camera]] : []));
+    globalThis.localStorage.setItem(getCanvasCameraStorageKey(slug), JSON.stringify(cameras));
+  } catch {
+    return;
+  }
+}
+
+export function loadLocalActivePage(slug: string): string | null {
+  try {
+    return globalThis.localStorage.getItem(`craft-lab:canvas-active-page:v1:${slug}`);
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocalActivePage(slug: string, pageId: string) {
+  try {
+    globalThis.localStorage.setItem(`craft-lab:canvas-active-page:v1:${slug}`, pageId);
+  } catch {
+    return;
+  }
+}
+
+export function loadLegacyLocalCanvas(manifest: StudyManifest): StudyCanvasLayout | null {
   const page = createDefaultPage(manifest);
-  const fallback: StudyCanvasLayout = { version: 2, activePageId: page.id, pages: [page] };
   try {
     const rawV2 = globalThis.localStorage.getItem(getCanvasStorageKeyV2(manifest.slug));
     if (rawV2 !== null) {
-      const saved: unknown = JSON.parse(rawV2);
-      if (!isRecord(saved) || saved.version !== 2 || !Array.isArray(saved.pages)) return fallback;
-      const pages: CanvasPage[] = [];
-      for (const item of saved.pages) {
-        const parsed = readPage(item, manifest, saved.coordinateSpace !== 'content');
-        if (!parsed) return fallback;
-        pages.push(parsed);
-      }
-      const activePageId = saved.activePageId;
-      return uniqueIds(pages) && typeof activePageId === 'string' && pages.some((item) => item.id === activePageId)
-        ? { version: 2, activePageId, pages } : fallback;
+      return readLayout(JSON.parse(rawV2), manifest, true);
     }
 
     const rawV1 = globalThis.localStorage.getItem(getCanvasStorageKey(manifest.slug));
     const legacy: unknown = rawV1 && JSON.parse(rawV1);
-    if (!isRecord(legacy) || legacy.version !== 1 || !Array.isArray(legacy.artboards)) return fallback;
+    if (!isRecord(legacy) || legacy.version !== 1 || !Array.isArray(legacy.artboards)) return null;
     const seen = new Set<string>();
     const artboards = legacy.artboards.filter(isArtboard).flatMap((node) => {
       if (seen.has(node.id)) return [];
@@ -321,12 +394,17 @@ export function loadStudyCanvasLayout(manifest: StudyManifest): StudyCanvasLayou
       const normalized = normalizeArtboard({ ...node, y: node.y + 36 }, manifest);
       return [normalized.heightAuto === undefined ? { ...normalized, heightAuto: !resolveViewLiveUrl(manifest, normalized.viewId) } : normalized];
     });
-    if (!artboards.length) return fallback;
+    if (!artboards.length) return null;
     const camera = isCamera(legacy.camera) ? legacy.camera : undefined;
-    return { ...fallback, pages: [{ ...page, artboards, ...(camera && { camera }) }] };
+    return { version: 2, activePageId: page.id, pages: [{ ...page, artboards, ...(camera && { camera }) }] };
   } catch {
-    return fallback;
+    return null;
   }
+}
+
+export function loadStudyCanvasLayout(manifest: StudyManifest): StudyCanvasLayout {
+  const page = createDefaultPage(manifest);
+  return loadLegacyLocalCanvas(manifest) ?? { version: 2, activePageId: page.id, pages: [page] };
 }
 
 export function saveStudyCanvasLayout(slug: string, layout: StudyCanvasLayout) {

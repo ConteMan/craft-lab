@@ -30,6 +30,26 @@ async function listDirFiles(dirPath, filterRe) {
   }
 }
 
+function summarizeCanvas(canvas) {
+  if (canvas?.version !== 2 || typeof canvas.activePageId !== 'string' || !Array.isArray(canvas.pages) || !canvas.pages.length ||
+      !canvas.pages.every((page) => typeof page?.id === 'string' && typeof page.name === 'string' &&
+        [page.artboards, page.images, page.notes, page.groups].every(Array.isArray) &&
+        page.notes.every((note) => typeof note?.id === 'string' && typeof note.title === 'string' && typeof note.body === 'string') &&
+        page.groups.every((group) => typeof group?.id === 'string' && typeof group.title === 'string')) ||
+      !canvas.pages.some((page) => page.id === canvas.activePageId)) return null;
+  return {
+    version: canvas.version,
+    activePageId: canvas.activePageId,
+    pageCount: canvas.pages.length,
+    pages: canvas.pages.map((page) => ({
+      id: page.id, name: page.name, artboardCount: page.artboards.length, imageCount: page.images.length,
+      noteCount: page.notes.length, groupCount: page.groups.length,
+      notes: page.notes.map(({ id, title, body, tone }) => ({ id, title, body, tone })),
+      groups: page.groups.map(({ id, title, badge, tone }) => ({ id, title, badge, tone })),
+    })),
+  };
+}
+
 if (!slug) {
   // List all available studies
   const entries = await fs.readdir(STUDIES_DIR, { withFileTypes: true }).catch(() => []);
@@ -75,6 +95,7 @@ const annotations = await readJson(path.join(studyDir, 'annotations.json'), []);
 const designSystem = await readJson(path.join(studyDir, 'tokens.json'), null);
 const shots = await listDirFiles(path.join(studyDir, 'shots'), /\.(png|jpe?g|webp|gif)$/i);
 const designFiles = await listDirFiles(path.join(studyDir, 'design'), /\.pen$/i);
+const canvas = summarizeCanvas(await readJson(path.join(studyDir, 'canvas.json')));
 
 // Resolve referenced studies (e.g. Ceave upgrade referencing Rex study)
 const referenced = [];
@@ -110,6 +131,7 @@ const payload = {
   designSystem,
   shots,
   designFiles,
+  canvas,
   referenced,
 };
 
@@ -132,6 +154,15 @@ if (manifest.liveUrl) lines.push(`- **Live URL**: ${manifest.liveUrl}`);
 if (manifest.references?.length) lines.push(`- **References**: ${manifest.references.join(', ')}`);
 if (shots.length) lines.push(`- **Shots (${shots.length})**: ${shots.join(', ')}`);
 if (designFiles.length) lines.push(`- **pen.dev Files**: ${designFiles.join(', ')}`);
+
+if (canvas && (canvas.pageCount > 1 || canvas.pages.some((page) => page.noteCount || page.groupCount))) {
+  lines.push('', '## Canvas');
+  for (const page of canvas.pages) {
+    lines.push(`- **${page.name}** (\`${page.id}\`${page.id === canvas.activePageId ? ', active' : ''}) — ${page.artboardCount} artboards, ${page.imageCount} images, ${page.noteCount} notes, ${page.groupCount} groups`);
+    for (const note of page.notes) lines.push(`  - Note **${note.title}**${note.tone ? ` [${note.tone}]` : ''}: ${note.body.replace(/\r?\n/g, '\n    ')}`);
+    for (const group of page.groups) lines.push(`  - Group **${group.title}**${group.badge ? ` [${group.badge}]` : ''}${group.tone ? ` (${group.tone})` : ''}`);
+  }
+}
 
 lines.push('', `## Pending Annotations (${pendingAnnotations.length})`);
 if (pendingAnnotations.length === 0) {
