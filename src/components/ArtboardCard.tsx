@@ -7,7 +7,7 @@ import type { SpecimenProps, StageMode, StudyManifest } from '../types';
 import {
   ARTBOARD_HEADER_HEIGHT, clampArtboardHeight, clampArtboardWidth, createDefaultLayout,
   MIN_ARTBOARD_WIDTH, MAX_ARTBOARD_WIDTH, MIN_ARTBOARD_HEIGHT, MAX_ARTBOARD_HEIGHT,
-  resolveViewLiveUrl, VIEWPORT_PRESETS, type ArtboardNode, type CanvasCamera,
+  resizeHandleStyle, resolveViewLiveUrl, VIEWPORT_PRESETS, type ArtboardNode, type CanvasCamera,
 } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import { AnnotationLayer } from './AnnotationLayer';
@@ -94,9 +94,9 @@ const categories = ['mobile', 'tablet', 'desktop'] as const;
 const presetLabels = { laptop: 'stage.preset.laptop', desktop: 'stage.preset.desktop', wide: 'stage.preset.wide' } as const;
 
 const resizeHandles = [
-  { kind: 'width', label: 'stage.resizeWidth', className: 'inset-y-0 -right-1.5 w-3 cursor-ew-resize' },
-  { kind: 'height', label: 'stage.resizeHeightTitle', className: 'inset-x-0 -bottom-1.5 h-3 cursor-ns-resize' },
-  { kind: 'both', label: 'stage.resizeBoth', className: '-bottom-2 -right-2 size-4 cursor-nwse-resize' },
+  { kind: 'width', label: 'stage.resizeWidth', className: 'inset-y-0 cursor-ew-resize' },
+  { kind: 'height', label: 'stage.resizeHeightTitle', className: 'inset-x-0 cursor-ns-resize' },
+  { kind: 'both', label: 'stage.resizeBoth', className: 'cursor-nwse-resize' },
 ] as const;
 
 export function ArtboardCard({
@@ -117,6 +117,10 @@ export function ArtboardCard({
   const [gesture, setGesture] = useState<GestureKind | null>(null);
   const gestureStart = useRef<{ pointerId: number; kind: GestureKind; clientX: number; clientY: number; node: ArtboardNode; height: number; zoom: number; moved: boolean } | null>(null);
   const liveUrl = resolveViewLiveUrl(manifest, node.viewId);
+  const invZoom = zoom > 0 ? 1 / zoom : 1;
+  const screenWidth = node.width * zoom;
+  const compactSize = screenWidth < (liveUrl ? 275 : 200);
+  const compactActions = screenWidth < 210;
   const url = liveUrl ? getProxiedUrl(liveUrl, manifest.slug) : undefined;
   const iframeKey = `${node.viewId}:${url}:${nonce}`;
   const autoHeight = !liveUrl && node.heightAuto;
@@ -248,6 +252,21 @@ export function ArtboardCard({
     onChange({ width: clampArtboardWidth(width), height: clampArtboardHeight(height), heightAuto: false, fullPageHeight: false });
   }
 
+  function toggleFullPageHeight() {
+    if (!node.fullPageHeight) setPageHeight({ key: iframeKey, height: readPageHeight(iframeRef.current, node.height) });
+    onChange({ fullPageHeight: !node.fullPageHeight });
+  }
+
+  const actions = [
+    ...(liveUrl ? [
+      { label: t(node.fullPageHeight ? 'stage.restoreHeight' : 'stage.expandPage'), Icon: node.fullPageHeight ? Minimize2 : Maximize2,
+        run: toggleFullPageHeight, pressed: Boolean(node.fullPageHeight) },
+      { label: t('stage.refreshPreviewTitle'), Icon: RefreshCw, run: () => setNonce((value) => value + 1) },
+    ] : []),
+    { label: t('stage.duplicateArtboard'), Icon: Copy, run: onDuplicate },
+    ...(canRemove ? [{ label: t('stage.removeArtboard'), Icon: Trash2, run: onRemove }] : []),
+  ];
+
   return (
     <div
       ref={stageRef}
@@ -256,24 +275,25 @@ export function ArtboardCard({
       className={`absolute overflow-visible ${active ? 'z-10' : 'z-0'}`}
       style={{ left: node.x, top: node.y, width: node.width }}
       onPointerDownCapture={(event) => { if (event.button === 0) onActivate(); }}
+      onFocus={onActivate}
     >
       <header
         data-annotation-ui="true"
         onPointerDown={(event) => startGesture(event, 'move')}
         {...gestureEvents}
-        className={`group/header relative z-40 flex touch-none select-none items-center gap-1 px-1.5 text-(length:--cl-font-caption) ${gesture === 'move' ? 'cursor-grabbing' : 'cursor-grab'}`}
-        style={{ height: ARTBOARD_HEADER_HEIGHT }}
+        className={`group/header absolute bottom-full left-0 z-40 flex touch-none select-none items-center gap-1 px-1.5 text-(length:--cl-font-caption) ${gesture === 'move' ? 'cursor-grabbing' : 'cursor-grab'}`}
+        style={{ width: screenWidth, height: ARTBOARD_HEADER_HEIGHT, transform: `scale(${invZoom})`, transformOrigin: 'bottom left' }}
       >
-        <span title={t('stage.moveArtboard')} className="text-(color:--cl-text-faint)"><GripVertical aria-hidden="true" className="size-3.5" /></span>
-        {liveUrl ? (favicon?.key === iframeKey
+        {screenWidth >= 135 && <span title={t('stage.moveArtboard')} className="shrink-0 text-(color:--cl-text-faint)"><GripVertical aria-hidden="true" className="size-3.5" /></span>}
+        {screenWidth >= 260 && (liveUrl ? (favicon?.key === iframeKey
           ? <img src={favicon.url} alt="" onError={() => setFavicon(null)} draggable={false} className="size-3 shrink-0 rounded-[2px] object-contain" />
           : <Globe aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-faint)" />)
-          : <AppWindow aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-faint)" />}
+          : <AppWindow aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-faint)" />)}
         {manifest.views.length > 1 ? (
           <CanvasPopover panelClassName="w-56" tooltip={{ label: t('stage.artboardView', { view: title }) }} trigger={
-            <button type="button" className={`${controlClass} min-w-0 shrink! font-medium aria-expanded:bg-(--cl-hover)`}
+            <button type="button" className={`${controlClass} min-w-0 flex-1 shrink! justify-start! font-medium aria-expanded:bg-(--cl-hover)`}
               aria-label={t('stage.artboardView', { view: title })}>
-              <span className="truncate">{title}</span><ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+              <span className="min-w-0 truncate">{title}</span>{screenWidth >= 100 && <ChevronDown aria-hidden="true" className="size-3 shrink-0" />}
             </button>
           }>
             {(close) => manifest.views.map((view) => (
@@ -284,13 +304,13 @@ export function ArtboardCard({
               </button>
             ))}
           </CanvasPopover>
-        ) : <span title={title} className="min-w-0 truncate px-1 font-medium text-(color:--cl-text-subtle)">{title}</span>}
+        ) : <span title={title} className="min-w-0 flex-1 truncate px-1 font-medium text-(color:--cl-text-subtle)">{title}</span>}
         <CanvasPopover panelClassName="w-68 text-(length:--cl-font-caption)" tooltip={{ label: t('stage.artboardSize') }} onOpenChange={(nextOpen) => {
           if (nextOpen) setSizeDraft({ width: String(node.width), height: String(displayHeight) });
         }} trigger={
-          <button type="button" className={`${canvasPillClass} h-5 shrink-0 font-mono tabular-nums`}
+          <button type="button" className={`${canvasPillClass} h-5 shrink-0 font-mono tabular-nums ${screenWidth < 135 && !active ? 'hidden group-hover/header:inline-flex group-focus-within/header:inline-flex aria-expanded:inline-flex' : ''} ${compactSize ? 'px-1!' : ''}`}
             aria-label={t('stage.artboardSizeCurrent', { width: node.width, height: displayHeight })}>
-            {node.width} × {displayHeight}<ChevronDown aria-hidden="true" className="size-3" />
+            {compactSize ? <Maximize2 aria-hidden="true" className="size-3" /> : <>{node.width} × {displayHeight}<ChevronDown aria-hidden="true" className="size-3" /></>}
           </button>
         }>
           {(close) => <>
@@ -345,37 +365,27 @@ export function ArtboardCard({
                 {t('stage.restoreArtboardSize')}
               </button>
             </div>
+            {compactActions && <div className="mt-1 border-t border-(--cl-border) pt-1">
+              {actions.map(({ label, Icon, run, ...state }) => <button key={label} type="button" data-menu-item className={menuItemClass}
+                aria-pressed={'pressed' in state ? state.pressed : undefined} onClick={() => { close(); run(); }}>
+                <Icon aria-hidden="true" className="size-3.5 shrink-0" /><span className="mr-auto">{label}</span>
+              </button>)}
+            </div>}
           </>}
         </CanvasPopover>
 
-        <div className="ml-auto flex shrink-0 gap-0.5 opacity-75 transition-opacity group-hover/header:opacity-100 focus-within:opacity-100" onPointerDown={(event) => event.stopPropagation()}>
-          {liveUrl && (
-            <>
-              <CanvasTooltip label={t(node.fullPageHeight ? 'stage.restoreHeight' : 'stage.expandPage')}><button type="button" className={controlClass} aria-pressed={Boolean(node.fullPageHeight)}
-                aria-label={t(node.fullPageHeight ? 'stage.restoreHeight' : 'stage.expandPage')}
-                onClick={() => {
-                  if (!node.fullPageHeight) setPageHeight({ key: iframeKey, height: readPageHeight(iframeRef.current, node.height) });
-                  onChange({ fullPageHeight: !node.fullPageHeight });
-                }}>
-                {node.fullPageHeight ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-              </button></CanvasTooltip>
-              <CanvasTooltip label={t('stage.refreshPreviewTitle')}><button type="button" className={controlClass} onClick={() => setNonce((value) => value + 1)}
-                aria-label={t('stage.refreshPreviewTitle')}>
-                <RefreshCw className="size-3.5" />
-              </button></CanvasTooltip>
-            </>
-          )}
-          <CanvasTooltip label={t('stage.duplicateArtboard')}><button type="button" className={controlClass} onClick={onDuplicate} aria-label={t('stage.duplicateArtboard')}>
-            <Copy className="size-3.5" />
-          </button></CanvasTooltip>
-          {canRemove && <CanvasTooltip label={t('stage.removeArtboard')}><button type="button" className={controlClass} onClick={onRemove} aria-label={t('stage.removeArtboard')}>
-            <Trash2 className="size-3.5" />
-          </button></CanvasTooltip>}
-        </div>
+        {!compactActions && <div className="ml-auto flex shrink-0 gap-0.5 opacity-75 transition-opacity group-hover/header:opacity-100 focus-within:opacity-100" onPointerDown={(event) => event.stopPropagation()}>
+          {actions.map(({ label, Icon, run, ...state }) => <CanvasTooltip key={label} label={label}>
+            <button type="button" className={controlClass} onClick={run} aria-label={label} aria-pressed={'pressed' in state ? state.pressed : undefined}>
+              <Icon aria-hidden="true" className="size-3.5" />
+            </button>
+          </CanvasTooltip>)}
+        </div>}
 
       </header>
 
-      <div className={`relative rounded-(--cl-radius-window) bg-(--cl-surface-solid) shadow-(--cl-shadow-window) ring-1 ${active ? 'ring-(--cl-accent)/55' : 'ring-(--cl-border)'}`}>
+      <div className={`relative rounded-(--cl-radius-window) bg-(--cl-surface-solid) shadow-(--cl-shadow-window) outline ${active ? 'outline-(--cl-accent)/55' : 'outline-(--cl-border)'}`}
+        style={{ outlineWidth: invZoom }}>
         <div ref={windowRef} data-specimen-frame="true"
           className="relative overflow-clip rounded-(--cl-radius-window)"
           style={autoHeight && Specimen ? undefined : { height: autoHeight ? node.height : displayHeight }}>
@@ -399,11 +409,12 @@ export function ArtboardCard({
         </div>
         {resizeHandles.map(({ kind, label, className }) => (
           <div key={kind} data-resize-handle={kind} title={t(label)}
-            className={`absolute z-35 touch-none ${className}`}
+            className={`absolute z-35 touch-none ${className}`} style={resizeHandleStyle(kind, zoom)}
             onPointerDown={(event) => startGesture(event, kind)} {...gestureEvents} />
         ))}
         {gesture && gesture !== 'move' && (
-          <span className="pointer-events-none absolute -bottom-8 right-0 z-35 rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)">
+          <span className="pointer-events-none absolute right-0 top-full z-35 whitespace-nowrap rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)"
+            style={{ marginTop: 8 * invZoom, transform: `scale(${invZoom})`, transformOrigin: 'top right' }}>
             {node.width} × {displayHeight}px
           </span>
         )}

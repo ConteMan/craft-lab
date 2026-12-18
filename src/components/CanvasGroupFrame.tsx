@@ -1,5 +1,5 @@
 import { Check, ChevronDown, GripHorizontal, Palette, Scan, Tag, Trash2 } from 'lucide-react';
-import { clampGroupHeight, clampGroupWidth, GROUP_BADGE_MAX_LENGTH, GROUP_HEADER_HEIGHT, GROUP_TONES,
+import { clampGroupHeight, clampGroupWidth, GROUP_BADGE_MAX_LENGTH, GROUP_HEADER_HEIGHT, GROUP_TONES, resizeHandleStyle,
   type CanvasGroupNode, type GroupTone, type GroupVerdict } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import type { StartCanvasDrag } from './CanvasNoteCard';
@@ -12,6 +12,7 @@ export const groupToneColors: Record<GroupTone, string> = {
 
 interface CanvasGroupFrameProps {
   node: CanvasGroupNode;
+  zoom: number;
   active: boolean;
   onActivate: () => void;
   onChange: (patch: Partial<CanvasGroupNode>) => void;
@@ -23,30 +24,43 @@ interface CanvasGroupFrameProps {
 
 const verdicts = ['compare', 'recommended', 'pending', ''] as const satisfies readonly GroupVerdict[];
 const handles = [
-  { id: 'width', className: 'inset-y-2 -right-1 w-2 cursor-ew-resize' },
-  { id: 'height', className: 'inset-x-2 -bottom-1 h-2 cursor-ns-resize' },
-  { id: 'both', className: '-bottom-1 -right-1 size-3 cursor-nwse-resize' },
+  { id: 'width', className: 'inset-y-2 cursor-ew-resize' },
+  { id: 'height', className: 'inset-x-2 cursor-ns-resize' },
+  { id: 'both', className: 'cursor-nwse-resize' },
 ] as const;
 const action = 'grid size-6 shrink-0 place-items-center rounded-(--cl-radius-control) hover:bg-(--cl-hover)';
 
-export function CanvasGroupFrame({ node, active, onActivate, onChange, onDrag, onMove, onFit, onRemove }: CanvasGroupFrameProps) {
+export function CanvasGroupFrame({ node, zoom, active, onActivate, onChange, onDrag, onMove, onFit, onRemove }: CanvasGroupFrameProps) {
   const { t } = useI18n();
   const tone = node.tone ?? 'neutral';
   const color = groupToneColors[tone];
   const badge = node.badge ?? '';
+  const invZoom = zoom > 0 ? 1 / zoom : 1;
+  const screenWidth = node.width * zoom;
+  const compactActions = screenWidth < 260;
+  const compactBadge = screenWidth < 100;
   function verdictLabel(value: GroupVerdict) {
     return t(value ? `canvas.verdict.${value}` : 'canvas.clearBadge');
   }
   const preset = verdicts.find((value) => value === badge);
   const badgeText = preset ? verdictLabel(preset) : badge;
 
+  function toneOptions(close: () => void) {
+    return GROUP_TONES.map((option) => <button key={option} type="button" data-menu-item className={menuItemClass}
+      aria-pressed={tone === option} onClick={() => { onChange({ tone: option }); close(); }}>
+      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: groupToneColors[option] }} />
+      <span className="mr-auto">{t(`canvas.tone.${option}`)}</span>
+      {tone === option && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+    </button>);
+  }
+
   return (
     <section data-canvas-group={node.id} data-tone={tone} className="group/frame pointer-events-none absolute select-none rounded-(--cl-radius-panel)"
       style={{ left: node.x, top: node.y, width: node.width, height: node.height,
-        border: `1.5px dashed color-mix(in srgb, ${color} ${active ? 76 : 50}%, transparent)`,
+        outline: `${1.5 * invZoom}px dashed color-mix(in srgb, ${color} ${active ? 76 : 50}%, transparent)`,
         backgroundColor: `color-mix(in srgb, ${color} 5%, transparent)` }}>
-      <div data-canvas-group-label className="pointer-events-auto absolute left-1.5 top-0 flex max-w-[calc(100%-12px)] touch-none items-center gap-0.5 text-(color:--cl-text-subtle)"
-        style={{ height: GROUP_HEADER_HEIGHT }} onFocus={onActivate} onPointerDown={(event) => {
+      <div data-canvas-group-label className="pointer-events-auto absolute bottom-full left-0 flex touch-none items-center gap-0.5 px-1 text-(color:--cl-text-subtle)"
+        style={{ width: screenWidth, height: GROUP_HEADER_HEIGHT, transform: `scale(${invZoom})`, transformOrigin: 'bottom left' }} onFocus={onActivate} onPointerDown={(event) => {
           onActivate();
           if (!(event.target as Element).closest('input, button, [data-floating-ui]')) onMove(event);
         }}>
@@ -55,12 +69,13 @@ export function CanvasGroupFrame({ node, active, onActivate, onChange, onDrag, o
         </span>
         <input value={node.title} aria-label={t('canvas.groupTitle')} placeholder={t('canvas.groupTitle')}
           onChange={(event) => onChange({ title: event.target.value })}
-          className="w-40 min-w-16 rounded-(--cl-radius-control) bg-transparent px-1 py-0.5 text-(length:--cl-font-body) font-semibold text-(color:--cl-text) outline-none focus:bg-(--cl-surface-solid) focus-visible:ring-1 focus-visible:ring-(--cl-accent)" />
+          className="min-w-0 flex-1 rounded-(--cl-radius-control) bg-transparent px-1 py-0.5 text-(length:--cl-font-body) font-semibold text-(color:--cl-text) outline-none focus:bg-(--cl-surface-solid) focus-visible:ring-1 focus-visible:ring-(--cl-accent)" />
         <CanvasPopover panelClassName="w-56" tooltip={{ label: t('canvas.groupBadge') }} trigger={
           <button type="button" aria-label={t('canvas.groupBadge')}
-            className={`${canvasPillClass} h-5 max-w-28 shrink-0 text-(length:--cl-font-caption) ${badge === 'recommended' ? 'bg-(--cl-success)/10 text-(color:--cl-success-text)' : ''}`}>
-            {badgeText ? <span className="truncate">{badgeText}</span> : <Tag aria-hidden="true" className="size-3" />}
-            <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+            className={`${canvasPillClass} h-5 shrink-0 text-(length:--cl-font-caption) ${compactBadge ? 'px-1!' : ''} ${badge === 'recommended' ? 'bg-(--cl-success)/10 text-(color:--cl-success-text)' : ''}`}
+            style={{ maxWidth: Math.max(22, Math.min(112, screenWidth * 0.4)) }}>
+            {!compactBadge && badgeText ? <span className="truncate">{badgeText}</span> : <Tag aria-hidden="true" className="size-3" />}
+            {!compactBadge && <ChevronDown aria-hidden="true" className="size-3 shrink-0" />}
           </button>
         }>
           {(close) => <>
@@ -78,9 +93,19 @@ export function CanvasGroupFrame({ node, active, onActivate, onChange, onDrag, o
                 placeholder={t('canvas.customBadge')} defaultValue={verdicts.some((value) => value === badge) ? '' : badge}
                 className="w-full rounded-(--cl-radius-control) border border-(--cl-border-strong) bg-(--cl-bg) px-2 py-1 text-(length:--cl-font-body) outline-none focus:border-(--cl-accent)" />
             </form>
+            {compactActions && <div className="mt-1 border-t border-(--cl-border) pt-1">
+              <button type="button" data-menu-item className={menuItemClass} onClick={() => { close(); onFit(); }}>
+                <Scan aria-hidden="true" className="size-3.5 shrink-0" /><span className="mr-auto">{t('canvas.fitGroup')}</span>
+              </button>
+              <div className="px-2 pt-1 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{t('canvas.groupTone')}</div>
+              {toneOptions(close)}
+              <button type="button" data-menu-item className={menuItemClass} onClick={() => { close(); onRemove(); }}>
+                <Trash2 aria-hidden="true" className="size-3.5 shrink-0" /><span className="mr-auto">{t('canvas.removeGroup')}</span>
+              </button>
+            </div>}
           </>}
         </CanvasPopover>
-        <div className={`flex shrink-0 items-center ${active ? '' : 'opacity-40 group-hover/frame:opacity-100 group-focus-within/frame:opacity-100'}`}>
+        {!compactActions && <div className={`flex shrink-0 items-center ${active ? '' : 'opacity-40 group-hover/frame:opacity-100 group-focus-within/frame:opacity-100'}`}>
           <CanvasTooltip label={t('canvas.fitGroup')}><button type="button" className={action} aria-label={t('canvas.fitGroup')} onClick={onFit}>
             <Scan aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
@@ -89,21 +114,16 @@ export function CanvasGroupFrame({ node, active, onActivate, onChange, onDrag, o
               <Palette aria-hidden="true" className="size-3.5" />
             </button>
           }>
-            {(close) => GROUP_TONES.map((option) => <button key={option} type="button" data-menu-item className={menuItemClass}
-              aria-pressed={tone === option} onClick={() => { onChange({ tone: option }); close(); }}>
-              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: groupToneColors[option] }} />
-              <span className="mr-auto">{t(`canvas.tone.${option}`)}</span>
-              {tone === option && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
-            </button>)}
+            {toneOptions}
           </CanvasPopover>
           <CanvasTooltip label={t('canvas.removeGroup')}><button type="button" className={`${action} hover:text-(color:--cl-danger-text)`} aria-label={t('canvas.removeGroup')} onClick={onRemove}>
             <Trash2 aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
-        </div>
+        </div>}
       </div>
       {handles.map(({ id, className }) => (
         <div key={id} data-canvas-group-resize={id} title={t(`canvas.resizeGroup.${id}`)}
-          className={`pointer-events-auto absolute touch-none ${className}`} onPointerDown={(event) => {
+          className={`pointer-events-auto absolute touch-none ${className}`} style={resizeHandleStyle(id, zoom)} onPointerDown={(event) => {
             onActivate();
             onDrag(event, (dx, dy) => onChange({ width: id === 'height' ? node.width : clampGroupWidth(node.width + dx),
               height: id === 'width' ? node.height : clampGroupHeight(node.height + dy) }));
