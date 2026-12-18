@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type PointerEvent } from 'react';
 import { Copy, GripHorizontal, Trash2 } from 'lucide-react';
 import { clampNoteWidth, DEFAULT_NOTE_HEIGHT, NOTE_TONES, type CanvasNoteNode, type NoteTone } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
+import { CanvasTooltip } from './CanvasTooltip';
 
 export type StartCanvasDrag = (event: PointerEvent<HTMLElement>, move: (dx: number, dy: number) => void) => void;
 
@@ -60,26 +61,26 @@ export function CanvasNoteCard({ node, active, autoFocus, onActivate, onChange, 
       style={{ left: node.x, top: node.y, width: node.width, minHeight: DEFAULT_NOTE_HEIGHT,
         backgroundColor: tone === 'neutral' ? 'var(--cl-surface-solid)' : `color-mix(in srgb, ${noteToneColors[tone]} 9%, var(--cl-surface-solid))` }}>
       <div data-canvas-note-grip className="flex h-6 touch-none cursor-grab select-none items-center justify-between px-0.5 text-(color:--cl-text-subtle) active:cursor-grabbing"
-        title={t('canvas.moveNote')} onPointerDown={(event) => {
+        onPointerDown={(event) => {
           if ((event.target as Element).closest('button')) return;
           onDrag(event, (dx, dy) => onChange({ x: node.x + dx, y: node.y + dy }));
         }}>
-        <GripHorizontal aria-hidden="true" className="size-4" />
+        <span title={t('canvas.moveNote')}><GripHorizontal aria-hidden="true" className="size-4" /></span>
         <div className={`flex items-center gap-0.5 ${active ? '' : 'opacity-40 group-hover/note:opacity-100 group-focus-within/note:opacity-100'}`}>
           {NOTE_TONES.map((option) => {
             const label = t(`canvas.tone.${option}`);
-            return <button key={option} type="button" className={action} title={label} aria-label={label} aria-pressed={tone === option}
+            return <CanvasTooltip key={option} label={label}><button type="button" className={action} aria-label={label} aria-pressed={tone === option}
               onClick={() => onChange({ tone: option })}>
               <span className="size-2 rounded-full" style={{ backgroundColor: noteToneColors[option],
                 outline: tone === option ? `1px solid ${noteToneColors[option]}` : undefined, outlineOffset: 2 }} />
-            </button>;
+            </button></CanvasTooltip>;
           })}
-          <button type="button" className={action} title={t('canvas.duplicateNote')} aria-label={t('canvas.duplicateNote')} onClick={onDuplicate}>
+          <CanvasTooltip label={t('canvas.duplicateNote')}><button type="button" className={action} aria-label={t('canvas.duplicateNote')} onClick={onDuplicate}>
             <Copy aria-hidden="true" className="size-3.5" />
-          </button>
-          <button type="button" className={`${action} hover:text-(color:--cl-danger-text)`} title={t('canvas.removeNote')} aria-label={t('canvas.removeNote')} onClick={onRemove}>
+          </button></CanvasTooltip>
+          <CanvasTooltip label={t('canvas.removeNote')}><button type="button" className={`${action} hover:text-(color:--cl-danger-text)`} aria-label={t('canvas.removeNote')} onClick={onRemove}>
             <Trash2 aria-hidden="true" className="size-3.5" />
-          </button>
+          </button></CanvasTooltip>
         </div>
       </div>
       <input ref={titleRef} className={`${textField} mt-1 py-0.5 text-(length:--cl-font-title) font-semibold`}

@@ -5,13 +5,14 @@ import { ARTBOARD_HEADER_HEIGHT, DEFAULT_NOTE_HEIGHT, imageRect, type ArtboardNo
 import { useI18n } from '../lib/i18n';
 import { groupToneColors } from './CanvasGroupFrame';
 import { noteToneColors } from './CanvasNoteCard';
+import { CanvasTooltip } from './CanvasTooltip';
 
 interface CanvasMinimapProps {
   artboards: readonly ArtboardNode[];
   notes: readonly CanvasNoteNode[];
   groups: readonly CanvasGroupNode[];
   images: readonly CanvasImageNode[];
-  activeId: string;
+  activeId: string | null;
   measuredHeights: Readonly<Record<string, number>>;
   measuredNoteHeights: Readonly<Record<string, number>>;
   measuredImageHeights: Readonly<Record<string, number>>;
@@ -72,10 +73,9 @@ export function CanvasMinimap({
 
   return (
     <div data-floating-ui="true" className="absolute bottom-4 right-4 z-20 overflow-hidden rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface) shadow-(--cl-shadow-float) backdrop-blur-xl">
-      <button
+      <CanvasTooltip label={t('stage.minimapNavigate')} side="top"><button
         type="button"
         aria-label={t('stage.minimapNavigate')}
-        title={t('stage.minimapNavigate')}
         className={`relative block touch-none overflow-hidden bg-(--cl-canvas) ${dragMap ? 'cursor-grabbing' : 'cursor-grab'}`}
         style={{ width: MAP_WIDTH, height: MAP_HEIGHT }}
         onPointerDown={(event) => {
@@ -124,20 +124,20 @@ export function CanvasMinimap({
           className="pointer-events-none absolute rounded-[2px] border border-(--cl-info)/75 bg-(--cl-info)/10"
           style={mapRect(viewportX, viewportY, visibleWidth, visibleHeight)}
         />
-      </button>
+      </button></CanvasTooltip>
       <div className="flex items-center justify-between gap-1 border-t border-(--cl-border) px-1.5 py-0.5 text-(length:--cl-font-caption)">
-        <button type="button" className={controlClass} onClick={() => onZoom(-0.1)} title={t('stage.zoomOutTitle')} aria-label={t('stage.zoomOutTitle')}>
+        <CanvasTooltip label={t('stage.zoomOutHint')} shortcut="-" side="top"><button type="button" className={controlClass} onClick={() => onZoom(-0.1)} aria-label={t('stage.zoomOutTitle')}>
           <Minus className="size-3.5" />
-        </button>
-        <button type="button" className={`${controlClass} font-mono tabular-nums`} onClick={onReset} title={t('stage.zoomResetTitle')} aria-label={t('stage.zoomResetTitle')}>
+        </button></CanvasTooltip>
+        <CanvasTooltip label={t('stage.zoomResetHint')} shortcut="0" side="top"><button type="button" className={`${controlClass} font-mono tabular-nums`} onClick={onReset} aria-label={t('stage.zoomResetTitle')}>
           {Math.round(camera.zoom * 100)}%
-        </button>
-        <button type="button" className={controlClass} onClick={() => onZoom(0.1)} title={t('stage.zoomInTitle')} aria-label={t('stage.zoomInTitle')}>
+        </button></CanvasTooltip>
+        <CanvasTooltip label={t('stage.zoomInHint')} shortcut="+ / =" side="top"><button type="button" className={controlClass} onClick={() => onZoom(0.1)} aria-label={t('stage.zoomInTitle')}>
           <Plus className="size-3.5" />
-        </button>
-        <button type="button" className={controlClass} onClick={onFitAll} title={t('stage.zoomFitTitle')} aria-label={t('stage.zoomFitTitle')}>
+        </button></CanvasTooltip>
+        <CanvasTooltip label={t('stage.zoomFitHint')} shortcut="F" side="top"><button type="button" className={controlClass} onClick={onFitAll} aria-label={t('stage.zoomFitTitle')}>
           <Maximize className="size-3.5" />
-        </button>
+        </button></CanvasTooltip>
       </div>
     </div>
   );

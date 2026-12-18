@@ -197,7 +197,7 @@ function nextId(prefix: string, existing: readonly { id: string }[]) {
 }
 
 export function createNextPage(
-  existingPages: readonly CanvasPage[], manifest: StudyManifest,
+  existingPages: readonly CanvasPage[],
   options?: { duplicate?: CanvasPage; defaultNamePrefix?: string },
 ): CanvasPage {
   const id = nextId('page', existingPages);
@@ -207,7 +207,7 @@ export function createNextPage(
   while (names.has(`${prefix} ${index}`)) index += 1;
   const name = `${prefix} ${index}`;
   const source = options?.duplicate;
-  if (!source) return createDefaultPage(manifest, name, id);
+  if (!source) return { id, name, artboards: [], notes: [], groups: [], images: [] };
   return { id, name, artboards: source.artboards.map((node) => ({ ...node })),
     notes: source.notes.map((node) => ({ ...node })), groups: source.groups.map((node) => ({ ...node })),
     images: source.images.map((node) => ({ ...node })),
@@ -277,7 +277,7 @@ function normalizeArtboard(node: ArtboardNode, manifest: StudyManifest): Artboar
 
 function readPage(value: unknown, manifest: StudyManifest): CanvasPage | undefined {
   if (!isRecord(value) || !isId(value.id) || !isId(value.name) ||
-      !Array.isArray(value.artboards) || !value.artboards.length || !value.artboards.every(isArtboard) || !uniqueIds(value.artboards) ||
+      !Array.isArray(value.artboards) || !value.artboards.every(isArtboard) || !uniqueIds(value.artboards) ||
       !Array.isArray(value.notes) || !value.notes.every(isNote) || !uniqueIds(value.notes) ||
       !Array.isArray(value.groups) || !value.groups.every(isGroup) || !uniqueIds(value.groups) ||
       (value.images !== undefined && (!Array.isArray(value.images) || !value.images.every(isImage) || !uniqueIds(value.images))) ||
@@ -340,7 +340,7 @@ export function saveStudyCanvasLayout(slug: string, layout: StudyCanvasLayout) {
 export function createNextArtboard(
   existing: readonly ArtboardNode[],
   manifest: StudyManifest,
-  options?: { base?: ArtboardNode; duplicate?: boolean },
+  options?: { base?: ArtboardNode; duplicate?: boolean; viewId?: string },
 ): ArtboardNode {
   const rightmost = existing.reduce<ArtboardNode | undefined>((right, node) =>
     !right || node.x + node.width > right.x + right.width ? node : right, undefined);
@@ -348,7 +348,7 @@ export function createNextArtboard(
   const duplicate = options?.duplicate ? base : undefined;
   const anchor = rightmost ?? base;
   const usedViews = new Set(existing.map((node) => node.viewId));
-  const viewId = duplicate?.viewId ?? manifest.views.find((view) => !usedViews.has(view.id))?.id ??
+  const viewId = duplicate?.viewId ?? options?.viewId ?? manifest.views.find((view) => !usedViews.has(view.id))?.id ??
     base?.viewId ?? defaultView(manifest);
   return {
     ...(duplicate ?? defaultSize(manifest, viewId)),

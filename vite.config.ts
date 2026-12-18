@@ -64,10 +64,18 @@ async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
   }
 }
 
-function readRequestBody(req: NodeJS.ReadableStream): Promise<string> {
+function readRequestBody(req: NodeJS.ReadableStream, maxBytes = Infinity): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+    let size = 0;
+    req.on('data', (chunk) => {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += bytes.length;
+      if (size > maxBytes) {
+        chunks.length = 0;
+        reject(new StudyRequestError(413, 'imageTooLarge', 'Image exceeds 20 MB'));
+      } else chunks.push(bytes);
+    });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
@@ -141,14 +149,82 @@ async function statIfPresent(filePath: string) {
   }
 }
 
-async function readStudyRequest(req: NodeJS.ReadableStream): Promise<Record<string, unknown>> {
+async function readStudyRequest(req: NodeJS.ReadableStream, maxBytes?: number): Promise<Record<string, unknown>> {
   try {
-    const body: unknown = JSON.parse(await readRequestBody(req));
+    const body: unknown = JSON.parse(await readRequestBody(req, maxBytes));
     if (body && typeof body === 'object' && !Array.isArray(body)) return body as Record<string, unknown>;
-  } catch {
+  } catch (error) {
+    if (error instanceof StudyRequestError) throw error;
     throw new StudyRequestError(400, 'invalidRequest', 'Invalid JSON body');
   }
   throw new StudyRequestError(400, 'invalidRequest', 'Expected a JSON object');
+}
+
+const maxShotBytes = 20 * 1024 * 1024;
+const shotExtensions = { png: '.png', jpeg: '.jpg', jpg: '.jpg', webp: '.webp', gif: '.gif', 'svg+xml': '.svg' } as const;
+const shotMimeTypes: Record<string, string> = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+  '.gif': 'image/gif', '.svg': 'image/svg+xml',
+};
+
+function parseShot({ filename, dataUrl }: Record<string, unknown>) {
+  const invalid = () => new StudyRequestError(400, 'invalidImage', 'Expected a valid image data URL');
+  if (typeof dataUrl !== 'string' || (filename !== undefined && typeof filename !== 'string')) throw invalid();
+  const header = /^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,/i.exec(dataUrl);
+  if (!header) throw invalid();
+  const encoded = dataUrl.slice(header[0].length);
+  if (encoded.length > Math.ceil(maxShotBytes / 3) * 4) {
+    throw new StudyRequestError(413, 'imageTooLarge', 'Image exceeds 20 MB');
+  }
+  if (!encoded || encoded.length % 4 || /[^A-Za-z0-9+/=]/.test(encoded)) throw invalid();
+  const bytes = Buffer.from(encoded, 'base64');
+  if (bytes.length > maxShotBytes) throw new StudyRequestError(413, 'imageTooLarge', 'Image exceeds 20 MB');
+  if (bytes.toString('base64') !== encoded) throw invalid();
+  const extension = shotExtensions[header[1].toLowerCase() as keyof typeof shotExtensions];
+  const signature = bytes.subarray(0, 12);
+  const isImage = extension === '.png' ? signature.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+    : extension === '.jpg' ? signature.subarray(0, 3).toString('hex') === 'ffd8ff'
+    : extension === '.gif' ? /^GIF8[79]a/.test(signature.toString('ascii'))
+    : extension === '.webp' ? /^RIFF[\s\S]{4}WEBP/.test(signature.toString('latin1'))
+    : /^\s*(?:(?:<\?xml\s[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE\s+svg[^>]*>)\s*)*<svg(?=\s|[/>])/.test(bytes.toString('utf8'));
+  if (!isImage) throw invalid();
+  const basename = (filename ?? '').split(/[\\/]/).pop() ?? '';
+  const stem = basename.slice(0, basename.length - path.extname(basename).length)
+    .normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '');
+  return { bytes, extension, stem: Array.from(stem).slice(0, 50).join('') || 'reference' };
+}
+
+function shotEntry(slug: string, filename: string) {
+  return { filename, url: `/study-shots/${slug}/${encodeURIComponent(filename)}` };
+}
+
+async function listShots(slug: string, directory: string) {
+  try {
+    const entries = await fs.readdir(directory, { withFileTypes: true });
+    return entries.filter((entry) => entry.isFile() && Object.hasOwn(shotMimeTypes, path.extname(entry.name).toLowerCase()))
+      .map((entry) => entry.name).sort().map((filename) => shotEntry(slug, filename));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+async function writeShot(directory: string, { bytes, extension, stem }: ReturnType<typeof parseShot>) {
+  await fs.mkdir(directory, { recursive: true });
+  if (!(await fs.lstat(directory)).isDirectory()) throw new StudyRequestError(400, 'invalidRequest', 'Invalid shots directory');
+  const temporary = path.join(directory, `.${randomUUID()}.tmp`);
+  try {
+    await fs.writeFile(temporary, bytes, { flag: 'wx' });
+    let filename = `${stem}${extension}`;
+    let suffix = 2;
+    while (fsSync.lstatSync(path.join(directory, filename), { throwIfNoEntry: false })) {
+      filename = `${stem}-${suffix++}${extension}`;
+    }
+    fsSync.renameSync(temporary, path.join(directory, filename));
+    return filename;
+  } finally {
+    await fs.rm(temporary, { force: true });
+  }
 }
 
 async function createStudy(directory: string, manifest: StudyManifest): Promise<void> {
@@ -358,27 +434,28 @@ function craftLabApiPlugin(): Plugin {
         // Serve study screenshots from studies/<slug>/shots/<filename>
         const shotMatch = pathname.match(/^\/study-shots\/([^/]+)\/([^/]+)$/);
         if (shotMatch && req.method === 'GET') {
-          const [, slug, filename] = shotMatch;
-          if (!isSafeSlug(slug) || filename.includes('..') || filename.includes('/')) {
+          const [, slug, encodedFilename] = shotMatch;
+          const filename = (() => {
+            try { return decodeURIComponent(encodedFilename); } catch { return ''; }
+          })();
+          if (!isSafeSlug(slug) || !filename || /[\\/\0]/.test(filename) || filename === '.' || filename === '..') {
             res.statusCode = 400;
             res.end('Bad request');
             return;
           }
-          const filePath = path.join(STUDIES_DIR, slug, 'shots', decodeURIComponent(filename));
+          const directory = path.join(STUDIES_DIR, slug, 'shots');
+          const filePath = path.join(directory, filename);
           try {
+            if (!(await statIfPresent(path.dirname(directory)))?.isDirectory() ||
+                !(await statIfPresent(directory))?.isDirectory() || !(await statIfPresent(filePath))?.isFile()) {
+              res.statusCode = 404;
+              return res.end('Not found');
+            }
             const data = await fs.readFile(filePath);
             const ext = path.extname(filePath).toLowerCase();
-            const mime =
-              ext === '.png'
-                ? 'image/png'
-                : ext === '.jpg' || ext === '.jpeg'
-                  ? 'image/jpeg'
-                  : ext === '.webp'
-                    ? 'image/webp'
-                    : ext === '.svg'
-                      ? 'image/svg+xml'
-                      : 'application/octet-stream';
-            res.setHeader('Content-Type', mime);
+            res.setHeader('Content-Type', shotMimeTypes[ext] ?? 'application/octet-stream');
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            if (ext === '.svg') res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; style-src 'unsafe-inline'");
             res.end(data);
           } catch {
             res.statusCode = 404;
@@ -387,25 +464,40 @@ function craftLabApiPlugin(): Plugin {
           return;
         }
 
-        // List shots for a study
         const shotsListMatch = pathname.match(/^\/api\/studies\/([^/]+)\/shots$/);
-        if (shotsListMatch && req.method === 'GET') {
+        if (shotsListMatch && (req.method === 'GET' || req.method === 'POST')) {
           const slug = shotsListMatch[1];
-          if (!isSafeSlug(slug)) return sendJson(res, 400, { error: 'Invalid slug' });
-          const shotsDir = path.join(STUDIES_DIR, slug, 'shots');
           try {
-            const entries = await fs.readdir(shotsDir);
-            const images = entries
-              .filter((f) => /\.(png|jpe?g|webp|gif)$/i.test(f))
-              .sort()
-              .map((filename) => ({
-                filename,
-                url: `/study-shots/${slug}/${encodeURIComponent(filename)}`,
-              }));
-            return sendJson(res, 200, { shots: images });
-          } catch {
-            return sendJson(res, 200, { shots: [] });
+            const directory = studyDirectory(slug);
+            const shotsDir = path.join(directory, 'shots');
+            if (req.method === 'GET') {
+              const exists = (await statIfPresent(directory))?.isDirectory() && (await statIfPresent(shotsDir))?.isDirectory();
+              return sendJson(res, 200, { shots: exists ? await listShots(slug, shotsDir) : [] });
+            }
+            if (!(await statIfPresent(directory))?.isDirectory()) {
+              throw new StudyRequestError(404, 'studyMissing', 'Study directory not found');
+            }
+            const image = parseShot(await readStudyRequest(req, Math.ceil(maxShotBytes / 3) * 4 + 4096));
+            const previous = studyMutations.get(directory) ?? Promise.resolve();
+            const mutation = previous.catch(() => {}).then(async () => {
+              if (!(await statIfPresent(directory))?.isDirectory()) {
+                throw new StudyRequestError(404, 'studyMissing', 'Study directory not found');
+              }
+              const filename = await writeShot(shotsDir, image);
+              sendJson(res, 201, { shot: shotEntry(slug, filename), shots: await listShots(slug, shotsDir) });
+            });
+            studyMutations.set(directory, mutation);
+            try {
+              await mutation;
+            } finally {
+              if (studyMutations.get(directory) === mutation) studyMutations.delete(directory);
+            }
+          } catch (error) {
+            if (error instanceof StudyRequestError) return sendJson(res, error.status, { error: error.message, code: error.code });
+            server.config.logger.error(`Shot request failed: ${error instanceof Error ? error.message : error}`);
+            return sendJson(res, 500, { error: 'Shot request failed', code: 'requestFailed' });
           }
+          return;
         }
 
         const studyMatch = pathname.match(/^\/api\/studies\/([^/]+)$/);
@@ -699,8 +791,8 @@ function craftLabStudiesPlugin(): Plugin {
     configureServer(server) {
       server.watcher.add(STUDIES_DIR);
       const reloadStudies = (filePath: string) => {
-        const [slug] = path.relative(STUDIES_DIR, filePath).split(path.sep);
-        if (!isSafeSlug(slug) || filePath.endsWith('.tmp')) return;
+        const [slug, entry] = path.relative(STUDIES_DIR, filePath).split(path.sep);
+        if (!isSafeSlug(slug) || entry === 'shots' || filePath.endsWith('.tmp')) return;
         if (invalidateStudies(server, filePath)) {
           server.ws.send({ type: 'full-reload' });
         }

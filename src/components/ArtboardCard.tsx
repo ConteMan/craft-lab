@@ -13,6 +13,7 @@ import { useI18n } from '../lib/i18n';
 import { AnnotationLayer } from './AnnotationLayer';
 import { CalloutOverlay } from './CalloutOverlay';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
+import { CanvasTooltip } from './CanvasTooltip';
 
 type AnnotationProps = Pick<ComponentProps<typeof AnnotationLayer>,
   'viewportRef' | 'annotations' | 'selectedId' | 'onSelectId' | 'onCreate' | 'onToggleStatus' | 'onDelete'>;
@@ -24,6 +25,7 @@ export interface FrameInput {
   onKeyDown: (event: KeyboardEvent) => void;
   onKeyUp: (event: KeyboardEvent) => void;
   onMiddlePan: (event: PointerEvent) => void;
+  onPaste: (event: ClipboardEvent) => void;
 }
 
 interface ArtboardCardProps {
@@ -169,6 +171,7 @@ export function ArtboardCard({
     };
     const onKeyDown = (event: KeyboardEvent) => frameListeners.current.frameInput.onKeyDown(event);
     const onKeyUp = (event: KeyboardEvent) => frameListeners.current.frameInput.onKeyUp(event);
+    const onPaste = (event: ClipboardEvent) => frameListeners.current.frameInput.onPaste(event);
     doc.addEventListener('pointerdown', onDown, true);
     doc.addEventListener('pointermove', onPan, true);
     doc.addEventListener('pointerup', onPan, true);
@@ -177,6 +180,7 @@ export function ArtboardCard({
     doc.addEventListener('wheel', onWheel, { passive: false });
     frameWindow.addEventListener('keydown', onKeyDown);
     frameWindow.addEventListener('keyup', onKeyUp);
+    frameWindow.addEventListener('paste', onPaste);
     detachFrame.current = () => {
       doc.removeEventListener('pointerdown', onDown, true);
       doc.removeEventListener('pointermove', onPan, true);
@@ -186,6 +190,7 @@ export function ArtboardCard({
       doc.removeEventListener('wheel', onWheel);
       frameWindow.removeEventListener('keydown', onKeyDown);
       frameWindow.removeEventListener('keyup', onKeyUp);
+      frameWindow.removeEventListener('paste', onPaste);
     };
   }
 
@@ -265,9 +270,9 @@ export function ArtboardCard({
           : <Globe aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-faint)" />)
           : <AppWindow aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-faint)" />}
         {manifest.views.length > 1 ? (
-          <CanvasPopover panelClassName="w-56" trigger={
+          <CanvasPopover panelClassName="w-56" tooltip={{ label: t('stage.artboardView', { view: title }) }} trigger={
             <button type="button" className={`${controlClass} min-w-0 shrink! font-medium aria-expanded:bg-(--cl-hover)`}
-              title={t('stage.artboardView', { view: title })} aria-label={t('stage.artboardView', { view: title })}>
+              aria-label={t('stage.artboardView', { view: title })}>
               <span className="truncate">{title}</span><ChevronDown aria-hidden="true" className="size-3 shrink-0" />
             </button>
           }>
@@ -280,11 +285,11 @@ export function ArtboardCard({
             ))}
           </CanvasPopover>
         ) : <span title={title} className="min-w-0 truncate px-1 font-medium text-(color:--cl-text-subtle)">{title}</span>}
-        <CanvasPopover panelClassName="w-68 text-(length:--cl-font-caption)" onOpenChange={(nextOpen) => {
+        <CanvasPopover panelClassName="w-68 text-(length:--cl-font-caption)" tooltip={{ label: t('stage.artboardSize') }} onOpenChange={(nextOpen) => {
           if (nextOpen) setSizeDraft({ width: String(node.width), height: String(displayHeight) });
         }} trigger={
           <button type="button" className={`${canvasPillClass} h-5 shrink-0 font-mono tabular-nums`}
-            title={t('stage.artboardSize')} aria-label={t('stage.artboardSizeCurrent', { width: node.width, height: displayHeight })}>
+            aria-label={t('stage.artboardSizeCurrent', { width: node.width, height: displayHeight })}>
             {node.width} × {displayHeight}<ChevronDown aria-hidden="true" className="size-3" />
           </button>
         }>
@@ -346,27 +351,26 @@ export function ArtboardCard({
         <div className="ml-auto flex shrink-0 gap-0.5 opacity-75 transition-opacity group-hover/header:opacity-100 focus-within:opacity-100" onPointerDown={(event) => event.stopPropagation()}>
           {liveUrl && (
             <>
-              <button type="button" className={controlClass} aria-pressed={Boolean(node.fullPageHeight)}
-                title={t(node.fullPageHeight ? 'stage.restoreHeight' : 'stage.expandPage')}
+              <CanvasTooltip label={t(node.fullPageHeight ? 'stage.restoreHeight' : 'stage.expandPage')}><button type="button" className={controlClass} aria-pressed={Boolean(node.fullPageHeight)}
                 aria-label={t(node.fullPageHeight ? 'stage.restoreHeight' : 'stage.expandPage')}
                 onClick={() => {
                   if (!node.fullPageHeight) setPageHeight({ key: iframeKey, height: readPageHeight(iframeRef.current, node.height) });
                   onChange({ fullPageHeight: !node.fullPageHeight });
                 }}>
                 {node.fullPageHeight ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-              </button>
-              <button type="button" className={controlClass} onClick={() => setNonce((value) => value + 1)}
-                title={t('stage.refreshPreviewTitle')} aria-label={t('stage.refreshPreviewTitle')}>
+              </button></CanvasTooltip>
+              <CanvasTooltip label={t('stage.refreshPreviewTitle')}><button type="button" className={controlClass} onClick={() => setNonce((value) => value + 1)}
+                aria-label={t('stage.refreshPreviewTitle')}>
                 <RefreshCw className="size-3.5" />
-              </button>
+              </button></CanvasTooltip>
             </>
           )}
-          <button type="button" className={controlClass} onClick={onDuplicate} title={t('stage.duplicateArtboard')} aria-label={t('stage.duplicateArtboard')}>
+          <CanvasTooltip label={t('stage.duplicateArtboard')}><button type="button" className={controlClass} onClick={onDuplicate} aria-label={t('stage.duplicateArtboard')}>
             <Copy className="size-3.5" />
-          </button>
-          {canRemove && <button type="button" className={controlClass} onClick={onRemove} title={t('stage.removeArtboard')} aria-label={t('stage.removeArtboard')}>
+          </button></CanvasTooltip>
+          {canRemove && <CanvasTooltip label={t('stage.removeArtboard')}><button type="button" className={controlClass} onClick={onRemove} aria-label={t('stage.removeArtboard')}>
             <Trash2 className="size-3.5" />
-          </button>}
+          </button></CanvasTooltip>}
         </div>
 
       </header>
