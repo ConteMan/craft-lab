@@ -28,10 +28,44 @@ export interface CanvasCamera {
   zoom: number;
 }
 
-export interface StudyCanvasLayout {
-  version: 1;
+export type NoteTone = 'neutral' | 'accent' | 'warm' | 'mint';
+export type GroupTone = 'neutral' | 'accent' | 'success' | 'warning';
+export type GroupVerdict = '' | 'compare' | 'recommended' | 'pending';
+
+interface CanvasRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface CanvasNoteNode extends Omit<CanvasRect, 'height'> {
+  id: string;
+  title: string;
+  body: string;
+  tone?: NoteTone;
+}
+
+export interface CanvasGroupNode extends CanvasRect {
+  id: string;
+  title: string;
+  badge?: string;
+  tone?: GroupTone;
+}
+
+export interface CanvasPage {
+  id: string;
+  name: string;
   artboards: ArtboardNode[];
+  notes: CanvasNoteNode[];
+  groups: CanvasGroupNode[];
   camera?: CanvasCamera;
+}
+
+export interface StudyCanvasLayout {
+  version: 2;
+  activePageId: string;
+  pages: CanvasPage[];
 }
 
 export interface WorldBounds {
@@ -50,6 +84,18 @@ export const MAX_ARTBOARD_WIDTH = 2400;
 export const MIN_ARTBOARD_HEIGHT = 320;
 export const MAX_ARTBOARD_HEIGHT = 4800;
 export const ARTBOARD_HEADER_HEIGHT = 36;
+export const MIN_NOTE_WIDTH = 220;
+export const MAX_NOTE_WIDTH = 640;
+export const DEFAULT_NOTE_WIDTH = 280;
+export const DEFAULT_NOTE_HEIGHT = 104;
+export const MIN_GROUP_WIDTH = 320;
+export const MAX_GROUP_WIDTH = 4800;
+export const MIN_GROUP_HEIGHT = 240;
+export const MAX_GROUP_HEIGHT = 4800;
+export const GROUP_HEADER_HEIGHT = 32;
+export const GROUP_BADGE_MAX_LENGTH = 24;
+export const NOTE_TONES: readonly NoteTone[] = ['neutral', 'accent', 'warm', 'mint'];
+export const GROUP_TONES: readonly GroupTone[] = ['neutral', 'accent', 'success', 'warning'];
 
 export const VIEWPORT_PRESETS: readonly ViewportPreset[] = [
   { id: 'iphone-se', label: 'iPhone SE', category: 'mobile', width: 375, height: 667 },
@@ -73,8 +119,24 @@ export function clampArtboardHeight(height: number) {
   return Math.round(Math.min(MAX_ARTBOARD_HEIGHT, Math.max(MIN_ARTBOARD_HEIGHT, height)));
 }
 
+export function clampNoteWidth(width: number) {
+  return Math.round(Math.min(MAX_NOTE_WIDTH, Math.max(MIN_NOTE_WIDTH, width)));
+}
+
+export function clampGroupWidth(width: number) {
+  return Math.round(Math.min(MAX_GROUP_WIDTH, Math.max(MIN_GROUP_WIDTH, width)));
+}
+
+export function clampGroupHeight(height: number) {
+  return Math.round(Math.min(MAX_GROUP_HEIGHT, Math.max(MIN_GROUP_HEIGHT, height)));
+}
+
 export function getCanvasStorageKey(slug: string) {
   return `craft-lab:canvas-layout:v1:${slug}`;
+}
+
+export function getCanvasStorageKeyV2(slug: string) {
+  return `craft-lab:canvas-layout:v2:${slug}`;
 }
 
 export function resolveViewLiveUrl(manifest: StudyManifest, viewId: string) {
@@ -94,9 +156,38 @@ function defaultSize(manifest: StudyManifest, viewId: string) {
   };
 }
 
-export function createDefaultLayout(manifest: StudyManifest): StudyCanvasLayout {
+export function createDefaultLayout(manifest: StudyManifest) {
   const viewId = defaultView(manifest);
-  return { version: 1, artboards: [{ id: 'ab_default', viewId, x: 0, y: 0, ...defaultSize(manifest, viewId) }] };
+  return { version: 1 as const, artboards: [{ id: 'ab_default', viewId, x: 0, y: 0, ...defaultSize(manifest, viewId) }] };
+}
+
+export function createDefaultPage(manifest: StudyManifest, name = 'Page 1', id = 'page_default'): CanvasPage {
+  return { id, name, artboards: createDefaultLayout(manifest).artboards, notes: [], groups: [] };
+}
+
+function nextId(prefix: string, existing: readonly { id: string }[]) {
+  const base = `${prefix}_${Date.now().toString(36)}`;
+  const ids = new Set(existing.map((node) => node.id));
+  let suffix = 0;
+  while (ids.has(`${base}_${suffix}`)) suffix += 1;
+  return `${base}_${suffix}`;
+}
+
+export function createNextPage(
+  existingPages: readonly CanvasPage[], manifest: StudyManifest,
+  options?: { duplicate?: CanvasPage; defaultNamePrefix?: string },
+): CanvasPage {
+  const id = nextId('page', existingPages);
+  const prefix = options?.defaultNamePrefix ?? 'Page';
+  const names = new Set(existingPages.map((page) => page.name));
+  let index = existingPages.length + 1;
+  while (names.has(`${prefix} ${index}`)) index += 1;
+  const name = `${prefix} ${index}`;
+  const source = options?.duplicate;
+  if (!source) return createDefaultPage(manifest, name, id);
+  return { id, name, artboards: source.artboards.map((node) => ({ ...node })),
+    notes: source.notes.map((node) => ({ ...node })), groups: source.groups.map((node) => ({ ...node })),
+    ...(source.camera && { camera: { ...source.camera } }) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -111,41 +202,94 @@ function isCoordinate(value: unknown): value is number {
   return isFiniteNumber(value) && Math.abs(value) < Number.MAX_SAFE_INTEGER;
 }
 
+function isId(value: unknown): value is string {
+  return typeof value === 'string' && Boolean(value.trim());
+}
+
+function isPositioned(value: unknown): value is Record<string, unknown> & { id: string; x: number; y: number } {
+  return isRecord(value) && isId(value.id) && isCoordinate(value.x) && isCoordinate(value.y);
+}
+
+function isArtboard(value: unknown): value is ArtboardNode {
+  return isPositioned(value) && isId(value.viewId) && isFiniteNumber(value.width) && isFiniteNumber(value.height) &&
+    (value.title === undefined || typeof value.title === 'string') &&
+    (value.heightAuto === undefined || typeof value.heightAuto === 'boolean') &&
+    (value.fullPageHeight === undefined || typeof value.fullPageHeight === 'boolean');
+}
+
+function isNote(value: unknown): value is CanvasNoteNode {
+  return isPositioned(value) && typeof value.title === 'string' && typeof value.body === 'string' &&
+    isFiniteNumber(value.width) && (value.tone === undefined || NOTE_TONES.some((tone) => tone === value.tone));
+}
+
+function isGroup(value: unknown): value is CanvasGroupNode {
+  return isPositioned(value) && typeof value.title === 'string' && isFiniteNumber(value.width) && isFiniteNumber(value.height) &&
+    (value.badge === undefined || (typeof value.badge === 'string' && value.badge.length <= GROUP_BADGE_MAX_LENGTH)) &&
+    (value.tone === undefined || GROUP_TONES.some((tone) => tone === value.tone));
+}
+
+function isCamera(value: unknown): value is CanvasCamera {
+  return isRecord(value) && isCoordinate(value.x) && isCoordinate(value.y) &&
+    isFiniteNumber(value.zoom) && value.zoom > 0 && value.zoom <= MAX_ZOOM;
+}
+
+function uniqueIds(nodes: readonly { id: string }[]) {
+  return new Set(nodes.map((node) => node.id)).size === nodes.length;
+}
+
+function normalizeArtboard(node: ArtboardNode, manifest: StudyManifest): ArtboardNode {
+  const viewId = manifest.views.some((view) => view.id === node.viewId) ? node.viewId : defaultView(manifest);
+  const normalized = { ...node, viewId, width: clampArtboardWidth(node.width), height: clampArtboardHeight(node.height) };
+  if (viewId === node.viewId) return normalized;
+  return { ...normalized, heightAuto: !resolveViewLiveUrl(manifest, viewId), fullPageHeight: false };
+}
+
+function readPage(value: unknown, manifest: StudyManifest): CanvasPage | undefined {
+  if (!isRecord(value) || !isId(value.id) || !isId(value.name) ||
+      !Array.isArray(value.artboards) || !value.artboards.length || !value.artboards.every(isArtboard) || !uniqueIds(value.artboards) ||
+      !Array.isArray(value.notes) || !value.notes.every(isNote) || !uniqueIds(value.notes) ||
+      !Array.isArray(value.groups) || !value.groups.every(isGroup) || !uniqueIds(value.groups) ||
+      (value.camera !== undefined && !isCamera(value.camera))) return;
+  return {
+    id: value.id, name: value.name, ...(value.camera && { camera: value.camera }),
+    artboards: value.artboards.map((node) => normalizeArtboard(node, manifest)),
+    notes: value.notes.map((node) => ({ ...node, width: clampNoteWidth(node.width) })),
+    groups: value.groups.map((node) => ({ ...node, width: clampGroupWidth(node.width), height: clampGroupHeight(node.height) })),
+  };
+}
+
 export function loadStudyCanvasLayout(manifest: StudyManifest): StudyCanvasLayout {
-  const fallback = createDefaultLayout(manifest);
+  const page = createDefaultPage(manifest);
+  const fallback: StudyCanvasLayout = { version: 2, activePageId: page.id, pages: [page] };
   try {
-    const raw = globalThis.localStorage.getItem(getCanvasStorageKey(manifest.slug));
-    const saved: unknown = raw && JSON.parse(raw);
-    if (!isRecord(saved) || saved.version !== 1 || !Array.isArray(saved.artboards)) return fallback;
-
-    const seen = new Set<string>();
-    const artboards: ArtboardNode[] = [];
-    for (const item of saved.artboards as unknown[]) {
-      if (!isRecord(item) || typeof item.id !== 'string' || !item.id.trim() || seen.has(item.id) ||
-          typeof item.viewId !== 'string' || !isCoordinate(item.x) || !isCoordinate(item.y) ||
-          !isFiniteNumber(item.width) || !isFiniteNumber(item.height)) continue;
-
-      const viewId = manifest.views.some((view) => view.id === item.viewId) ? item.viewId : defaultView(manifest);
-      const live = Boolean(resolveViewLiveUrl(manifest, viewId));
-      artboards.push({
-        id: item.id,
-        viewId,
-        x: item.x,
-        y: item.y,
-        width: clampArtboardWidth(item.width),
-        height: clampArtboardHeight(item.height),
-        ...(typeof item.title === 'string' ? { title: item.title } : {}),
-        heightAuto: !live && (typeof item.heightAuto === 'boolean' ? item.heightAuto : true),
-        ...(live && item.fullPageHeight === true ? { fullPageHeight: true } : {}),
-      });
-      seen.add(item.id);
+    const rawV2 = globalThis.localStorage.getItem(getCanvasStorageKeyV2(manifest.slug));
+    if (rawV2 !== null) {
+      const saved: unknown = JSON.parse(rawV2);
+      if (!isRecord(saved) || saved.version !== 2 || !Array.isArray(saved.pages)) return fallback;
+      const pages: CanvasPage[] = [];
+      for (const item of saved.pages) {
+        const parsed = readPage(item, manifest);
+        if (!parsed) return fallback;
+        pages.push(parsed);
+      }
+      const activePageId = saved.activePageId;
+      return uniqueIds(pages) && typeof activePageId === 'string' && pages.some((item) => item.id === activePageId)
+        ? { version: 2, activePageId, pages } : fallback;
     }
 
-    if (artboards.length === 0) return fallback;
-    const camera = saved.camera;
-    return isRecord(camera) && isCoordinate(camera.x) && isCoordinate(camera.y) && isFiniteNumber(camera.zoom)
-      ? { version: 1, artboards, camera: { x: camera.x, y: camera.y, zoom: clampZoom(camera.zoom) } }
-      : { version: 1, artboards };
+    const rawV1 = globalThis.localStorage.getItem(getCanvasStorageKey(manifest.slug));
+    const legacy: unknown = rawV1 && JSON.parse(rawV1);
+    if (!isRecord(legacy) || legacy.version !== 1 || !Array.isArray(legacy.artboards)) return fallback;
+    const seen = new Set<string>();
+    const artboards = legacy.artboards.filter(isArtboard).flatMap((node) => {
+      if (seen.has(node.id)) return [];
+      seen.add(node.id);
+      const normalized = normalizeArtboard(node, manifest);
+      return [normalized.heightAuto === undefined ? { ...normalized, heightAuto: !resolveViewLiveUrl(manifest, normalized.viewId) } : normalized];
+    });
+    if (!artboards.length) return fallback;
+    const camera = isCamera(legacy.camera) ? legacy.camera : undefined;
+    return { ...fallback, pages: [{ ...page, artboards, ...(camera && { camera }) }] };
   } catch {
     return fallback;
   }
@@ -153,7 +297,7 @@ export function loadStudyCanvasLayout(manifest: StudyManifest): StudyCanvasLayou
 
 export function saveStudyCanvasLayout(slug: string, layout: StudyCanvasLayout) {
   try {
-    globalThis.localStorage.setItem(getCanvasStorageKey(slug), JSON.stringify(layout));
+    globalThis.localStorage.setItem(getCanvasStorageKeyV2(slug), JSON.stringify(layout));
   } catch {
     return;
   }
@@ -172,36 +316,104 @@ export function createNextArtboard(
   const usedViews = new Set(existing.map((node) => node.viewId));
   const viewId = duplicate?.viewId ?? manifest.views.find((view) => !usedViews.has(view.id))?.id ??
     base?.viewId ?? defaultView(manifest);
-  const prefix = `ab_${Date.now().toString(36)}`;
-  const usedIds = new Set(existing.map((node) => node.id));
-  let suffix = 0;
-  while (usedIds.has(`${prefix}_${suffix}`)) suffix += 1;
   return {
     ...(duplicate ?? defaultSize(manifest, viewId)),
-    id: `${prefix}_${suffix}`,
+    id: nextId('ab', existing),
     viewId,
     x: anchor ? anchor.x + anchor.width + 72 : 0,
     y: anchor?.y ?? 0,
   };
 }
 
-export function computeArtboardsBounds(
-  artboards: readonly ArtboardNode[],
-  measuredHeights?: Readonly<Record<string, number>>,
-): WorldBounds {
-  if (!artboards.length) return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
+type Heights = Readonly<Record<string, number>>;
+
+function artboardRect(node: ArtboardNode, heights?: Heights): CanvasRect {
+  return { ...node, height: ARTBOARD_HEADER_HEIGHT + (heights?.[node.id] ?? node.height) };
+}
+
+function noteRect(node: CanvasNoteNode, heights?: Heights): CanvasRect {
+  return { ...node, height: heights?.[node.id] ?? DEFAULT_NOTE_HEIGHT };
+}
+
+function computeBounds(rects: readonly CanvasRect[]): WorldBounds {
+  if (!rects.length) return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  for (const node of artboards) {
-    const height = measuredHeights?.[node.id] ?? node.height;
+  for (const node of rects) {
     minX = Math.min(minX, node.x);
     minY = Math.min(minY, node.y);
     maxX = Math.max(maxX, node.x + node.width);
-    maxY = Math.max(maxY, node.y + ARTBOARD_HEADER_HEIGHT + height);
+    maxY = Math.max(maxY, node.y + node.height);
   }
   return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+}
+
+export function computeArtboardsBounds(artboards: readonly ArtboardNode[], measuredHeights?: Heights): WorldBounds {
+  return computeBounds(artboards.map((node) => artboardRect(node, measuredHeights)));
+}
+
+export function createNextNote(
+  existingNotes: readonly CanvasNoteNode[], artboards: readonly ArtboardNode[], activeArtboard?: ArtboardNode,
+  options?: { defaultTitle?: string },
+): CanvasNoteNode {
+  const anchor = activeArtboard ?? artboards[0];
+  const right = [...artboards, ...existingNotes].reduce((edge, node) => Math.max(edge, node.x + node.width), -Infinity);
+  return { id: nextId('note', existingNotes), title: options?.defaultTitle ?? 'Note', body: '',
+    x: Number.isFinite(right) ? right + 48 : 0, y: anchor?.y ?? 0, width: DEFAULT_NOTE_WIDTH };
+}
+
+function paddedGroupRect(bounds: WorldBounds, padding: number, headerHeight = 0): CanvasRect {
+  return { x: bounds.minX - padding, y: bounds.minY - padding - headerHeight,
+    width: clampGroupWidth(bounds.width + padding * 2), height: clampGroupHeight(bounds.height + padding * 2 + headerHeight) };
+}
+
+export function createNextGroup(
+  existingGroups: readonly CanvasGroupNode[], artboards: readonly ArtboardNode[], activeArtboard?: ArtboardNode,
+  measuredHeights?: Heights, options?: { defaultTitle?: string },
+): CanvasGroupNode {
+  const anchor = activeArtboard ?? artboards[0];
+  const nearby = anchor ? artboards.filter((node) => node.id !== anchor.id).sort((left, right) => {
+    const distance = (node: ArtboardNode) => Math.hypot(node.x + node.width / 2 - anchor.x - anchor.width / 2,
+      node.y + node.height / 2 - anchor.y - anchor.height / 2);
+    return distance(left) - distance(right);
+  }) : [];
+  const boards = anchor ? [anchor] : [];
+  let bounds = computeArtboardsBounds(boards, measuredHeights);
+  for (const node of nearby) {
+    const candidate = computeArtboardsBounds([...boards, node], measuredHeights);
+    if (candidate.width + 80 > MAX_GROUP_WIDTH || candidate.height + 80 + GROUP_HEADER_HEIGHT > MAX_GROUP_HEIGHT) continue;
+    boards.push(node);
+    bounds = candidate;
+    if (boards.length === 3) break;
+  }
+  if (anchor && boards.length === 1) bounds.width = anchor.width * 2 + 72;
+  return { id: nextId('group', existingGroups), title: options?.defaultTitle ?? 'Comparison group',
+    ...paddedGroupRect(bounds, 40, GROUP_HEADER_HEIGHT) };
+}
+
+export function isRectInsideGroup(rect: CanvasRect, group: CanvasGroupNode): boolean {
+  const centerX = rect.x + rect.width / 2;
+  const centerY = rect.y + rect.height / 2;
+  return centerX >= group.x && centerX <= group.x + group.width && centerY >= group.y && centerY <= group.y + group.height;
+}
+
+export function computeGroupFitRect(
+  group: CanvasGroupNode, artboards: readonly ArtboardNode[], notes: readonly CanvasNoteNode[],
+  measuredArtboardHeights?: Heights, measuredNoteHeights?: Heights,
+): CanvasRect | undefined {
+  const members = [...artboards.map((node) => artboardRect(node, measuredArtboardHeights)),
+    ...notes.map((node) => noteRect(node, measuredNoteHeights))].filter((rect) => isRectInsideGroup(rect, group));
+  return members.length ? paddedGroupRect(computeBounds(members), 36) : undefined;
+}
+
+export function computePageBounds(
+  artboards: readonly ArtboardNode[], notes: readonly CanvasNoteNode[], groups: readonly CanvasGroupNode[],
+  measuredArtboardHeights?: Heights, measuredNoteHeights?: Heights,
+): WorldBounds {
+  return computeBounds([...artboards.map((node) => artboardRect(node, measuredArtboardHeights)),
+    ...notes.map((node) => noteRect(node, measuredNoteHeights)), ...groups]);
 }
 
 export function computeFitCamera(bounds: WorldBounds, viewportW: number, viewportH: number, padding = 56): CanvasCamera {
