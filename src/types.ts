@@ -137,6 +137,8 @@ export interface LoadedStudy {
   manifest: StudyManifest;
   callouts: CalloutItem[];
   initialAnnotations: AnnotationItem[];
+  initialCanvas?: unknown;
+  initialShots?: { filename: string; url: string }[];
   designSystem?: StudyDesignSystem;
   loadSpecimen: () => Promise<{ default: ComponentType<SpecimenProps> }>;
 }

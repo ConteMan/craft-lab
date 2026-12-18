@@ -42,9 +42,9 @@ import { getPresetsForKind, getStatusMeta, normalizeStatus } from '../lib/status
 import { useShellTheme } from '../lib/theme';
 import {
   DEFAULT_NOTE_HEIGHT, IMAGE_HEADER_HEIGHT, MIN_ZOOM, alignImageToArtboard, centerCameraOnWorldPoint, computeFitCamera, computeGroupFitRect, computePageBounds,
-  clampImageWidth, createNextArtboard, createNextGroup, createNextImage, createNextNote, createNextPage, imageRect, isRectInsideGroup, loadStudyCanvasLayout,
-  resolveViewLiveUrl, saveStudyCanvasLayout, zoomAtPoint,
-  type ArtboardNode, type CanvasCamera, type CanvasGroupNode, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool,
+  clampImageWidth, createDefaultPage, createNextArtboard, createNextGroup, createNextImage, createNextNote, createNextPage, imageRect, isRectInsideGroup,
+  loadLegacyLocalCanvas, loadLocalActivePage, loadLocalCameras, mergeCanvasDocumentWithCameras, parseCanvasDocument, resolveViewLiveUrl, saveLocalActivePage, saveLocalCameras, toCanvasDocument, zoomAtPoint,
+  type ArtboardNode, type CanvasCamera, type CanvasDocument, type CanvasGroupNode, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool, type StudyCanvasLayout,
 } from '../lib/canvasLayout';
 import { ArtboardCard } from './ArtboardCard';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
@@ -57,7 +57,8 @@ import { CanvasTooltip } from './CanvasTooltip';
 import { SpecDocDrawer } from './SpecDocDrawer';
 import { BrandLogo } from './BrandLogo';
 import { StudyModal } from './StudyModal';
-import { importCanvasImage, isImageTransfer, type ShotFile } from '../lib/canvasImageFiles';
+import { isImageTransfer, type ShotFile } from '../lib/canvasImageFiles';
+import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveLocalCanvasDraft } from '../lib/storageAdapter';
 
 interface SpecimenStageProps {
   study: LoadedStudy;
@@ -83,6 +84,32 @@ function zoomCanvasAtPoint(camera: CanvasCamera, nextZoom: number, x: number, y:
   return zoomAtPoint(camera, nextZoom, x, y);
 }
 
+function restoreCanvas(study: LoadedStudy, raw: unknown): StudyCanvasLayout {
+  const manifest = study.manifest;
+  const document = parseCanvasDocument(raw, manifest);
+  const cameras = loadLocalCameras(manifest.slug);
+  if (document) {
+    const localPage = loadLocalActivePage(manifest.slug);
+    const activePageId = localPage && document.pages.some((page) => page.id === localPage) ? localPage : document.activePageId;
+    return mergeCanvasDocumentWithCameras({ ...document, activePageId }, cameras);
+  }
+  const legacy = loadLegacyLocalCanvas(manifest);
+  if (legacy) {
+    const legacyCameras = Object.fromEntries(legacy.pages.flatMap(({ id, camera }) => camera ? [[id, camera]] : []));
+    return mergeCanvasDocumentWithCameras(toCanvasDocument(legacy), { ...legacyCameras, ...cameras });
+  }
+  const page = createDefaultPage(manifest);
+  return mergeCanvasDocumentWithCameras({ version: 2, activePageId: page.id, pages: [page] }, cameras);
+}
+
+function samePageContent(left: CanvasPage[], right: CanvasPage[]) {
+  return left.length === right.length && left.every((page, index) => {
+    const other = right[index];
+    return page.id === other.id && page.name === other.name && page.artboards === other.artboards &&
+      page.notes === other.notes && page.groups === other.groups && page.images === other.images;
+  });
+}
+
 export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const { t, locale, setLocale } = useI18n();
   const shell = useShellTheme();
@@ -105,14 +132,22 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [docDrawerOpen, setDocDrawerOpen] = useState<boolean>(false);
 
-  const [shots, setShots] = useState<ShotFile[]>([]);
+  const [shots, setShots] = useState<ShotFile[]>(study.initialShots ?? []);
   const [referenceMenuOpen, setReferenceMenuOpen] = useState(false);
   const [draggingImages, setDraggingImages] = useState(false);
   const [imageImportFailed, setImageImportFailed] = useState(false);
   const dragDepth = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const [layout, setLayout] = useState(() => loadStudyCanvasLayout(manifest));
+  const [layout, setLayout] = useState(() => restoreCanvas(study,
+    parseCanvasDocument(loadLocalCanvasDraft(manifest.slug), manifest) ?? study.initialCanvas));
+  const [canvasReady, setCanvasReady] = useState(false);
+  const lastPages = useRef(layout.pages);
+  const lastContent = useRef(JSON.stringify(toCanvasDocument(layout).pages));
+  const pendingDocument = useRef<CanvasDocument | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveQueue = useRef(Promise.resolve());
+  const wasBoardGesture = useRef(false);
   const { activePageId, pages } = layout;
   const page = pages.find((entry) => entry.id === activePageId) ?? pages[0];
   const { artboards, notes, groups, images, camera = initialCamera } = page;
@@ -347,7 +382,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     let nextLeft: number | undefined = drop?.x;
     for (const file of files) {
       try {
-        const { shot, shots: updatedShots, width: naturalWidth, height } = await importCanvasImage(manifest.slug, file);
+        const uploaded = await defaultStudyStorage.uploadShot(manifest.slug, file);
+        if (!uploaded) throw new Error('Image import failed');
+        const { shot, shots: updatedShots, width: naturalWidth, height } = uploaded;
         if (updatedShots) {
           setShots((current) => Array.from(new Map([...current, ...updatedShots].map((entry) => [entry.url, entry])).values())
             .sort((left, right) => left.filename.localeCompare(right.filename)));
@@ -395,7 +432,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   function handlePaste(event: ClipboardEvent) {
     const target = event.target as HTMLElement | null;
-    if (editingStudy || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
+    if (!canvasReady || editingStudy || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
     const clipboard = event.clipboardData;
     if (!clipboard) return;
     const files = Array.from(clipboard.files).filter((file) => file.type.startsWith('image/'));
@@ -533,14 +570,81 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     const next = emptyPage ? initialCamera : computeFitCamera({ minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY },
       viewportWidth, viewportHeight);
     updatePage((current) => ({ ...current, camera: next }));
-  }, [emptyPage, minX, minY, maxX, maxY, viewportWidth, viewportHeight, updatePage]);
+  }, [canvasReady, emptyPage, minX, minY, maxX, maxY, viewportWidth, viewportHeight, updatePage]);
+
+  const flushCanvas = useCallback(() => {
+    if (saveTimer.current !== null) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const doc = pendingDocument.current;
+    if (!doc) return;
+    pendingDocument.current = null;
+    const slug = study.manifest.slug;
+    saveLocalCanvasDraft(slug, doc);
+    saveQueue.current = saveQueue.current.then(async () => {
+      if (await defaultStudyStorage.saveCanvas(slug, doc)) clearLocalCanvasDraft(slug, doc);
+    });
+  }, [study.manifest.slug]);
+
+  useEffect(() => {
+    let mounted = true;
+    const slug = study.manifest.slug;
+    void defaultStudyStorage.loadCanvas(slug, study.initialCanvas).then((raw) => {
+      if (!mounted) return;
+      const document = parseCanvasDocument(raw, study.manifest);
+      const rawDraft = loadLocalCanvasDraft(slug);
+      const draft = parseCanvasDocument(rawDraft, study.manifest);
+      const legacy = !document && !draft && raw == null ? loadLegacyLocalCanvas(study.manifest) : null;
+      const next = restoreCanvas(study, draft ?? document);
+      lastPages.current = next.pages;
+      lastContent.current = JSON.stringify(toCanvasDocument(next).pages);
+      if (legacy || (draft && JSON.stringify(draft) !== JSON.stringify(document))) {
+        pendingDocument.current = toCanvasDocument(next);
+      } else if (draft && document) {
+        clearLocalCanvasDraft(slug, rawDraft);
+      }
+      const active = next.pages.find((entry) => entry.id === next.activePageId)!;
+      cameraUsed.current = Boolean(active.camera);
+      setActiveArtboardId(active.artboards[0]?.id ?? null);
+      setLayout(next);
+      setCanvasReady(true);
+    });
+    return () => { mounted = false; };
+  }, [study]);
 
   useLayoutEffect(() => {
-    if (!boardGesture && !isPanning) {
-      saveStudyCanvasLayout(manifest.slug, { ...layout, pages: layout.pages.map((entry) =>
-        entry.camera && entry.camera.zoom < MIN_ZOOM ? { ...entry, camera: undefined } : entry) });
+    if (!canvasReady) return;
+    if (!boardGesture && !isPanning) saveLocalCameras(manifest.slug, layout);
+    saveLocalActivePage(manifest.slug, layout.activePageId);
+    const gestureEnded = wasBoardGesture.current && !boardGesture;
+    wasBoardGesture.current = boardGesture;
+    if (!samePageContent(lastPages.current, layout.pages)) {
+      const doc = toCanvasDocument(layout);
+      const content = JSON.stringify(doc.pages);
+      if (content !== lastContent.current) {
+        lastContent.current = content;
+        pendingDocument.current = doc;
+        if (saveTimer.current !== null) clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
     }
-  }, [boardGesture, isPanning, layout, manifest.slug]);
+    lastPages.current = layout.pages;
+    if (boardGesture) {
+      if (saveTimer.current !== null) clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    } else if (pendingDocument.current) {
+      pendingDocument.current = { ...pendingDocument.current, activePageId: layout.activePageId };
+      if (gestureEnded) flushCanvas();
+      else if (saveTimer.current === null) saveTimer.current = setTimeout(flushCanvas, 250);
+    }
+  }, [canvasReady, boardGesture, isPanning, layout, manifest.slug, flushCanvas]);
+
+  useEffect(() => {
+    window.addEventListener('pagehide', flushCanvas);
+    return () => {
+      window.removeEventListener('pagehide', flushCanvas);
+      flushCanvas();
+    };
+  }, [flushCanvas]);
 
   // Load specimen component
   useEffect(() => {
@@ -553,30 +657,20 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     };
   }, [study]);
 
-  // Fetch live annotations, callouts, and shots from local Vite dev API
   useEffect(() => {
-    fetch(`/api/studies/${manifest.slug}/annotations`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.annotations) setAnnotations(data.annotations);
-      })
-      .catch(() => {});
-
-    fetch(`/api/studies/${manifest.slug}/callouts`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.callouts) setCallouts(data.callouts);
-      })
-      .catch(() => {});
-
-    fetch(`/api/studies/${manifest.slug}/shots`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.shots) setShots((current) => Array.from(new Map<string, ShotFile>(
-          [...data.shots, ...current].map((entry) => [entry.url, entry])).values()));
-      })
-      .catch(() => {});
-  }, [manifest.slug]);
+    let mounted = true;
+    const slug = study.manifest.slug;
+    void defaultStudyStorage.loadAnnotations(slug, study.initialAnnotations).then((items) => {
+      if (mounted) setAnnotations(items);
+    });
+    void defaultStudyStorage.loadCallouts(slug, study.callouts).then((items) => {
+      if (mounted) setCallouts(items);
+    });
+    void defaultStudyStorage.loadShots(slug, study.initialShots).then((items) => {
+      if (mounted) setShots((current) => Array.from(new Map([...items, ...current].map((entry) => [entry.url, entry])).values()));
+    });
+    return () => { mounted = false; };
+  }, [study]);
 
   const handleWheel = useCallback((event: WheelEvent, frame?: HTMLIFrameElement) => {
     const element = viewportRef.current;
@@ -621,7 +715,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   function handleKeyDown(event: KeyboardEvent) {
     const target = event.target as Element | null;
-    if (editingStudy || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+    if (!canvasReady || editingStudy || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
     if (event.key === 'Escape') {
       if (target?.closest?.('[data-canvas-note] input, [data-canvas-note] textarea, [data-canvas-group] input')) {
         (target as HTMLElement).blur();
@@ -756,23 +850,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   const handleChangeStatus = async (next: StudyStatus) => {
     setManifest((current) => ({ ...current, status: next }));
-    await fetch(`/api/studies/${manifest.slug}/manifest`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: next }),
-    }).catch(() => {});
+    await defaultStudyStorage.patchManifest(manifest.slug, { status: next });
   };
 
   const handleUpdateCallout = async (id: string, patch: { title: string; note: string }) => {
-    const res = await fetch(`/api/studies/${manifest.slug}/callouts/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.callouts) setCallouts(data.callouts);
-    }
+    const items = await defaultStudyStorage.updateCallout(manifest.slug, id, patch);
+    if (items) setCallouts(items);
   };
 
   const handleFocusCalloutFromDoc = (item: CalloutItem) => {
@@ -802,13 +885,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     tag: AnnotationTag;
     note: string;
   }) => {
-    const res = await fetch(`/api/studies/${manifest.slug}/annotations`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) {
-      const data = await res.json();
+    const data = await defaultStudyStorage.createAnnotation(manifest.slug, payload);
+    if (data) {
       setAnnotations(data.annotations);
       setSelectedAnnId(data.annotation.id);
     }
@@ -816,34 +894,22 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   const handleToggleStatus = async (item: AnnotationItem) => {
     const nextStatus = item.status === 'resolved' ? 'pending' : 'resolved';
-    const res = await fetch(`/api/studies/${manifest.slug}/annotations/${item.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    if (res.ok) {
-      const data = await res.json();
+    const data = await defaultStudyStorage.updateAnnotation(manifest.slug, item.id, { status: nextStatus });
+    if (data) {
       setAnnotations(data.annotations);
     }
   };
 
   const handleDeleteAnnotation = async (id: string) => {
-    const res = await fetch(`/api/studies/${manifest.slug}/annotations/${id}`, {
-      method: 'DELETE',
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setAnnotations(data.annotations);
+    const items = await defaultStudyStorage.deleteAnnotation(manifest.slug, id);
+    if (items) {
+      setAnnotations(items);
       if (selectedAnnId === id) setSelectedAnnId(null);
     }
   };
 
   const handleOpenDesign = async () => {
-    await fetch('/api/open-local', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ relativePath: manifest.designFile || manifest.slug }),
-    }).catch(() => {});
+    await defaultStudyStorage.openDesign(manifest.designFile || manifest.slug);
   };
 
   const layerOptions = [
@@ -857,6 +923,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   return (
     <div
+      inert={!canvasReady}
       className="relative flex h-dvh flex-col overflow-hidden bg-(--cl-canvas) transition-colors duration-200"
     >
       <header data-floating-ui="true"

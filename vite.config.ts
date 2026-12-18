@@ -500,6 +500,45 @@ function craftLabApiPlugin(): Plugin {
           return;
         }
 
+        const canvasMatch = pathname.match(/^\/api\/studies\/([^/]+)\/canvas$/);
+        if (canvasMatch && (req.method === 'GET' || req.method === 'PUT')) {
+          try {
+            const directory = studyDirectory(canvasMatch[1]);
+            if (!(await statIfPresent(directory))?.isDirectory()) {
+              throw new StudyRequestError(404, 'studyMissing', 'Study directory not found');
+            }
+            const filePath = path.join(directory, 'canvas.json');
+            if (req.method === 'GET') return sendJson(res, 200, { canvas: await readJsonFile(filePath, null) });
+            const body = await readStudyRequest(req);
+            if (body.version !== 2 || !Array.isArray(body.pages) || !body.pages.length) {
+              throw new StudyRequestError(400, 'invalidCanvas', 'Expected a version 2 canvas with pages');
+            }
+            delete body.camera;
+            for (const page of body.pages) {
+              if (page && typeof page === 'object' && !Array.isArray(page)) delete page.camera;
+            }
+            const previous = studyMutations.get(directory) ?? Promise.resolve();
+            const mutation = previous.catch(() => {}).then(async () => {
+              if (!(await statIfPresent(directory))?.isDirectory()) {
+                throw new StudyRequestError(404, 'studyMissing', 'Study directory not found');
+              }
+              await writeJsonAtomic(filePath, body);
+              sendJson(res, 200, { canvas: body });
+            });
+            studyMutations.set(directory, mutation);
+            try {
+              await mutation;
+            } finally {
+              if (studyMutations.get(directory) === mutation) studyMutations.delete(directory);
+            }
+          } catch (error) {
+            if (error instanceof StudyRequestError) return sendJson(res, error.status, { error: error.message, code: error.code });
+            server.config.logger.error(`Canvas request failed: ${error instanceof Error ? error.message : error}`);
+            return sendJson(res, 500, { error: 'Canvas request failed', code: 'requestFailed' });
+          }
+          return;
+        }
+
         const studyMatch = pathname.match(/^\/api\/studies\/([^/]+)$/);
         const manifestMatch = pathname.match(/^\/api\/studies\/([^/]+)\/manifest$/);
         const create = pathname === '/api/studies' && req.method === 'POST';
@@ -715,9 +754,11 @@ function craftLabApiPlugin(): Plugin {
 
 function craftLabStudiesPlugin(): Plugin {
   const virtualId = 'virtual:craft-lab-studies';
+  let build = false;
 
   return {
     name: 'craft-lab-studies',
+    configResolved(config) { build = config.command === 'build'; },
     async resolveId(id, importer) {
       if (id === virtualId) return STUDIES_MODULE_ID;
       if (
@@ -754,6 +795,7 @@ function craftLabStudiesPlugin(): Plugin {
         const cVar = `callouts_${idx}`;
         const aVar = `annotations_${idx}`;
         const tVar = `tokens_${idx}`;
+        const canvasVar = `canvas_${idx}`;
 
         imports.push(`import ${mVar} from ${JSON.stringify(manifestPath)};`);
 
@@ -769,6 +811,20 @@ function craftLabStudiesPlugin(): Plugin {
         const hasTokens = fsSync.existsSync(tokensPath);
         if (hasTokens) imports.push(`import ${tVar} from ${JSON.stringify(tokensPath)};`);
 
+        const canvasPath = path.join(dir, 'canvas.json');
+        const canvas = await readJsonFile(canvasPath, null);
+        if (canvas !== null && build) imports.push(`import ${canvasVar} from ${JSON.stringify(canvasPath)};`);
+        const canvasSource = canvas === null ? 'undefined' : build ? canvasVar : JSON.stringify(canvas);
+
+        const shotsDir = path.join(dir, 'shots');
+        const shots = build ? await listShots(slug, shotsDir) : [];
+        if (build) {
+          for (const shot of shots) {
+            this.emitFile({ type: 'asset', fileName: `study-shots/${slug}/${shot.filename}`,
+              source: await fs.readFile(path.join(shotsDir, shot.filename)) });
+          }
+        }
+
         const specimenPath = path.join(dir, 'specimen', 'index.tsx');
         const hasSpecimen = fsSync.existsSync(specimenPath);
 
@@ -776,6 +832,8 @@ function craftLabStudiesPlugin(): Plugin {
     manifest: ${mVar},
     callouts: ${hasCallouts ? cVar : '[]'},
     initialAnnotations: ${hasAnnotations ? aVar : '[]'},
+    initialCanvas: ${canvasSource},
+    initialShots: ${JSON.stringify(shots)},
     designSystem: ${hasTokens ? tVar : 'undefined'},
     loadSpecimen: ${
       hasSpecimen
@@ -792,7 +850,7 @@ function craftLabStudiesPlugin(): Plugin {
       server.watcher.add(STUDIES_DIR);
       const reloadStudies = (filePath: string) => {
         const [slug, entry] = path.relative(STUDIES_DIR, filePath).split(path.sep);
-        if (!isSafeSlug(slug) || entry === 'shots' || filePath.endsWith('.tmp')) return;
+        if (!isSafeSlug(slug) || entry === 'shots' || entry === 'canvas.json' || filePath.endsWith('.tmp')) return;
         if (invalidateStudies(server, filePath)) {
           server.ws.send({ type: 'full-reload' });
         }
