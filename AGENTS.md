@@ -10,7 +10,7 @@
 studies/<slug>/
 ├── manifest.json       # 元信息（kind: study|upgrade, status, version, sourceRepo, liveUrl, references, views, tokens）
 ├── shots/              # 原软件或现状截图（供「对照」模式并排/叠加使用）
-├── design/             # pen.dev (.pen) 画布源文件，纳入 Git 版本控制
+├── canvas.json        # 原生画布文档，存储逻辑素材路径
 ├── specimen/
 │   └── index.tsx       # 可交互复刻或改版草案（导出默认 React 组件）
 ├── callouts.json       # 空间拆解/诊断标注（虚线框 + 引导线 + 文档视图同步）
@@ -25,6 +25,7 @@ studies/<slug>/
 - `pnpm study:inbox [--json]`：输出所有 `pending` 批注清单。
 - `pnpm study:resolve <slug> <annotationId> "<处理结果>"`：原子化将某条批注标为 `resolved`。
 - `pnpm study:new <slug> ["标题"] [--kind=study|upgrade] [--repo=../xxx] [--live-url=...] [--ref=rex]`：新建拆解或导入升级项目。
+- `pnpm study:audit [--json] [--prune-unused]`：默认只读审计素材体积、外部附件及未引用截图，显式加 `--prune-unused` 才删除未引用截图。
 - `pnpm typecheck` / `pnpm build`：校验类型与构建。
 
 ## 原则与约束
@@ -32,3 +33,4 @@ studies/<slug>/
 1. **标注不横穿页面**：`callouts.json` 的 `placement` 应选择离目标 DOM 最近的边（`top / bottom / left / right`），工作台会自动做同侧防重叠排布。
 2. **状态开放不写死**：`status` 支持预设（拆解流：`拆解中 / 复刻中 / 已沉淀 / 已归档`；升级流：`现状诊断 / 方案推演 / 迭代中 / 待验收 / 已合入`）以及任意自定义文本。
 3. **跨仓库边界**：未经用户明确要求，处理 `craft-lab` 批注时**不要自动修改 `sourceRepo` 指向的外部业务仓库**。
+4. **素材路径**：可用 `VITE_ASSET_BASE_URL` 指向远程截图服务，画布文档始终保存 `/study-shots/<slug>/<filename>` 等逻辑路径；`.pen` / Figma 转换由外部 Agent 通过 MCP 完成。

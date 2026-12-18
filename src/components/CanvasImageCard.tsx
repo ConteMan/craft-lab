@@ -3,7 +3,7 @@ import { Copy, GripHorizontal, Image as ImageIcon, Layers, Scan, Trash2 } from '
 import { clampImageOpacity, clampImageWidth, DEFAULT_IMAGE_HEIGHT, IMAGE_HEADER_HEIGHT, resizeHandleStyle,
   type CanvasImageNode, type ImageBlendMode } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
-import { isStoredCanvasImage, readStoredCanvasImage } from '../lib/canvasImageFiles';
+import { isStoredCanvasImage, readStoredCanvasImage, resolveStudyAssetUrl } from '../lib/canvasImageFiles';
 import type { StartCanvasDrag } from './CanvasNoteCard';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
 import { CanvasTooltip } from './CanvasTooltip';
@@ -45,7 +45,7 @@ export function CanvasImageCard({ node, zoom, active, annotating, children, onAc
   const overlay = opacity < 1 || blendMode === 'difference';
   const layer = overlay ? (active ? 35 : 25) : (active ? 20 : 10);
   const title = node.title || node.filename;
-  const src = isStoredCanvasImage(node.url) ? storedImage?.url === node.url ? storedImage.dataUrl : undefined : node.url;
+  const src = isStoredCanvasImage(node.url) ? storedImage?.url === node.url ? storedImage.dataUrl : undefined : resolveStudyAssetUrl(node.url);
 
   useEffect(() => {
     if (!isStoredCanvasImage(node.url)) return;

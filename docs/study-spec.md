@@ -14,7 +14,6 @@
   tokens.json            可缺省，加载为 undefined
   shots/                 运行时由开发服务器读取，不打进虚拟模块
   specimen/index.tsx     可缺省；缺省时 default 组件为 () => null
-  design/                study:new 会创建；*.pen 只由 study:context 列举
 ```
 
 `study:new` 不创建 `tokens.json`。
@@ -42,7 +41,7 @@
 | `updatedAt` | `string` | 是 | 画廊展示，并作为 `getAllStudies()` 的降序键。`PATCH` 写成 `YYYY-MM-DD`。 |
 | `defaultWidth` | `number` | 否 | 舞台初始宽度。缺省时组件使用 `1100`。 |
 | `defaultTheme` | `'light' \| 'dark'` | 否 | 舞台初始主题。缺省时组件使用 `'dark'`。 |
-| `designFile` | `string` | 否 | `POST /api/open-local` 的 `relativePath`。缺省时用 slug。相对研究目录解析。 |
+| `designFile` | `string` | 否 | 旧案例兼容字段，已弃用。 |
 | `views` | `StudyViewDef[]` | 是 | 至少一个视图才能在界面里切换；类型本身不要求非空。 |
 | `tokens` | `TokenControlDef[]` | 否 | 舞台「调参」滑杆。这不是 `tokens.json`。 |
 
@@ -88,7 +87,7 @@
 }
 ```
 
-`study:new` 还会写入 `kind`、`defaultWidth: 1120`、`defaultTheme: "light"`、`designFile: "<slug>/design"`，以及两个滑杆 `sidebarWidth`（180–280，步长 4，默认 220，单位 `px`）和 `borderOpacity`（0.04–0.24，步长 0.02，默认 0.08，单位空字符串）。upgrade 另写 `version: "v0.1"`、`status: "现状诊断"`，并在传入 `--live-url` 时把 `views` 写成 `live` 与 `v2-draft` 两项，且带一条 `iterations`。这些是脚手架默认值，不是类型默认值。
+`study:new` 还会写入 `kind`、`defaultWidth: 1120`、`defaultTheme: "light"`，以及两个滑杆 `sidebarWidth`（180–280，步长 4，默认 220，单位 `px`）和 `borderOpacity`（0.04–0.24，步长 0.02，默认 0.08，单位空字符串）。upgrade 另写 `version: "v0.1"`、`status: "现状诊断"`，并在传入 `--live-url` 时把 `views` 写成 `live` 与 `v2-draft` 两项，且带一条 `iterations`。这些是脚手架默认值，不是类型默认值。
 
 ## `callouts.json`
 
@@ -236,6 +235,6 @@ export default function RexSpecimen({ view, theme, tokens, windowFocused }: Spec
 
 `data-callout` 的值应与 `callouts.json` 的 `selector` 一致。`study:new` 生成的模板只解构 `theme` 与 `tokens`，默认导出名为把 slug 各段首字母大写后加上 `Specimen`，并内联了一套标本自己的背景色。那套颜色属于案例，不属于工作台 Token。
 
-## `design/`
+## 外部设计附件
 
-`study:new` 创建空目录，并把 `designFile` 设为 `<slug>/design`。`study:context` 在该目录列举 `*.pen`。工作台通过 `POST /api/open-local` 用 macOS `open` 打开 `designFile`。`.pen` 文件不是虚拟模块的一部分，也没有 TypeScript 类型。
+外部 Agent 可通过 MCP 导出 `.pen` 或 Figma 设计。`study:audit` 会识别旧案例中存放的 `.pen` 文件及 `design-lab/` 目录。

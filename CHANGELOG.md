@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-18
+
+### Added
+
+- **素材治理（CLB-4）**：图片导入自动优化为 WebP（最长边 2400 px，质量 0.86），保留 GIF 和 SVG 原始内容；服务端按 SHA-256 复用同内容截图。
+- `VITE_ASSET_BASE_URL` 支持将截图渲染到远程素材地址，画布文档继续保存逻辑路径。
+- `study:audit` 统计案例体积、大文件、外部设计附件和未引用截图，支持 JSON 输出及显式 `--prune-unused` 清理。
+
+### Changed
+
+- 移除舞台内置打开设计目录入口及 `.pen` 相关 API 和 CLI 扫描，保留旧 manifest 的 `designFile` 兼容性。外部 Agent 可通过 MCP 转换设计文件。
+
 ## [0.11.0] - 2026-12-18
 
 ### Added

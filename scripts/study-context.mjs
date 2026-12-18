@@ -94,8 +94,7 @@ if (!manifest) {
 const callouts = await readJson(path.join(studyDir, 'callouts.json'), []);
 const annotations = await readJson(path.join(studyDir, 'annotations.json'), []);
 const designSystem = await readJson(path.join(studyDir, 'tokens.json'), null);
-const shots = await listDirFiles(path.join(studyDir, 'shots'), /\.(png|jpe?g|webp|gif)$/i);
-const designFiles = await listDirFiles(path.join(studyDir, 'design'), /\.pen$/i);
+const shots = await listDirFiles(path.join(studyDir, 'shots'), /\.(png|jpe?g|webp|gif|svg)$/i);
 const canvas = summarizeCanvas(await readJson(path.join(studyDir, 'canvas.json')));
 
 // Resolve referenced studies (e.g. Ceave upgrade referencing Rex study)
@@ -131,7 +130,6 @@ const payload = {
   resolvedAnnotationsCount: resolvedAnnotations.length,
   designSystem,
   shots,
-  designFiles,
   canvas,
   referenced,
 };
@@ -154,7 +152,6 @@ if (manifest.sourceRepo) lines.push(`- **Source Repo**: ${manifest.sourceRepo}`)
 if (manifest.liveUrl) lines.push(`- **Live URL**: ${manifest.liveUrl}`);
 if (manifest.references?.length) lines.push(`- **References**: ${manifest.references.join(', ')}`);
 if (shots.length) lines.push(`- **Shots (${shots.length})**: ${shots.join(', ')}`);
-if (designFiles.length) lines.push(`- **pen.dev Files**: ${designFiles.join(', ')}`);
 
 if (canvas && (canvas.pageCount > 1 || canvas.pages.some((page) => page.noteCount || page.groupCount))) {
   lines.push('', '## Canvas');

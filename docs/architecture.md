@@ -81,7 +81,8 @@ slug 一律先经 `isSafeSlug`。非法 slug 在 `/_local/` 返回纯文本 `400
 
 | 方法 | 路径 | 行为 | 成功 |
 | --- | --- | --- | --- |
-| `GET` | `/api/studies/:slug/shots` | 列出 `shots/` 中 `png`、`jpg`、`jpeg`、`webp`、`gif`。缺目录时同样成功，`shots` 为空数组 | `200` `{ shots: [{ filename, url }] }`，`url` 为 `/study-shots/:slug/:filename` |
+| `GET` | `/api/studies/:slug/shots` | 列出 `shots/` 中 `png`、`jpg`、`jpeg`、`webp`、`gif`、`svg`。缺目录时同样成功，`shots` 为空数组 | `200` `{ shots: [{ filename, url }] }`，`url` 为 `/study-shots/:slug/:filename` |
+| `POST` | `/api/studies/:slug/shots` | 接收 `{ filename, dataUrl }`，校验图片并按 SHA-256 复用同内容文件，否则写入新文件 | `201` 新文件 / `200` 去重，均返回 `{ shot, shots, deduplicated }` |
 | `PATCH` | `/api/studies/:slug/manifest` | 合并写入 `status`、`statusColor`、`kind`、`version`、`liveUrl`、`sourceRepo`、`title`、`subtitle`。前六项会 `trim`，`title` 与 `subtitle` 不 trim。只要命中就重写 `updatedAt` 为当天 `YYYY-MM-DD`。文件不存在时从 `{}` 创建 | `200` `{ manifest }` |
 | `GET` | `/api/studies/:slug/callouts` | 读取 `callouts.json`，缺文件为 `[]` | `200` `{ callouts }` |
 | `PATCH` | `/api/studies/:slug/callouts/:id` | 按 `id` 合并 `title`、`note`、`placement`、`layer`、`layerLabel`。`title` 与 `note` 会 trim | `200` `{ callout, callouts }`；无此 id 为 `404` |
@@ -89,7 +90,6 @@ slug 一律先经 `isSafeSlug`。非法 slug 在 `/_local/` 返回纯文本 `400
 | `POST` | `/api/studies/:slug/annotations` | 追加一条。见下方默认值。`note` trim 后为空则拒绝 | `201` `{ annotation, annotations }`；无 note 为 `400` `{ error: "Note is required" }` |
 | `PATCH` | `/api/studies/:slug/annotations/:id` | 合并 `tag`、`note`、`status`、`resolution`，并写 `updatedAt` 为 ISO 时间 | `200` `{ annotation, annotations }`；无此 id 为 `404` |
 | `DELETE` | `/api/studies/:slug/annotations/:id` | 按 `id` 过滤后整表写回。id 不存在时仍写回并返回 `200` | `200` `{ annotations }` |
-| `POST` | `/api/open-local` | 正文 `{ relativePath }`。相对 `STUDIES_DIR` 解析，必须落在该目录之内且路径存在，然后 `execFile('open', [resolved])` | `200` `{ opened }`；越界 `400`，不存在 `404`，`open` 失败 `500` |
 
 `POST /api/studies/:slug/annotations` 的新记录：
 
@@ -99,7 +99,7 @@ slug 一律先经 `isSafeSlug`。非法 slug 在 `/_local/` 返回纯文本 `400
 - `tag` 默认 `'tweak'`。`status` 固定 `'pending'`，`resolution` 固定 `''`。
 - `createdAt` 与 `updatedAt` 为同一次 `new Date().toISOString()`。
 
-舞台上的调用与上表对应：进入案例时 `GET` annotations、callouts、shots；改状态时 `PATCH` manifest 且只送 `{ status }`；改标注时 `PATCH` callouts 且只送 `{ title, note }`；创建批注 `POST`；切换 pending/resolved 时 `PATCH` annotations 且只送 `{ status }`；删除为 `DELETE`。打开设计文件时 `POST /api/open-local`，`relativePath` 为 `manifest.designFile`，缺省为 slug。
+舞台上的调用与上表对应：进入案例时 `GET` annotations、callouts、shots；改状态时 `PATCH` manifest 且只送 `{ status }`；改标注时 `PATCH` callouts 且只送 `{ title, note }`；创建批注 `POST`；切换 pending/resolved 时 `PATCH` annotations 且只送 `{ status }`；删除为 `DELETE`。导入截图时 `POST` shots。
 
 带 id 的 `GET /callouts/:id`、不带 id 的 `PATCH /callouts`、带 id 的 `POST /annotations`、带 id 的 `GET /annotations/:id` 都没有对应分支，请求会落到后续中间件。
 
@@ -115,8 +115,9 @@ slug 一律先经 `isSafeSlug`。非法 slug 在 `/_local/` 返回纯文本 `400
 | `study:context` | `node scripts/study-context.mjs` |
 | `study:inbox` | `node scripts/study-inbox.mjs` |
 | `study:resolve` | `node scripts/study-resolve.mjs` |
+| `study:audit` | `node scripts/study-audit.mjs` |
 
-四者都先调用 `scripts/lib/studies-dir.mjs`。人工闭环是：新建案例、在活界面或 API 留下 `pending` 批注、用 context 读取案例与 `references` 指向的标杆、改标本或 JSON、再用 resolve 写回结论。
+这些命令都先调用 `scripts/lib/studies-dir.mjs`。人工闭环是：新建案例、在活界面或 API 留下 `pending` 批注、用 context 读取案例与 `references` 指向的标杆、改标本或 JSON、再用 resolve 写回结论。
 
 ### `study:new`
 
@@ -126,13 +127,13 @@ pnpm study:new <slug> ["Title"] [--kind=study|upgrade] [--repo=../ceave] [--live
 
 slug 会转成小写，且必须通过与 Vite 相同的正则，否则进程退出码 `1`。`--kind=upgrade` 或出现 `--upgrade` 时 `kind` 为 `upgrade`，否则为 `study`。`--ref` 按逗号拆成 `references`。标题省略时等于 slug。
 
-目标目录已存在则退出，错误行写的是 `studies/<slug>`，这是固定文案，不是解析后的绝对路径。成功时创建 `shots/`、`design/`、`specimen/`，并写入 `manifest.json`、`callouts.json`、`annotations.json`（内容为 `[]`）和 `specimen/index.tsx`。不写 `tokens.json`。脚手架字段与标本模板见 [study-spec.md](./study-spec.md)。成功日志打印解析后的绝对目录。
+目标目录已存在则退出，错误行写的是 `studies/<slug>`，这是固定文案，不是解析后的绝对路径。成功时创建 `shots/`、`specimen/`，并写入 `manifest.json`、`callouts.json`、`annotations.json`（内容为 `[]`）和 `specimen/index.tsx`。不写 `tokens.json`。脚手架字段与标本模板见 [study-spec.md](./study-spec.md)。成功日志打印解析后的绝对目录。
 
 ### `study:context`
 
 无 slug 时列出每个含 `manifest.json` 的子目录：slug、`kind`（缺省按 `study`）、标题、状态、版本、`sourceRepo`、`pending` 条数。末尾提示 `node scripts/study-context.mjs <slug> [--json]`。这条人类可读清单可以执行。
 
-无 slug 且带 `--json`，或带了 slug（无论是否 `--json`），都会读取未声明的标识符 `ROOT_DIR`。执行到该行抛出 `ReferenceError`，不会打印简报。slug 模式下，源码打算输出的内容包括 manifest、callouts、pending 批注、已解决条数、`tokens.json`、`shots/` 图片路径、`design/*.pen` 路径，以及 `references` 里每个标杆的 principles、colors、radii、spacing 和精简 callouts。在移除对 `ROOT_DIR` 的引用之前，这段输出不可用。
+slug 模式输出 manifest、callouts、pending 批注、已解决条数、`tokens.json`、`shots/` 图片路径、画布摘要，以及 `references` 里每个标杆的 principles、colors、radii、spacing 和精简 callouts。两种模式均可加 `--json` 输出结构化数据。
 
 ### `study:inbox`
 

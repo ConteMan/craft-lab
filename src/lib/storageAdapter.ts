@@ -17,7 +17,6 @@ export interface StudyStorageAdapter {
   loadShots(slug: string, initial?: ShotFile[]): Promise<ShotFile[]>;
   uploadShot(slug: string, payload: File): Promise<{ shot: ShotFile; shots?: ShotFile[]; width: number; height: number } | null>;
   patchManifest(slug: string, patch: Partial<StudyManifest>): Promise<StudyManifest | null>;
-  openDesign(relativePath: string): Promise<void>;
 }
 
 function studyPath(slug: string, resource: string, id?: string) {
@@ -113,8 +112,5 @@ export const defaultStudyStorage: StudyStorageAdapter = {
   async patchManifest(slug, patch) {
     const result = await request<{ manifest: StudyManifest }>(studyPath(slug, 'manifest'), 'PATCH', patch);
     return result?.manifest ?? null;
-  },
-  async openDesign(relativePath) {
-    await request('/api/open-local', 'POST', { relativePath });
   },
 };

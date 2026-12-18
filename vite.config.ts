@@ -3,8 +3,8 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
-import { execFile, execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
 import { defineConfig, normalizePath, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -213,6 +213,16 @@ async function listShots(slug: string, directory: string) {
 async function writeShot(directory: string, { bytes, extension, stem }: ReturnType<typeof parseShot>) {
   await fs.mkdir(directory, { recursive: true });
   if (!(await fs.lstat(directory)).isDirectory()) throw new StudyRequestError(400, 'invalidRequest', 'Invalid shots directory');
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  const entries = await fs.readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isFile() || !Object.hasOwn(shotMimeTypes, path.extname(entry.name).toLowerCase())) continue;
+    const existing = path.join(directory, entry.name);
+    const stat = await statIfPresent(existing);
+    if (!stat?.isFile() || stat.size !== bytes.length) continue;
+    const existingDigest = createHash('sha256').update(await fs.readFile(existing)).digest('hex');
+    if (existingDigest === digest) return { filename: entry.name, deduplicated: true };
+  }
   const temporary = path.join(directory, `.${randomUUID()}.tmp`);
   try {
     await fs.writeFile(temporary, bytes, { flag: 'wx' });
@@ -222,7 +232,7 @@ async function writeShot(directory: string, { bytes, extension, stem }: ReturnTy
       filename = `${stem}-${suffix++}${extension}`;
     }
     fsSync.renameSync(temporary, path.join(directory, filename));
-    return filename;
+    return { filename, deduplicated: false };
   } finally {
     await fs.rm(temporary, { force: true });
   }
@@ -484,8 +494,8 @@ function craftLabApiPlugin(): Plugin {
               if (!(await statIfPresent(directory))?.isDirectory()) {
                 throw new StudyRequestError(404, 'studyMissing', 'Study directory not found');
               }
-              const filename = await writeShot(shotsDir, image);
-              sendJson(res, 201, { shot: shotEntry(slug, filename), shots: await listShots(slug, shotsDir) });
+              const { filename, deduplicated } = await writeShot(shotsDir, image);
+              sendJson(res, deduplicated ? 200 : 201, { shot: shotEntry(slug, filename), shots: await listShots(slug, shotsDir), deduplicated });
             });
             studyMutations.set(directory, mutation);
             try {
@@ -727,26 +737,6 @@ function craftLabApiPlugin(): Plugin {
             }
             return;
           }
-        }
-
-        // Open local study folder or .pen file on macOS
-        if (pathname === '/api/open-local' && req.method === 'POST') {
-          const body = JSON.parse((await readRequestBody(req)) || '{}');
-          const relPath = String(body.relativePath ?? '');
-          const resolved = path.resolve(STUDIES_DIR, relPath);
-          if (!resolved.startsWith(STUDIES_DIR + path.sep)) {
-            return sendJson(res, 400, { error: 'Path outside studies directory' });
-          }
-          try {
-            await fs.access(resolved);
-          } catch {
-            return sendJson(res, 404, { error: 'File or directory not found' });
-          }
-          execFile('open', [resolved], (err) => {
-            if (err) sendJson(res, 500, { error: err.message });
-            else sendJson(res, 200, { opened: resolved });
-          });
-          return;
         }
 
         next();

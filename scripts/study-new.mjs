@@ -42,7 +42,6 @@ try {
 }
 
 await fs.mkdir(path.join(studyDir, 'shots'), { recursive: true });
-await fs.mkdir(path.join(studyDir, 'design'), { recursive: true });
 await fs.mkdir(path.join(studyDir, 'specimen'), { recursive: true });
 
 const today = new Date().toISOString().slice(0, 10);
@@ -67,7 +66,6 @@ const manifest = {
   updatedAt: today,
   defaultWidth: 1120,
   defaultTheme: 'light',
-  designFile: `${slug}/design`,
   views: liveUrl
     ? [
         { id: 'live', label: '实时预览 (Live)', liveUrl },
@@ -163,4 +161,4 @@ await fs.writeFile(path.join(studyDir, 'callouts.json'), JSON.stringify(callouts
 await fs.writeFile(path.join(studyDir, 'annotations.json'), '[]\n');
 await fs.writeFile(path.join(studyDir, 'specimen', 'index.tsx'), specimenTsx);
 
-console.log(\`Created \${kind} study at \${studyDir}\`);
+console.log(`Created ${kind} study at ${studyDir}`);

@@ -8,7 +8,6 @@ import {
   Download,
   Eye,
   EyeOff,
-  FolderOpen,
   Group,
   Hand,
   Image as ImageIcon,
@@ -62,7 +61,7 @@ import { CanvasTooltip } from './CanvasTooltip';
 import { SpecDocDrawer } from './SpecDocDrawer';
 import { BrandLogo } from './BrandLogo';
 import { StudyModal } from './StudyModal';
-import { isImageTransfer, type ShotFile } from '../lib/canvasImageFiles';
+import { isImageTransfer, resolveStudyAssetUrl, type ShotFile } from '../lib/canvasImageFiles';
 import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveLocalCanvasDraft, type AnnotationPayload } from '../lib/storageAdapter';
 
 interface SpecimenStageProps {
@@ -1055,10 +1054,6 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setSelectedAnnId(item.id);
   }
 
-  const handleOpenDesign = async () => {
-    await defaultStudyStorage.openDesign(manifest.designFile || manifest.slug);
-  };
-
   const showCanvasNotice = useCallback((tone: 'info' | 'error', text: string) => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     setCanvasNotice({ tone, text });
@@ -1247,7 +1242,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                   <button type="button" data-menu-item title={t('canvas.placeImage', { filename: shot.filename })}
                     aria-label={t('canvas.placeImage', { filename: shot.filename })} className={`${menuItemClass} min-w-0 flex-1`}
                     onClick={() => { addImage(shot); close(); }}>
-                    <img src={shot.url} alt="" draggable={false} className="h-9 w-12 shrink-0 rounded-(--cl-radius-control) bg-(--cl-bg) object-contain" />
+                    <img src={resolveStudyAssetUrl(shot.url)} alt="" draggable={false} className="h-9 w-12 shrink-0 rounded-(--cl-radius-control) bg-(--cl-bg) object-contain" />
                     <span className="mr-auto truncate">{shot.filename}</span>
                   </button>
                   {activeArtboard && <CanvasTooltip label={t('canvas.overlayImage', { filename: shot.filename })}>
@@ -1310,11 +1305,6 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               <button type="button" data-menu-item className={menuItemClass}
                 onClick={() => { setLocale(locale === 'en' ? 'zh-CN' : 'en'); close(); }}>
                 <span>{t('stage.language')}</span><span className="text-(color:--cl-text-subtle)">{t('stage.languageName')}</span>
-              </button>
-              <button type="button" data-menu-item className={menuItemClass} title={t('stage.openDesignTitle')}
-                onClick={() => { void handleOpenDesign(); close(); }}>
-                <FolderOpen aria-hidden="true" className="size-3.5" />
-                <span className="mr-auto">{t('stage.openDesign')}</span><span className="font-mono text-(color:--cl-text-subtle)">.pen</span>
               </button>
               <div className="mt-1 border-t border-(--cl-border) pt-1">
                 <div className={menuHeading}>{t('canvas.documentSection')}</div>

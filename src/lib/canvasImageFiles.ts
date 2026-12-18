@@ -4,6 +4,9 @@ export interface ShotFile {
 }
 
 const maxImageBytes = 20 * 1024 * 1024;
+const MAX_IMAGE_EDGE = 2400;
+const WEBP_QUALITY = 0.86;
+const COMPRESS_THRESHOLD_BYTES = 80 * 1024;
 const storedImagePrefix = 'craft-lab-image:';
 const imageType = /^image\/(?:png|jpe?g|webp|gif|svg\+xml)$/i;
 const imageExtension = /\.(png|jpe?g|webp|gif|svg)$/i;
@@ -34,6 +37,12 @@ export function isStoredCanvasImage(url: string) {
   return url.startsWith(storedImagePrefix);
 }
 
+export function resolveStudyAssetUrl(url: string): string {
+  const assetBase = (import.meta.env.VITE_ASSET_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  if (!assetBase || !url.startsWith('/study-shots/')) return url;
+  return `${assetBase}${url}`;
+}
+
 export function readStoredCanvasImage(url: string): Promise<string | undefined> {
   return imageStorage('readonly', (store) => store.get(url));
 }
@@ -55,22 +64,44 @@ function readImageData(blob: Blob) {
 export async function importCanvasImage(slug: string, file: File) {
   const type = fileType(file);
   if (!type || !file.size || file.size > maxImageBytes) throw new Error('Invalid image file');
-  const dataUrl = await readImageData(file.slice(0, file.size, type));
+  let dataUrl = await readImageData(file.slice(0, file.size, type));
   const image = new Image();
   image.src = dataUrl;
   await image.decode();
-  const { naturalWidth: width, naturalHeight: height } = image;
-  const filename = file.name || `reference.${type.split('/')[1].replace('+xml', '')}`;
+  let { naturalWidth: width, naturalHeight: height } = image;
+  let filename = file.name || `reference.${type.split('/')[1].replace('+xml', '')}`;
+  const longestEdge = Math.max(width, height);
+  if (/^image\/(png|jpe?g|webp)$/i.test(type) && (file.size > COMPRESS_THRESHOLD_BYTES || longestEdge > MAX_IMAGE_EDGE)) {
+    const scale = Math.min(1, MAX_IMAGE_EDGE / longestEdge);
+    const targetWidth = Math.max(1, Math.round(width * scale));
+    const targetHeight = Math.max(1, Math.round(height * scale));
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(image, 0, 0, targetWidth, targetHeight);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', WEBP_QUALITY));
+        if (blob?.type === 'image/webp' && (blob.size < file.size || scale < 1)) {
+          dataUrl = await readImageData(blob);
+          filename = `${filename.replace(/\.[^.]+$/, '')}.webp`;
+          width = targetWidth;
+          height = targetHeight;
+        }
+      }
+    } catch {}
+  }
   const response = await fetch(`/api/studies/${slug}/shots`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename, dataUrl }),
   }).catch(() => null);
-  if (response?.status === 201) {
-    const { shot, shots }: { shot: ShotFile; shots: ShotFile[] } = await response.json();
-    return { shot, shots, width, height };
-  }
   if (response && !response.ok && ![404, 405, 501].includes(response.status)) throw new Error('Image upload failed');
   if (response?.headers.get('Content-Type')?.includes('application/json')) {
     const result = await response.json();
+    if ([200, 201].includes(response.status) && result.shot && Array.isArray(result.shots)) {
+      const { shot, shots }: { shot: ShotFile; shots: ShotFile[] } = result;
+      return { shot, shots, width, height };
+    }
     if (result.code === 'studyMissing') throw new Error('Study directory not found');
   }
   const url = `${storedImagePrefix}${crypto.randomUUID()}`;

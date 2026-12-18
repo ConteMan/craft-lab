@@ -24,7 +24,7 @@ craft-lab                              craft-lab-studies
 │ 工作台 UI · Vite 插件    │  读取     │ <slug>/manifest.json       │
 │ 开发期代理与写回 API     │ ────────► │ callouts / annotations     │
 │ scripts/ CLI             │           │ tokens.json · shots/       │
-└──────────────────────────┘           │ specimen/ · design/        │
+└──────────────────────────┘           │ specimen/ · canvas.json    │
                                        └────────────────────────────┘
 ```
 
@@ -65,8 +65,12 @@ CRAFT_LAB_STUDIES_DIR=./studies pnpm dev
 | `pnpm study:inbox [--json]` | 列出全部 `pending` 批注 |
 | `pnpm study:new <slug> ["标题"] [--kind=study\|upgrade] [--repo=../app] [--live-url=http://127.0.0.1:5173] [--ref=rex]` | 创建案例目录和骨架文件。`slug` 须匹配 `/^[a-z0-9][a-z0-9-]*$/` |
 | `pnpm study:resolve <slug> <annotationId> "<处理结果>"` | 把该批注标为 `resolved` 并写入处理说明 |
+| `pnpm study:audit [--json] [--prune-unused]` | 统计案例及截图体积、大文件、外部设计附件和未引用截图。默认只读，显式加 `--prune-unused` 才删除未引用截图 |
 
 `study:new` 在目标 slug 已存在时会退出，不会覆盖已有案例。
+清理前请先审阅只读报告：尚未放入画布、也未被案例文件引用的备选截图同样会被列为未引用。
+
+构建时可设置 `VITE_ASSET_BASE_URL=https://assets.example.com`，将画布参考图和截图缩略图的 `/study-shots/` 路径指向远程素材服务。`canvas.json` 始终保存原逻辑路径。
 
 ## 目录
 

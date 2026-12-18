@@ -1,5 +1,9 @@
 /// <reference types="vite/client" />
 
+interface ImportMetaEnv {
+  readonly VITE_ASSET_BASE_URL?: string;
+}
+
 declare const __CRAFT_LAB_VERSION__: string;
 declare const __CRAFT_LAB_COMMIT__: string;
 

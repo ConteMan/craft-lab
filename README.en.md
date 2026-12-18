@@ -24,7 +24,7 @@ craft-lab                              craft-lab-studies
 │ Workbench UI · Vite      │  reads    │ <slug>/manifest.json       │
 │ Dev proxy and write API  │ ────────► │ callouts / annotations     │
 │ scripts/ CLI             │           │ tokens.json · shots/       │
-└──────────────────────────┘           │ specimen/ · design/        │
+└──────────────────────────┘           │ specimen/ · canvas.json    │
                                        └────────────────────────────┘
 ```
 
@@ -65,8 +65,12 @@ Run these from the workbench root. Commands that accept `--json` print JSON for 
 | `pnpm study:inbox [--json]` | List every `pending` annotation |
 | `pnpm study:new <slug> ["title"] [--kind=study\|upgrade] [--repo=../app] [--live-url=http://127.0.0.1:5173] [--ref=rex]` | Create the study directory and starter files. `slug` must match `/^[a-z0-9][a-z0-9-]*$/` |
 | `pnpm study:resolve <slug> <annotationId> "<resolution>"` | Mark that annotation `resolved` and store the resolution text |
+| `pnpm study:audit [--json] [--prune-unused]` | Report study and screenshot sizes, large files, external design attachments, and unreferenced shots. Read-only unless `--prune-unused` is set |
 
 `study:new` exits when the slug already exists. It does not overwrite a study.
+Review the report before pruning: shots kept for later use may have no references yet.
+
+Set `VITE_ASSET_BASE_URL=https://assets.example.com` at build time to serve canvas images and thumbnails from a remote `/study-shots/` endpoint. `canvas.json` still stores logical paths.
 
 ## Layout
 
