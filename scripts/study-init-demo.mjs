@@ -4,7 +4,7 @@ import { resolveStudiesDir } from './lib/studies-dir.mjs';
 
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.some((arg) => arg !== '--force')) {
-  console.log('Usage: pnpm study:init-demo [--force]');
+  console.log('Usage: pnpm lab:demo [--force]');
   process.exit(args.includes('--help') ? 0 : 1);
 }
 

@@ -5,7 +5,7 @@ export default {
     workersDev: false,
     domains: ["craftlab.conteman.com"],
     assets: {
-      htmlHandling: "auto-trailing-slash",
+      htmlHandling: "drop-trailing-slash",
       notFoundHandling: "404-page",
     },
   },

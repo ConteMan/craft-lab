@@ -1,0 +1,42 @@
+[
+  {
+    "id": "orient-the-session",
+    "layer": "hierarchy",
+    "layerLabel": "信息层级",
+    "views": ["today"],
+    "selector": "[data-callout=\"today-heading\"]",
+    "title": "先明确本轮目标",
+    "note": "标题下用一句话引导用户选定手头的任务，计时器紧接其后。",
+    "placement": "top"
+  },
+  {
+    "id": "stable-countdown",
+    "layer": "interaction",
+    "layerLabel": "交互",
+    "views": ["today"],
+    "selector": "[data-callout=\"focus-timer\"]",
+    "title": "数字变化时保持对齐",
+    "note": "等宽数字让时间每秒变化时保持稳定，开始、暂停、继续共用同一位置。",
+    "placement": "left"
+  },
+  {
+    "id": "responsive-focus-list",
+    "layer": "layout",
+    "layerLabel": "布局",
+    "views": ["today"],
+    "selector": "[data-callout=\"focus-list\"]",
+    "title": "清单随容器重排",
+    "note": "宽屏并排、窄屏纵排，完成计数始终在标题右边。",
+    "placement": "right"
+  },
+  {
+    "id": "read-the-week",
+    "layer": "interaction",
+    "layerLabel": "交互",
+    "views": ["analytics"],
+    "selector": "[data-callout=\"analytics-chart\"]",
+    "title": "趋势和精确读数一起看",
+    "note": "点击或用键盘选择一天，在周累计旁读出当天分钟数。零分钟也保留可选位置。",
+    "placement": "bottom"
+  }
+]

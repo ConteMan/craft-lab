@@ -37,6 +37,7 @@
 .header-nav { align-items: center; gap: clamp(16px, 2.4vw, 32px); }
 .header-nav a, .header-demo { font-size: 13px; font-weight: 500; white-space: nowrap; color: var(--cl-text-subtle); }
 .header-nav a:hover, .header-demo:hover, .footer-inner a:hover { color: var(--cl-text); }
+.site a[aria-current="page"] { color: var(--cl-accent-text); }
 .header-actions { display: flex; flex-shrink: 0; align-items: center; gap: 4px; }
 .header-demo { margin-right: 5px; }
 .icon-control { display: grid; width: 32px; height: 32px; place-items: center; border-radius: var(--cl-radius-control); color: var(--cl-text-subtle); transition: color 140ms, background 140ms; }
@@ -118,6 +119,8 @@
 .copy-button:hover { background: var(--cl-hover); color: var(--cl-text); }
 .command-code pre { margin: 0; padding: 14px 12px; min-height: 89px; font: 12px/1.8 var(--site-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .copy-error { margin-top: 5px; color: var(--cl-text-subtle); font-size: 12px; }
+.portable-cli { margin-top: 16px; color: var(--cl-text-subtle); font-size: 13px; }
+.portable-cli code { font-family: var(--site-mono); color: var(--cl-text); }
 .quickstart-callout { display: flex; justify-content: space-between; gap: 12px; padding-top: 20px; color: var(--cl-text-subtle); font-size: 14px; }
 .quickstart-callout a { display: inline-flex; align-items: center; gap: 7px; color: var(--cl-accent-text); font-weight: 600; white-space: nowrap; }
 .quickstart-callout a:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -126,6 +129,28 @@
 .footer-brand { color: var(--cl-text); }
 .footer-links { display: flex; align-items: center; gap: 22px; }
 .footer-domain { display: flex; align-items: center; gap: 5px; }
+
+.changelog { max-width: 53rem; margin-inline: auto; padding: clamp(42px, 7vw, 88px) clamp(16px, 4vw, 32px) 76px; }
+.changelog h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.1; letter-spacing: -0.05em; font-weight: 650; }
+.changelog-intro { margin-top: 14px; color: var(--cl-text-subtle); font-size: 16px; }
+.release-timeline { margin: 36px 0 0 4px; border-left: 1px solid var(--cl-border); }
+.release-item { position: relative; padding-left: clamp(16px, 4vw, 32px); }
+.release-item + .release-item { padding-top: 30px; }
+.release-item::before { content: ''; position: absolute; inset: 10px auto auto -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--cl-border-strong); }
+.release-item + .release-item::before { top: 40px; }
+.release-item:first-child::before { background: var(--cl-accent); }
+.release-item article { padding-bottom: 27px; border-bottom: 1px solid var(--cl-border); }
+.release-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.release-heading time { color: var(--cl-text-subtle); font-size: 13px; }
+.release-version { padding: 3px 8px; border: 1px solid var(--cl-border); border-radius: 6px; background: var(--cl-surface); font: 600 13px/1.4 var(--site-mono); }
+.release-link { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; color: var(--cl-accent-text); font-size: 13px; }
+.release-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.release-summary { margin-top: 14px; font-size: 17px; font-weight: 600; }
+.release-group { margin-top: 12px; }
+.release-category { display: inline-block; border-radius: 4px; padding: 1px 7px; background: var(--cl-hover); color: var(--cl-text-subtle); font-size: 12px; font-weight: 600; }
+.release-category[data-category="added"] { background: var(--cl-accent-soft); color: var(--cl-accent-text); }
+.release-group ul { margin-top: 5px; padding-inline-start: 19px; list-style: disc; color: var(--cl-text-subtle); }
+.release-group li + li { margin-top: 3px; }
 
 @media (max-width: 767px) {
   .hero { padding-top: 58px; }
@@ -150,6 +175,7 @@
   .header-inner { gap: 6px; }
   .header-actions { gap: 0; }
   .header-demo { margin-right: 4px; font-size: 12px; }
+  .header-nav a { font-size: 12px; }
   .icon-control { width: 28px; height: 32px; }
   .brand { gap: 5px; font-size: 14px; }
   .version { font-size: 9px; padding-inline: 3px; }
@@ -162,6 +188,7 @@
   .file-tabs button { font-size: 10px; padding-inline: 8px; }
   .quickstart-intro, .quickstart-callout { align-items: flex-start; flex-direction: column; }
   .command-card { padding: 16px; }
+  .release-link { margin-inline-start: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

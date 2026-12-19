@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_ASSET_BASE_URL?: string;
+  readonly VITE_SITE_HOME_URL?: string;
 }
 
 declare const __CRAFT_LAB_VERSION__: string;

@@ -1,0 +1,39 @@
+[
+  {
+    "id": "starter-zh-dom-timer",
+    "anchor": { "kind": "dom", "view": "today", "selector": "[data-callout=\"focus-timer\"]", "xPct": 0.2, "yPct": 0.5, "elXPct": 0.56, "elYPct": 0.36 },
+    "view": "today",
+    "selector": "[data-callout=\"focus-timer\"]",
+    "targetLabel": "专注计时器",
+    "xPct": 0.2,
+    "yPct": 0.5,
+    "tag": "adopt",
+    "note": "开始、暂停和继续时，保留剩余时间的对齐位置。",
+    "status": "pending",
+    "createdAt": "2026-12-19T00:00:00.000Z"
+  },
+  {
+    "id": "starter-zh-image-bar",
+    "anchor": { "kind": "node", "nodeType": "image", "pageId": "reference-pins", "nodeId": "pulse-reference-zh", "nodeTitle": "每周复盘 · 线框参考", "xPct": 0.5, "yPct": 0.66 },
+    "view": "",
+    "selector": "",
+    "xPct": 0.5,
+    "yPct": 0.66,
+    "tag": "question",
+    "note": "参考图用深色标出周四。活画板也能通过文字读出选中的日期吗？",
+    "status": "pending",
+    "createdAt": "2026-12-19T00:01:00.000Z"
+  },
+  {
+    "id": "starter-zh-canvas-gap",
+    "anchor": { "kind": "canvas", "pageId": "reference-pins", "x": 803, "y": 290 },
+    "view": "",
+    "selector": "",
+    "xPct": 0,
+    "yPct": 0,
+    "tag": "pattern",
+    "note": "用相同宽度对比每周复盘。移动参考图或画板时，这枚图钉仍停在当前画布坐标。",
+    "status": "pending",
+    "createdAt": "2026-12-19T00:02:00.000Z"
+  }
+]

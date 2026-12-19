@@ -97,7 +97,7 @@ const designSystem = await readJson(path.join(studyDir, 'tokens.json'), null);
 const shots = await listDirFiles(path.join(studyDir, 'shots'), /\.(png|jpe?g|webp|gif|svg)$/i);
 const canvas = summarizeCanvas(await readJson(path.join(studyDir, 'canvas.json')));
 
-// Resolve referenced studies (e.g. Ceave upgrade referencing Rex study)
+// Resolve design systems referenced by this study.
 const referenced = [];
 for (const refSlug of manifest.references || []) {
   const refDir = path.join(STUDIES_DIR, refSlug);

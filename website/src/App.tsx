@@ -6,9 +6,9 @@ import { CanvasTooltip } from '../../src/components/CanvasTooltip';
 import { useShellTheme } from '../../src/lib/theme';
 import canvasDocument from '../../examples/starter-showcase/canvas.json';
 import annotations from '../../examples/starter-showcase/annotations.json';
+import { ChangelogPage } from './ChangelogPage';
 import { useSiteLocale, type Locale } from './i18n';
 
-const demoUrl = '/demo/#/study/starter-showcase';
 const githubUrl = 'https://github.com/ConteMan/craft-lab';
 const container = 'max-w-6xl mx-auto px-4 sm:px-6';
 const localeOptions: { value: Locale; label: string }[] = [
@@ -17,18 +17,20 @@ const localeOptions: { value: Locale; label: string }[] = [
 ];
 const localCommands = [
   'git clone https://github.com/ConteMan/craft-lab.git',
-  'cd craft-lab && pnpm install',
-  'node bin/craft-lab.mjs init-demo && node bin/craft-lab.mjs',
+  'cd craft-lab',
+  'pnpm install --frozen-lockfile',
+  'pnpm lab:demo',
+  'pnpm dev',
 ];
 const agentCommands = [
-  'node bin/craft-lab.mjs context <slug> --json',
-  'node bin/craft-lab.mjs inbox --json',
-  'node bin/craft-lab.mjs audit',
+  'pnpm lab:context <slug> --json',
+  'pnpm lab:inbox --json',
+  'pnpm lab:audit',
 ];
 const protocolFiles = [
   { name: 'canvas.json', json: true, content: JSON.stringify(canvasDocument, null, 2) },
   { name: 'annotations.json', json: true, content: JSON.stringify(annotations, null, 2) },
-  { name: 'pnpm study:inbox', json: false, content: `Pending annotations (3):\n\n- [starter-showcase] (adopt) #starter-dom-timer @ view=today\n  target: Focus timer\n  note: ${annotations[0].note}\n- [starter-showcase] (question) #starter-image-peak @ image=Analytics · Wireframe (page=reference-pins, 50%, 67%)\n  note: ${annotations[1].note}\n- [starter-showcase] (pattern) #starter-canvas-gap @ canvas (page=reference-pins, x=789, y=290)\n  note: ${annotations[2].note}` },
+  { name: 'pnpm lab:inbox', json: false, content: `Pending annotations (3):\n\n- [starter-showcase] (adopt) #starter-dom-timer @ view=today\n  target: Focus timer\n  note: ${annotations[0].note}\n- [starter-showcase] (question) #starter-image-peak @ image=Analytics · Wireframe (page=reference-pins, 50%, 67%)\n  note: ${annotations[1].note}\n- [starter-showcase] (pattern) #starter-canvas-gap @ canvas (page=reference-pins, x=789, y=290)\n  note: ${annotations[2].note}` },
 ];
 
 function LocaleToggle() {
@@ -63,19 +65,20 @@ function ThemeToggle() {
   </CanvasTooltip>;
 }
 
-function Header() {
-  const { text } = useSiteLocale();
+function Header({ isChangelog }: { isChangelog: boolean }) {
+  const { text, demoUrl } = useSiteLocale();
   return (
     <header className="site-header sticky top-0 z-30">
       <div className={`${container} header-inner h-14`}>
-        <a href="#top" className="brand" aria-label="Craft Lab">
+        <a href={isChangelog ? '/' : '#top'} className="brand" aria-label={text.nav.home}>
           <BrandLogo size={22} className="shrink-0" />
           <span>Craft Lab</span><span className="version">v{__CRAFT_LAB_VERSION__}</span>
         </a>
-        <nav className="header-nav hidden md:flex" aria-label={text.nav.workflow}>
-          <a href="#workflow">{text.nav.workflow}</a>
-          <a href="#capabilities">{text.nav.capabilities}</a>
-          <a href="#quickstart">{text.nav.quickstart}</a>
+        <nav className="header-nav flex" aria-label={text.nav.main}>
+          <a className="hidden md:inline" href="/#workflow">{text.nav.workflow}</a>
+          <a className="hidden md:inline" href="/#capabilities">{text.nav.capabilities}</a>
+          <a className="hidden md:inline" href="/#quickstart">{text.nav.quickstart}</a>
+          <a href="/changelog" aria-current={isChangelog ? 'page' : undefined}>{text.nav.changelog}</a>
         </nav>
         <div className="header-actions">
           <a className="header-demo hidden sm:inline" href={demoUrl}>{text.nav.demo}</a>
@@ -93,7 +96,7 @@ function Header() {
 }
 
 function Hero() {
-  const { text } = useSiteLocale();
+  const { text, demoUrl } = useSiteLocale();
   return (
     <section className={`${container} hero`}>
       <div className="hero-intro">
@@ -185,7 +188,7 @@ function ProtocolPreview() {
         ))}
       </div>
       <pre key={active} id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${active}`} tabIndex={0} className="file-code"><code>
-        {file.json ? <HighlightedJson content={file.content} /> : <><span className="code-key">$ pnpm study:inbox</span>{'\n\n'}{file.content}</>}
+        {file.json ? <HighlightedJson content={file.content} /> : <><span className="code-key">$ pnpm lab:inbox</span>{'\n\n'}{file.content}</>}
       </code></pre>
     </div>
   );
@@ -263,7 +266,7 @@ function CommandCard({ heading, body, commands }: { heading: string; body: strin
 }
 
 function QuickStart() {
-  const { text } = useSiteLocale();
+  const { text, demoUrl } = useSiteLocale();
   return <section id="quickstart" className={`${container} section-block quickstart`}>
     <div className="quickstart-intro section-intro">
       <div><p className="eyebrow">{text.nav.quickstart}</p><h2>{text.quickstart.heading}</h2></div>
@@ -273,6 +276,7 @@ function QuickStart() {
       <CommandCard heading={text.quickstart.local} body={text.quickstart.localBody} commands={localCommands} />
       <CommandCard heading={text.quickstart.agents} body={text.quickstart.agentsBody} commands={agentCommands} />
     </div>
+    <p className="portable-cli">{text.quickstart.portableBefore} <code>craft-lab</code> {text.quickstart.portableBetween} <code>node bin/craft-lab.mjs</code>{text.quickstart.portableAfter}</p>
     <div className="quickstart-callout">
       <span>{text.quickstart.callout}</span>
       <a href={demoUrl}>{text.quickstart.openDemo}<ArrowRight size={16} aria-hidden="true" /></a>
@@ -280,25 +284,26 @@ function QuickStart() {
   </section>;
 }
 
-function Footer() {
-  const { text } = useSiteLocale();
+function Footer({ isChangelog }: { isChangelog: boolean }) {
+  const { text, demoUrl } = useSiteLocale();
   return <footer className="site-footer">
     <div className={`${container} footer-inner`}>
-      <a href="#top" className="footer-brand"><BrandLogo size={20} /><span>Craft Lab</span></a>
+      <a href={isChangelog ? '/' : '#top'} className="footer-brand"><BrandLogo size={20} /><span>Craft Lab</span></a>
       <nav className="footer-links" aria-label="Craft Lab">
         <a href={`${githubUrl}/blob/main/LICENSE`}>{text.license}</a>
         <a href={githubUrl}>GitHub</a>
         <a href={demoUrl}>{text.nav.demo}</a>
+        <a href="/changelog" aria-current={isChangelog ? 'page' : undefined}>{text.nav.changelog}</a>
       </nav>
       <a href="https://craftlab.conteman.com" className="footer-domain">craftlab.conteman.com <ArrowDownRight size={13} aria-hidden="true" /></a>
     </div>
   </footer>;
 }
 
-export default function App() {
+export default function App({ isChangelog }: { isChangelog: boolean }) {
   return <div id="top" className="site">
-    <Header />
-    <main><Hero /><Workflow /><Capabilities /><QuickStart /></main>
-    <Footer />
+    <Header isChangelog={isChangelog} />
+    {isChangelog ? <ChangelogPage githubUrl={githubUrl} /> : <main><Hero /><Workflow /><Capabilities /><QuickStart /></main>}
+    <Footer isChangelog={isChangelog} />
   </div>;
 }

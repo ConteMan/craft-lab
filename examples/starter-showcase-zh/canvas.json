@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "activePageId": "overview",
+  "pages": [
+    {
+      "id": "overview",
+      "name": "总览对比",
+      "artboards": [
+        { "id": "today-desktop", "viewId": "today", "title": "今日专注 · 桌面端", "x": 48, "y": 86, "width": 760, "height": 392 },
+        { "id": "today-mobile", "viewId": "today", "title": "今日专注 · 移动端", "x": 848, "y": 86, "width": 360, "height": 570 }
+      ],
+      "notes": [
+        {
+          "id": "canvas-guide",
+          "title": "试一轮专注",
+          "body": "按 1 试用计时器和清单，再对比宽窄画板。按 2 查看拆解标注，按 D 打开设计系统；切到「参考图与批注」可查看参考图钉和画布图钉。",
+          "tone": "accent",
+          "x": 48,
+          "y": 520,
+          "width": 376
+        }
+      ],
+      "groups": [
+        { "id": "responsive-comparison", "title": "桌面与移动布局对比", "x": 16, "y": 20, "width": 1224, "height": 664, "tone": "success" }
+      ],
+      "images": []
+    },
+    {
+      "id": "reference-pins",
+      "name": "参考图与批注",
+      "artboards": [
+        { "id": "analytics-desktop", "viewId": "analytics", "title": "每周复盘 · 活画板", "x": 838, "y": 86, "width": 736, "height": 426 }
+      ],
+      "notes": [],
+      "groups": [],
+      "images": [
+        { "id": "pulse-reference-zh", "url": "/study-shots/starter-showcase-zh/pulse-reference-zh.svg", "filename": "pulse-reference-zh.svg", "title": "每周复盘 · 线框参考", "x": 32, "y": 86, "width": 736 }
+      ]
+    }
+  ]
+}

@@ -16,7 +16,7 @@
   specimen/index.tsx     可缺省；缺省时 default 组件为 () => null
 ```
 
-`study:new` 不创建 `tokens.json`。
+`lab:new` 不创建 `tokens.json`。
 
 ## `manifest.json`
 
@@ -25,17 +25,17 @@
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `slug` | `string` | 是 | 案例标识。舞台用它拼 API 与代理路径。 |
-| `kind` | `'study' \| 'upgrade'` | 否 | 缺省时 `Gallery`、`SpecimenStage` 与 `study:context` 按 `'study'` 处理。决定 `getPresetsForKind` 使用哪一组状态预设。 |
+| `kind` | `'study' \| 'upgrade'` | 否 | 缺省时 `Gallery`、`SpecimenStage` 与 `lab:context` 按 `'study'` 处理。决定 `getPresetsForKind` 使用哪一组状态预设。 |
 | `title` | `string` | 是 | 画廊与舞台标题。 |
 | `subtitle` | `string` | 是 | 画廊卡片摘要。 |
 | `category` | `string` | 是 | `kind` 不是 `upgrade` 时，画廊卡片右上角显示该字符串。`upgrade` 卡片改显示「项目升级」。 |
 | `platform` | `string` | 是 | 接口要求。当前组件不读取。 |
 | `status` | `string`（`StudyStatus`） | 是 | 自由字符串。预设与遗留映射见下方。 |
 | `statusColor` | `string` | 否 | `PATCH` 会写入。当前 `src/` 不读取。 |
-| `version` | `string` | 否 | 有值时画廊卡片在状态徽章旁显示。`study:context` 清单也会显示。`SpecimenStage` 不读取。 |
+| `version` | `string` | 否 | 有值时画廊卡片在状态徽章旁显示。`lab:context` 清单也会显示。`SpecimenStage` 不读取。 |
 | `sourceRepo` | `string` | 否 | 相对 `process.cwd()` 解析，供 `GET /_local/<slug>/` 使用。有值时画廊卡片显示该字符串。 |
 | `liveUrl` | `string` | 否 | 案例级实时地址。视图自己的 `liveUrl` 优先于它，见舞台逻辑。 |
-| `references` | `string[]` | 否 | 其他案例的 slug。`study:context` 用它们读取标杆的 `tokens.json` 与 `callouts.json`。 |
+| `references` | `string[]` | 否 | 其他案例的 slug。`lab:context` 用它们读取标杆的 `tokens.json` 与 `callouts.json`。 |
 | `iterations` | `IterationEntry[]` | 否 | 当前组件与 CLI 人类简报都不单独渲染。 |
 | `tags` | `string[]` | 是 | 画廊卡片最多显示前 4 个，并加上 `#` 前缀。 |
 | `updatedAt` | `string` | 是 | 画廊展示，并作为 `getAllStudies()` 的降序键。`PATCH` 写成 `YYYY-MM-DD`。 |
@@ -87,7 +87,7 @@
 }
 ```
 
-`study:new` 还会写入 `kind`、`defaultWidth: 1120`、`defaultTheme: "light"`，以及两个滑杆 `sidebarWidth`（180–280，步长 4，默认 220，单位 `px`）和 `borderOpacity`（0.04–0.24，步长 0.02，默认 0.08，单位空字符串）。upgrade 另写 `version: "v0.1"`、`status: "现状诊断"`，并在传入 `--live-url` 时把 `views` 写成 `live` 与 `v2-draft` 两项，且带一条 `iterations`。这些是脚手架默认值，不是类型默认值。
+`lab:new` 还会写入 `kind`、`defaultWidth: 1120`、`defaultTheme: "light"`，以及两个滑杆 `sidebarWidth`（180–280，步长 4，默认 220，单位 `px`）和 `borderOpacity`（0.04–0.24，步长 0.02，默认 0.08，单位空字符串）。upgrade 另写 `version: "v0.1"`、`status: "现状诊断"`，并在传入 `--live-url` 时把 `views` 写成 `live` 与 `v2-draft` 两项，且带一条 `iterations`。这些是脚手架默认值，不是类型默认值。
 
 ## `callouts.json`
 
@@ -119,7 +119,7 @@
 ]
 ```
 
-`study:new` 的初始标注还带 `layerLabel: "窗口外壳"`、`views`（等于第一个视图 id）、`placement: "right"`、`accent: "#E11D48"`。选择器对应标本里的 `data-callout="shell-sidebar"`。
+`lab:new` 的初始标注还带 `layerLabel: "窗口外壳"`、`views`（等于第一个视图 id）、`placement: "right"`、`accent: "#E11D48"`。选择器对应标本里的 `data-callout="shell-sidebar"`。
 
 ## `annotations.json`
 
@@ -145,7 +145,7 @@
 | `createdAt` | `string` | 是 | `POST` 写 ISO 时间。 |
 | `updatedAt` | `string` | 否 | `POST` 与 `PATCH` 会写 ISO 时间。 |
 
-`study:resolve` 还会写入 `resolvedAt`。该字段不在 `AnnotationItem` 中。
+`lab:resolve` 还会写入 `resolvedAt`。该字段不在 `AnnotationItem` 中。
 
 最小示例：
 
@@ -165,7 +165,7 @@
 ]
 ```
 
-`study:new` 写入的文件体是空数组 `[]`。
+`lab:new` 写入的文件体是空数组 `[]`。
 
 ## `tokens.json`
 
@@ -180,7 +180,7 @@
 | `typography` | `DesignTypeToken[]` | 否 | 同上。 |
 | `radii` | `DesignRadiusToken[]` | 否 | 同上。`value` 直接当作 CSS `border-radius`。 |
 | `spacing` | `DesignSpacingToken[]` | 否 | 同上。条宽用 `px` 数值。 |
-| `principles` | `string[]` | 否 | 原则列表。`study:context` 的标杆摘要会读它。 |
+| `principles` | `string[]` | 否 | 原则列表。`lab:context` 的标杆摘要会读它。 |
 
 `DesignColorToken` 必填 `name`、`light`、`usage`，可选 `dark`。`DesignTypeToken` 必填 `name`、`font`、`size`、`weight`、`lineHeight`、`sample`、`usage`。`DesignRadiusToken` 必填 `name`、`value`、`usage`。`DesignSpacingToken` 必填 `name`、`value`、`px`（`number`）、`usage`。
 
@@ -198,7 +198,7 @@
 
 ## `shots/`
 
-开发服务器 `GET /api/studies/:slug/shots` 接受的扩展名是 `.png`、`.jpg`、`.jpeg`、`.webp`、`.gif`（大小写不敏感），按文件名排序。每项的 `url` 指向 `GET /study-shots/<slug>/<filename>`。直接读取时 `.gif` 的 MIME 是 `application/octet-stream`。`study:context` 用同一组图片扩展名列举绝对路径。
+开发服务器 `GET /api/studies/:slug/shots` 接受的扩展名是 `.png`、`.jpg`、`.jpeg`、`.webp`、`.gif`（大小写不敏感），按文件名排序。每项的 `url` 指向 `GET /study-shots/<slug>/<filename>`。直接读取时 `.gif` 的 MIME 是 `application/octet-stream`。`lab:context` 用同一组图片扩展名列举绝对路径。
 
 对照模式使用这些 URL。截图不参与虚拟模块。
 
@@ -233,8 +233,8 @@ export default function RexSpecimen({ view, theme, tokens, windowFocused }: Spec
 }
 ```
 
-`data-callout` 的值应与 `callouts.json` 的 `selector` 一致。`study:new` 生成的模板只解构 `theme` 与 `tokens`，默认导出名为把 slug 各段首字母大写后加上 `Specimen`，并内联了一套标本自己的背景色。那套颜色属于案例，不属于工作台 Token。
+`data-callout` 的值应与 `callouts.json` 的 `selector` 一致。`lab:new` 生成的模板只解构 `theme` 与 `tokens`，默认导出名为把 slug 各段首字母大写后加上 `Specimen`，并内联了一套标本自己的背景色。那套颜色属于案例，不属于工作台 Token。
 
 ## 外部设计附件
 
-外部 Agent 可通过 MCP 导出 `.pen` 或 Figma 设计。`study:audit` 会识别旧案例中存放的 `.pen` 文件及 `design-lab/` 目录。
+外部 Agent 可通过 MCP 导出 `.pen` 或 Figma 设计。`lab:audit` 会识别旧案例中存放的 `.pen` 文件及 `design-lab/` 目录。

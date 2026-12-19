@@ -26,6 +26,7 @@ import { CanvasPopover } from './CanvasPopover';
 import { CanvasTooltip } from './CanvasTooltip';
 import { LocaleToggle } from './LocaleToggle';
 import { QuickGuideButton, QuickGuideModal, handleQuickGuideShortcut } from './QuickGuideModal';
+import { SiteHomeLink } from './SiteHomeLink';
 import { SelectField } from './SelectField';
 import { StudyModal, type StudyNotice } from './StudyModal';
 
@@ -262,6 +263,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <SiteHomeLink />
             <QuickGuideButton className={utilityClass} onClick={() => setGuideOpen(true)} />
             <CanvasTooltip label={themeLabel}>
               <button type="button" onClick={cycleTheme} aria-label={themeLabel} className={utilityClass}>
@@ -435,8 +437,8 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                   <div>
                     <p>{t(step)}</p>
                     {step === 'gallery.onboardingConnect' && <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-                      <code>pnpm study:context</code>
-                      <code>pnpm study:inbox</code>
+                      <code>pnpm lab:context</code>
+                      <code>pnpm lab:inbox</code>
                     </div>}
                   </div>
                 </li>

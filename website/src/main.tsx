@@ -5,11 +5,14 @@ import { SiteLocaleProvider } from './i18n';
 import App from './App';
 import './styles.css';
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')!;
+const isChangelog = root.dataset.page === 'changelog';
+
+createRoot(root).render(
   <StrictMode>
-    <SiteLocaleProvider>
+    <SiteLocaleProvider isChangelog={isChangelog}>
       <ShellThemeProvider>
-        <App />
+        <App isChangelog={isChangelog} />
       </ShellThemeProvider>
     </SiteLocaleProvider>
   </StrictMode>,

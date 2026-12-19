@@ -17,11 +17,11 @@ const shortcuts = [
 ] as const;
 
 const commands = [
-  'pnpm study:init-demo',
-  'pnpm study:new <slug>',
-  'pnpm study:context <slug>',
-  'pnpm study:inbox',
-  'pnpm study:audit',
+  'pnpm lab:demo',
+  'pnpm lab:new <slug>',
+  'pnpm lab:context <slug>',
+  'pnpm lab:inbox',
+  'pnpm lab:audit',
 ];
 
 const iconControl = 'grid shrink-0 place-items-center rounded-(--cl-radius-control) text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text) focus-visible:outline-2 focus-visible:outline-(--cl-accent)';

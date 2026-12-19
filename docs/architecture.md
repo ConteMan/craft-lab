@@ -8,14 +8,14 @@
 
 本体仓库包含工作台前端、Vite 插件、开发期 HTTP 中间件和 CLI。研究案例不随本体提交。`.gitignore` 忽略 `studies/*`，只保留 `studies/.gitkeep`。
 
-`bin/craft-lab.mjs` 先按 `--dir`、`CRAFT_LAB_STUDIES_DIR`、调用目录下的 `studies`（本体根目录则沿用下述回退规则）选择研究目录，再将绝对路径通过环境变量传给 Vite 或原有 `study:*` 脚本。Vite 从本体根目录运行，使安装包里的界面和依赖可从任意目录加载。
+`bin/craft-lab.mjs` 先按 `--dir`、`CRAFT_LAB_STUDIES_DIR`、调用目录下的 `studies`（本体根目录则沿用下述回退规则）选择研究目录，再将绝对路径通过环境变量传给 Vite 或原有 `lab:*` 脚本。Vite 从本体根目录运行，使安装包里的界面和依赖可从任意目录加载。
 
 有两份互相独立的解析函数，优先级相同，锚点不同。
 
 | 实现 | 锚点 | 调用方 |
 | --- | --- | --- |
 | `vite.config.ts` 的 `resolveStudiesDir()` | `process.cwd()`，记为 `ROOT_DIR` | `pnpm dev` / `vite build` |
-| `scripts/lib/studies-dir.mjs` 的 `resolveStudiesDir()` | 脚本位置上溯两级，导出为 `CRAFT_LAB_ROOT` | `study:new`、`study:context`、`study:inbox`、`study:resolve` |
+| `scripts/lib/studies-dir.mjs` 的 `resolveStudiesDir()` | 脚本位置上溯两级，导出为 `CRAFT_LAB_ROOT` | `lab:new`、`lab:context`、`lab:inbox`、`lab:resolve` |
 
 `scripts/lib/studies-dir.mjs` 位于 `scripts/lib/`，上溯两级即本体仓库根目录。从仓库根目录启动 Vite 时，两份函数的锚点重合。从其他工作目录启动时，它们可以指向不同的数据目录。
 
@@ -27,7 +27,7 @@
 
 Vite 在配置加载时计算一次 `STUDIES_DIR`。`server.fs.allow` 同时放开 `ROOT_DIR` 与 `STUDIES_DIR`，因此案例可以放在仓库外并被导入。
 
-目录名必须匹配 `/^[a-z0-9][a-z0-9-]*$/` 且含有 `manifest.json`，才会进入虚拟模块。CLI 的列表与收件箱不检查这则正则，任何带 `manifest.json` 的子目录都会出现在 `study:context` 的清单里。
+目录名必须匹配 `/^[a-z0-9][a-z0-9-]*$/` 且含有 `manifest.json`，才会进入虚拟模块。CLI 的列表与收件箱不检查这则正则，任何带 `manifest.json` 的子目录都会出现在 `lab:context` 的清单里。
 
 ## 虚拟模块与外部依赖
 
@@ -115,35 +115,35 @@ slug 一律先经 `isSafeSlug`。非法 slug 在 `/_local/` 返回纯文本 `400
 
 | 脚本 | 命令 |
 | --- | --- |
-| `study:new` | `node scripts/study-new.mjs` |
-| `study:context` | `node scripts/study-context.mjs` |
-| `study:inbox` | `node scripts/study-inbox.mjs` |
-| `study:resolve` | `node scripts/study-resolve.mjs` |
-| `study:audit` | `node scripts/study-audit.mjs` |
+| `lab:new` | `node scripts/study-new.mjs` |
+| `lab:context` | `node scripts/study-context.mjs` |
+| `lab:inbox` | `node scripts/study-inbox.mjs` |
+| `lab:resolve` | `node scripts/study-resolve.mjs` |
+| `lab:audit` | `node scripts/study-audit.mjs` |
 
 这些命令都先调用 `scripts/lib/studies-dir.mjs`。人工闭环是：新建案例、在活界面或 API 留下 `pending` 批注、用 context 读取案例与 `references` 指向的标杆、改标本或 JSON、再用 resolve 写回结论。
 
-### `study:new`
+### `lab:new`
 
 ```text
-pnpm study:new <slug> ["Title"] [--kind=study|upgrade] [--repo=../ceave] [--live-url=http://127.0.0.1:5173] [--ref=rex]
+pnpm lab:new <slug> ["Title"] [--kind=study|upgrade] [--repo=../my-app] [--live-url=http://127.0.0.1:5173] [--ref=starter-showcase]
 ```
 
 slug 会转成小写，且必须通过与 Vite 相同的正则，否则进程退出码 `1`。`--kind=upgrade` 或出现 `--upgrade` 时 `kind` 为 `upgrade`，否则为 `study`。`--ref` 按逗号拆成 `references`。标题省略时等于 slug。
 
 目标目录已存在则退出，错误行写的是 `studies/<slug>`，这是固定文案，不是解析后的绝对路径。成功时创建 `shots/`、`specimen/`，并写入 `manifest.json`、`callouts.json`、`annotations.json`（内容为 `[]`）和 `specimen/index.tsx`。不写 `tokens.json`。脚手架字段与标本模板见 [study-spec.md](./study-spec.md)。成功日志打印解析后的绝对目录。
 
-### `study:context`
+### `lab:context`
 
 无 slug 时列出每个含 `manifest.json` 的子目录：slug、`kind`（缺省按 `study`）、标题、状态、版本、`sourceRepo`、`pending` 条数。末尾提示 `node scripts/study-context.mjs <slug> [--json]`。这条人类可读清单可以执行。
 
 slug 模式输出 manifest、callouts、pending 批注、已解决条数、`tokens.json`、`shots/` 图片路径、画布摘要，以及 `references` 里每个标杆的 principles、colors、radii、spacing 和精简 callouts。两种模式均可加 `--json` 输出结构化数据。
 
-### `study:inbox`
+### `lab:inbox`
 
 扫描全部子目录的 `annotations.json`，收集 `status === 'pending'` 的条目。`--json` 打印 `{ count, pending }`，每条带 `slug`。人类可读输出包含 slug、tag、id、view、target 与 note。没有待处理项时打印 `No pending annotations across all studies.` 并以退出码 `0` 结束。缺文件或目录被忽略。
 
-### `study:resolve`
+### `lab:resolve`
 
 ```text
 node scripts/study-resolve.mjs <slug> <annotationId> "<resolution>"

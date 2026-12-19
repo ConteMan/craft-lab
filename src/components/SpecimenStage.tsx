@@ -61,6 +61,7 @@ import { CanvasTooltip } from './CanvasTooltip';
 import { SpecDocDrawer } from './SpecDocDrawer';
 import { BrandLogo } from './BrandLogo';
 import { handleQuickGuideShortcut, QuickGuideButton, QuickGuideModal } from './QuickGuideModal';
+import { SiteHomeLink } from './SiteHomeLink';
 import { StudyModal } from './StudyModal';
 import { isImageTransfer, resolveStudyAssetUrl, type ShotFile } from '../lib/canvasImageFiles';
 import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveLocalCanvasDraft, type AnnotationPayload } from '../lib/storageAdapter';
@@ -1271,6 +1272,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         </div>
 
         <div className="flex min-w-0 items-center justify-end gap-px sm:gap-0.5">
+          <SiteHomeLink compact />
           <QuickGuideButton className={sideControl} onClick={() => setGuideOpen(true)} />
           <CanvasTooltip label={t('stage.docsHint')} shortcut="D"><button type="button" onClick={() => setDocDrawerOpen((value) => !value)} aria-pressed={docDrawerOpen}
             aria-label={t('stage.docsOpenTitle')}

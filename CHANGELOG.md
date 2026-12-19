@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-19
+
+### Added
+- **Chinese Starter Showcase (`examples/starter-showcase-zh`)** / **新增中文示例案例（轻脉 · 极简专注计时）**：完整中文活界面、参考图、多页画布、多态批注与设计系统，官网中文态点「在线试玩」自动直达中文示例，英文态直达英文示例。
+- **Website `/changelog` Page** / **官网专属更新日志页**：基于中英双语结构化数据源呈现标准版本时间线，支持随官网语言自动切换。
+- **Demo Return-to-Website Link (`SiteHomeLink`)** / **在线 Demo 返回官网入口**：仅在静态 Demo 构建（`VITE_SITE_HOME_URL=/`）时显示，方便访客在画廊与画布舞台一键返回官网。
+
+### Changed
+- **English Default README** / **仓库 README 默认英文**：`README.md` 切换为英文默认，中文移至 `README.zh-CN.md`（移除 `README.en.md`），统一官网与 README 的 CLI 说明。
+- **Standardized `pnpm lab:*` Scripts** / **规范化仓库脚本命令**：将仓库内 `pnpm study:*` 统一升级为更专业的 `pnpm lab:*`（`lab:demo / lab:new / lab:context / lab:inbox / lab:resolve / lab:audit`），与全局 `craft-lab` CLI 保持一致。
+- **Open-Source Privacy Cleanup** / **开源脱敏清理**：清理文档与脚手架中残存的私有项目示例词，仓库达到 GitHub 公开标准。
+
 ## [0.15.0] - 2026-12-19
 
 ### Added

@@ -21,11 +21,11 @@ studies/<slug>/
 ## 常用 CLI 命令
 
 - `pnpm dev`：启动本地工作台（`http://127.0.0.1:4330`）。
-- `pnpm study:context [slug] [--json]`：输出全库列表或单个案例的完整上下文（自动展开 `references` 引用标杆的规范）。
-- `pnpm study:inbox [--json]`：输出所有 `pending` 批注清单。
-- `pnpm study:resolve <slug> <annotationId> "<处理结果>"`：原子化将某条批注标为 `resolved`。
-- `pnpm study:new <slug> ["标题"] [--kind=study|upgrade] [--repo=../xxx] [--live-url=...] [--ref=rex]`：新建拆解或导入升级项目。
-- `pnpm study:audit [--json] [--prune-unused]`：默认只读审计素材体积、外部附件及未引用截图，显式加 `--prune-unused` 才删除未引用截图。
+- `pnpm lab:context [slug] [--json]`：输出全库列表或单个案例的完整上下文（自动展开 `references` 引用标杆的规范）。
+- `pnpm lab:inbox [--json]`：输出所有 `pending` 批注清单。
+- `pnpm lab:resolve <slug> <annotationId> "<处理结果>"`：原子化将某条批注标为 `resolved`。
+- `pnpm lab:new <slug> ["标题"] [--kind=study|upgrade] [--repo=../my-app] [--live-url=...] [--ref=starter-showcase]`：新建拆解或导入升级项目。
+- `pnpm lab:audit [--json] [--prune-unused]`：默认只读审计素材体积、外部附件及未引用截图，显式加 `--prune-unused` 才删除未引用截图。
 - `pnpm typecheck` / `pnpm build`：校验类型与构建。
 
 ## 原则与约束

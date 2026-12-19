@@ -20,6 +20,7 @@ const zhCN = {
   'app.switchToEnglish': '切换到英文',
   'app.switchToChinese': '切换到中文',
   'app.close': '关闭',
+  'app.website': '官网',
 
   'gallery.title': 'Craft Lab',
   'gallery.subtitle': '设计研究与上下文工作台',
@@ -35,7 +36,7 @@ const zhCN = {
   'gallery.agentHint': 'Skill: craft-lab · 任意 Agent 均可无缝读取上下文与批注',
   'gallery.emptyTitle': '当前筛选下还没有案例',
   'gallery.emptyHint':
-    '新建拆解：pnpm study:new <slug> ｜ 导入升级：pnpm study:new <slug> --kind=upgrade',
+    '新建拆解：pnpm lab:new <slug> ｜ 导入升级：pnpm lab:new <slug> --kind=upgrade',
   'gallery.upgradeBadge': '项目升级',
   'gallery.cardMeta': '{views} 视图 · {callouts} 标注',
   'gallery.cardPending': '{count} 待处理',
@@ -190,7 +191,7 @@ const zhCN = {
   'stage.benchReset': '重置',
   'stage.benchEmpty': '在 manifest.json 的 tokens 中添加滑块定义即可实时调参。',
   'stage.inboxTitle': '批注收件箱',
-  'stage.inboxCliHint': 'pnpm study:inbox 供 Agent 读取',
+  'stage.inboxCliHint': 'pnpm lab:inbox 供 Agent 读取',
   'stage.inboxEmpty': '在顶栏开启「批注」模式，点击活界面即可留下批注。',
   'stage.canvasTools': '画布工具',
   'stage.selectTool': '指针 (V)',
@@ -360,6 +361,7 @@ const en: { [K in keyof typeof zhCN]: string } = {
   'app.switchToEnglish': 'Switch to English',
   'app.switchToChinese': 'Switch to Chinese',
   'app.close': 'Close',
+  'app.website': 'Website',
 
   'gallery.title': 'Craft Lab',
   'gallery.subtitle': 'Design research & context workbench',
@@ -375,7 +377,7 @@ const en: { [K in keyof typeof zhCN]: string } = {
   'gallery.agentHint': 'Skill: craft-lab · any agent can read study context and annotations',
   'gallery.emptyTitle': 'No studies match this filter',
   'gallery.emptyHint':
-    'New study: pnpm study:new <slug>  |  Import an upgrade: pnpm study:new <slug> --kind=upgrade',
+    'New study: pnpm lab:new <slug>  |  Import an upgrade: pnpm lab:new <slug> --kind=upgrade',
   'gallery.upgradeBadge': 'Upgrade',
   'gallery.cardMeta': '{views} views · {callouts} callouts',
   'gallery.cardPending': '{count} pending',
@@ -530,7 +532,7 @@ const en: { [K in keyof typeof zhCN]: string } = {
   'stage.benchReset': 'Reset',
   'stage.benchEmpty': 'Add slider definitions under tokens in manifest.json to tune values live.',
   'stage.inboxTitle': 'Annotation inbox',
-  'stage.inboxCliHint': 'pnpm study:inbox for agents',
+  'stage.inboxCliHint': 'pnpm lab:inbox for agents',
   'stage.inboxEmpty': 'Turn on Annotate in the toolbar, then click the live UI to leave a note.',
   'stage.canvasTools': 'Canvas tools',
   'stage.selectTool': 'Pointer (V)',

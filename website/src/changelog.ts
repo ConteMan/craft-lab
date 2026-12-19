@@ -1,0 +1,144 @@
+import type { Locale } from './i18n';
+
+type LocalizedText = Record<Locale, string>;
+export const releaseCategories = ['added', 'changed', 'fixed'] as const;
+type ReleaseCategory = typeof releaseCategories[number];
+
+interface Release {
+  version: string;
+  date: string;
+  summary: LocalizedText;
+  changes: Partial<Record<ReleaseCategory, LocalizedText[]>>;
+}
+
+export const releases: readonly Release[] = [
+  {
+    version: '0.16.0', date: '2026-12-19',
+    summary: { en: 'A bilingual first run for the public project.', 'zh-CN': '为公开项目补齐双语上手体验。' },
+    changes: {
+      added: [
+        { en: 'Explore a Simplified Chinese starter study with a focus timer, weekly review, and all three annotation types.', 'zh-CN': '新增简体中文示例，包含专注计时、每周复盘及三类批注。' },
+        { en: 'Browse bilingual release notes on the website and return to it from the demo gallery or canvas.', 'zh-CN': '可在官网阅读双语更新日志，并从演示画廊或画布一键返回官网。' },
+      ],
+      changed: [{ en: 'The website opens the demo in the selected language. The default README is now English, and both READMEs use the same repository commands.', 'zh-CN': '官网按当前语言打开对应演示。README 默认使用英文，中英两版统一仓库命令。' }],
+      fixed: [{ en: 'Removed private project names from public CLI examples.', 'zh-CN': '清理公开 CLI 示例中的私有项目名称。' }],
+    },
+  },
+  {
+    version: '0.15.0', date: '2026-12-19',
+    summary: { en: 'Run Craft Lab from your own project directory.', 'zh-CN': '在自己的项目目录运行 Craft Lab。' },
+    changes: {
+      added: [
+        { en: 'The portable CLI can launch the workbench, initialize the starter, and manage studies from any directory.', 'zh-CN': '可移植 CLI 支持在任意目录启动工作台、导入示例及管理案例。' },
+        { en: 'Added channel-aware update checks, an upgrade command, and Homebrew and Scoop packaging templates.', 'zh-CN': '新增按安装渠道识别的更新检测、升级命令以及 Homebrew 和 Scoop 打包清单。' },
+      ],
+      changed: [{ en: 'The website and READMEs document the portable CLI workflow.', 'zh-CN': '官网与 README 补齐可移植 CLI 的用法。' }],
+    },
+  },
+  {
+    version: '0.14.0', date: '2026-12-19',
+    summary: { en: 'A product website and a demo you can open in a browser.', 'zh-CN': '上线独立官网和免安装演示。' },
+    changes: {
+      added: [{ en: 'A bilingual product website and a static demo built with an isolated copy of the starter study.', 'zh-CN': '新增双语官网，以及从隔离的内置示例构建的静态演示。' }],
+      fixed: [{ en: 'Reference images resolve correctly when the workbench is deployed under a subpath.', 'zh-CN': '修复工作台部署到子路径时的参考图地址。' }],
+    },
+  },
+  {
+    version: '0.13.2', date: '2026-12-19',
+    summary: { en: 'Consistent menus across the workbench.', 'zh-CN': '统一工作台的下拉交互。' },
+    changes: {
+      changed: [{ en: 'Gallery sorting and project dialogs use a shared select control, and language selection uses a popover.', 'zh-CN': '画廊排序和项目弹窗使用共享选择控件，语言切换改用弹层。' }],
+    },
+  },
+  {
+    version: '0.13.1', date: '2026-12-19',
+    summary: { en: 'A denser gallery with clearer project cards.', 'zh-CN': '精简画廊布局，理顺项目卡片层级。' },
+    changes: {
+      changed: [{ en: 'Tightened the header and refined project type labels, card metrics, and menu spacing.', 'zh-CN': '收紧画廊顶栏，统一项目类型标签、卡片统计和菜单间距。' }],
+    },
+  },
+  {
+    version: '0.13.0', date: '2026-12-19',
+    summary: { en: 'A guided first run with a complete starter study.', 'zh-CN': '用完整示例和快捷指南引导首次使用。' },
+    changes: {
+      added: [{ en: 'Bundled the Starter Showcase, added a keyboard and CLI guide, and licensed the workbench and example under MIT.', 'zh-CN': '内置 Starter Showcase 和快捷键与 CLI 指南，工作台和示例采用 MIT 许可证。' }],
+      changed: [{ en: 'The gallery has a compact header and first-run actions. The workbench defaults to the browser language.', 'zh-CN': '画廊采用紧凑顶栏并提供首次使用入口。工作台默认跟随浏览器语言。' }],
+    },
+  },
+  {
+    version: '0.12.0', date: '2026-12-18',
+    summary: { en: 'Smaller image imports and easier asset audits.', 'zh-CN': '缩小导入图片，简化素材审计。' },
+    changes: {
+      added: [{ en: 'Added WebP optimization and content deduplication, an optional remote asset base URL, and a read-only audit command.', 'zh-CN': '新增 WebP 优化、按内容去重、可选远程素材基址及默认只读的审计命令。' }],
+      changed: [{ en: 'Removed built-in design-file actions while retaining compatibility with older manifests.', 'zh-CN': '移除内建设计文件操作，保留旧版清单兼容性。' }],
+    },
+  },
+  {
+    version: '0.11.0', date: '2026-12-18',
+    summary: { en: 'Pin feedback where it belongs.', 'zh-CN': '让批注落在对应的位置。' },
+    changes: {
+      added: [{ en: 'Pin feedback to reference images or free canvas coordinates as well as live DOM. Locate pins across pages from the inbox.', 'zh-CN': '除活界面 DOM 外，还可在参考图和画布自由坐标上批注，并通过收件箱跨页定位。' }],
+    },
+  },
+  {
+    version: '0.10.1', date: '2026-12-18',
+    summary: { en: 'Save and restore canvas snapshots.', 'zh-CN': '另存和恢复画布快照。' },
+    changes: {
+      added: [{ en: 'Export canvas JSON from the Environment menu and validate it when restoring a snapshot.', 'zh-CN': '从环境菜单导出画布 JSON，恢复前校验快照文件。' }],
+    },
+  },
+  {
+    version: '0.10.0', date: '2026-12-18',
+    summary: { en: 'Canvas layouts live alongside study files.', 'zh-CN': '画布布局随案例文件一起保存。' },
+    changes: {
+      added: [{ en: 'Save layouts to canvas.json, include page context in the CLI, and bundle canvases and images for static builds.', 'zh-CN': '将布局写入 canvas.json，在 CLI 输出页面上下文，并在静态构建中打包画布和图片。' }],
+    },
+  },
+  {
+    version: '0.9.0', date: '2026-12-18',
+    summary: { en: 'Readable canvas controls at any zoom.', 'zh-CN': '缩放时保持画布控件清晰。' },
+    changes: {
+      added: [{ en: 'Node headers and resize handles keep a consistent screen size as the canvas zooms.', 'zh-CN': '节点头栏与拉伸手柄随画布缩放保持固定屏幕尺寸。' }],
+      changed: [{ en: 'Fit All leaves room for node headers, and overlays align to the content bounds.', 'zh-CN': '适配全部节点时给头栏留出空间，图片叠加与内容边界对齐。' }],
+    },
+  },
+  {
+    version: '0.8.0', date: '2026-12-18',
+    summary: { en: 'Start on a blank canvas and bring in an image.', 'zh-CN': '从空白画布开始，随手导入参考图。' },
+    changes: {
+      added: [{ en: 'Add blank pages, drag or paste images onto the canvas, and edit project details from the stage. Canvas controls gained custom tooltips.', 'zh-CN': '支持空白页、拖放或粘贴参考图，以及在舞台编辑项目信息。画布控件加入自定义提示。' }],
+      fixed: [{ en: 'Popover menus scroll only when their contents exceed the viewport.', 'zh-CN': '仅当菜单内容超出可用视口时启用滚动。' }],
+    },
+  },
+  {
+    version: '0.7.0', date: '2026-12-18',
+    summary: { en: 'Compare reference images directly on the canvas.', 'zh-CN': '直接在画布上对照参考图。' },
+    changes: {
+      added: [{ en: 'Place and resize reference image nodes, align them to live artboards, and adjust opacity or difference blending.', 'zh-CN': '可放置和缩放参考图节点，与活画板对齐后调节透明度或使用差值混合。' }],
+      changed: [{ en: 'Image comparison moved from a dedicated mode onto the shared canvas.', 'zh-CN': '图片对照从独立模式移入共享画布。' }],
+    },
+  },
+  {
+    version: '0.6.0', date: '2026-12-18',
+    summary: { en: 'Organize larger studies across multiple pages.', 'zh-CN': '用多页画布组织大型案例。' },
+    changes: {
+      added: [{ en: 'Added canvas pages, editable notes, and groups that move their contents together. Existing layouts migrate to the first page.', 'zh-CN': '新增画布分页、可编辑便签及能联动移动内部节点的分组，旧布局自动迁入第一页。' }],
+    },
+  },
+  {
+    version: '0.5.0', date: '2026-12-17',
+    summary: { en: 'A compact stage toolbar with custom artboard sizing.', 'zh-CN': '精简舞台顶栏，支持画板自定义尺寸。' },
+    changes: {
+      added: [{ en: 'Shared keyboard-accessible popovers and direct width and height inputs for artboards.', 'zh-CN': '新增支持键盘操作的共享弹层，以及画板宽高输入。' }],
+      changed: [{ en: 'Stage tools moved into a three-part header, freeing canvas space previously occupied by the floating dock.', 'zh-CN': '舞台工具移入三段式顶栏，释放底部浮动工具条占用的画布空间。' }],
+    },
+  },
+  {
+    version: '0.4.0', date: '2026-12-17',
+    summary: { en: 'One continuous canvas for all artboards.', 'zh-CN': '所有画板共用一张无限画布。' },
+    changes: {
+      added: [{ en: 'A shared workspace with independently movable and resizable artboards, pan and zoom gestures, and a live minimap.', 'zh-CN': '统一工作区支持独立移动和缩放画板、平移缩放手势及实时小地图。' }],
+      changed: [{ en: 'Comparison images now sit beside the active artboard, and the image picker uses a custom menu.', 'zh-CN': '对照图排在当前画板旁，并用自定义菜单选择图片。' }],
+    },
+  },
+];

@@ -1,0 +1,22 @@
+{
+  "slug": "starter-showcase-zh",
+  "kind": "study",
+  "title": "轻脉 · 极简专注计时",
+  "subtitle": "从开始一轮专注到回顾一周记录，拆解简单清晰的计时体验。",
+  "category": "效率工具",
+  "platform": "Web（桌面端与移动端）",
+  "status": "拆解中",
+  "version": "v1.0",
+  "tags": ["示例", "极简", "设计系统"],
+  "updatedAt": "2026-12-19",
+  "defaultWidth": 800,
+  "defaultTheme": "light",
+  "views": [
+    { "id": "today", "label": "今日专注" },
+    { "id": "analytics", "label": "每周复盘" }
+  ],
+  "tokens": [
+    { "key": "radius", "label": "面板圆角", "min": 4, "max": 32, "step": 2, "defaultValue": 18, "unit": "px" },
+    { "key": "density", "label": "面板内边距", "min": 12, "max": 32, "step": 2, "defaultValue": 20, "unit": "px" }
+  ]
+}

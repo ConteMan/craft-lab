@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 736 426" role="img" aria-labelledby="title description">
+  <title id="title">轻脉每周复盘线框图</title>
+  <desc id="description">七日专注柱状图，周四 65 分钟为选中项，周累计 230 分钟。</desc>
+  <rect width="736" height="426" fill="#f1f3ec"/>
+  <g font-family="system-ui, sans-serif" fill="#192521">
+    <path d="M33 30h5l3-7 4 14 3-7h5" fill="none" stroke="#245448" stroke-width="2" stroke-linejoin="round"/>
+    <text x="60" y="37" font-size="18" font-weight="600">轻脉</text>
+    <text x="561" y="35" font-size="12" fill="#53625a">今日专注</text>
+    <rect x="620" y="18" width="84" height="28" rx="14" fill="#e3efe6"/>
+    <text x="662" y="35" text-anchor="middle" font-size="12" fill="#245448">每周复盘</text>
+    <path d="M32 60h672" stroke="#dce3d8"/>
+    <text x="32" y="119" font-size="30" font-weight="600">回顾这一周</text>
+    <text x="32" y="147" font-size="14" fill="#53625a">看看每天专注了多少分钟。</text>
+    <rect x="32" y="168" width="672" height="202" rx="18" fill="#fcfdf8" stroke="#dce3d8"/>
+    <text x="52" y="201" font-size="12" fill="#53625a">本周累计</text>
+    <text x="52" y="231" font-size="24" font-weight="600">230 分钟</text>
+    <text x="684" y="231" text-anchor="end" font-size="14" fill="#53625a">周四 · 65 分钟</text>
+    <path d="M52 245h632" stroke="#dce3d8"/>
+    <g fill="#e3efe6">
+      <rect x="72" y="289" width="42" height="40" rx="5"/>
+      <rect x="164" y="272" width="42" height="57" rx="5"/>
+      <rect x="255" y="306" width="42" height="23" rx="5"/>
+      <rect x="439" y="278" width="42" height="51" rx="5"/>
+      <rect x="530" y="312" width="42" height="17" rx="5"/>
+      <rect x="622" y="325" width="42" height="4" rx="2"/>
+    </g>
+    <rect x="347" y="255" width="42" height="74" rx="5" fill="#245448"/>
+    <text y="350" text-anchor="middle" font-size="12" fill="#53625a"><tspan x="93">周一</tspan><tspan x="185">周二</tspan><tspan x="276">周三</tspan><tspan x="368">周四</tspan><tspan x="460">周五</tspan><tspan x="551">周六</tspan><tspan x="643">周日</tspan></text>
+  </g>
+</svg>

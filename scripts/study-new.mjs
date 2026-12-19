@@ -27,7 +27,7 @@ const references = flags.ref ? flags.ref.split(',').map((s) => s.trim()).filter(
 
 if (!slug || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) {
   console.error(
-    'Usage: pnpm study:new <slug> ["Title"] [--kind=study|upgrade] [--repo=../ceave] [--live-url=http://127.0.0.1:5173] [--ref=rex]'
+    'Usage: pnpm lab:new <slug> ["Title"] [--kind=study|upgrade] [--repo=../my-app] [--live-url=http://127.0.0.1:5173] [--ref=starter-showcase]'
   );
   process.exit(1);
 }

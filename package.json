@@ -1,6 +1,6 @@
 {
   "name": "craft-lab",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "A local-first design context and research workbench for people and AI agents.",
   "license": "MIT",
   "homepage": "https://craftlab.conteman.com",
@@ -19,12 +19,12 @@
     "site:build": "node scripts/build-site.mjs",
     "site:preview": "vite preview --config website/vite.config.ts --host 127.0.0.1 --port 4331",
     "site:deploy": "pnpm site:build && cf deploy website/dist",
-    "study:new": "node scripts/study-new.mjs",
-    "study:init-demo": "node scripts/study-init-demo.mjs",
-    "study:inbox": "node scripts/study-inbox.mjs",
-    "study:context": "node scripts/study-context.mjs",
-    "study:resolve": "node scripts/study-resolve.mjs",
-    "study:audit": "node scripts/study-audit.mjs",
+    "lab:new": "node scripts/study-new.mjs",
+    "lab:demo": "node scripts/study-init-demo.mjs",
+    "lab:inbox": "node scripts/study-inbox.mjs",
+    "lab:context": "node scripts/study-context.mjs",
+    "lab:resolve": "node scripts/study-resolve.mjs",
+    "lab:audit": "node scripts/study-audit.mjs",
     "pkg:manifests": "node scripts/gen-packaging.mjs"
   },
   "dependencies": {
