@@ -13,6 +13,17 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.23.0', date: '2026-12-19',
+    summary: { en: 'Read teardowns and trace cross-product patterns back to the evidence.', 'zh-CN': '阅读拆解长文，从跨产品模式追溯到原始证据。' },
+    changes: {
+      added: [
+        { en: 'Compare Pulse and Parallel with links to teardowns, evidence, and canvas callouts. Query the same sources with `patterns` and `context --doc`.', 'zh-CN': '对照 Pulse 与 Parallel，回链到拆解长文、证据与画布拆解卡。用 `patterns` 和 `context --doc` 查询同一份资料。' },
+        { en: 'Open desktop and mobile captures at their original size and read the recorded DOM and CSS values.', 'zh-CN': '按原始尺寸查看桌面与移动截图，并读取采集时的 DOM 与 CSS 值。' },
+        { en: 'Review sections, quotes, and image pins in one inbox. The public demo includes read-only sample annotations and resolutions.', 'zh-CN': '在同一收件箱评审章节、引文与截图图钉。公开试玩提供只读的样例批注和处理结果。' },
+      ],
+    },
+  },
+  {
     version: '0.22.1', date: '2026-12-19',
     summary: { en: 'Zero-chroma neutral white and gray default surfaces for accurate design review.', 'zh-CN': '将默认主界面与画布校准为零色偏纯中性白灰，避免底色干扰设计判断。' },
     changes: {

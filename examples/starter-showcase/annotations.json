@@ -1,5 +1,20 @@
 [
   {
+    "id": "pulse-doc-assistive",
+    "anchor": { "kind": "document", "sectionId": "adoption", "quote": "Test announcement behavior separately" },
+    "view": "", "selector": "", "xPct": 0, "yPct": 0,
+    "tag": "question", "note": "Does pausing announce the state once while the per-second updates remain quiet?",
+    "status": "pending", "createdAt": "2026-12-19T14:20:00Z"
+  },
+  {
+    "id": "pulse-shot-resume",
+    "anchor": { "kind": "evidence", "snapshotId": "timer-paused-desktop", "xPct": 0.116, "yPct": 0.527 },
+    "view": "", "selector": "", "xPct": 0, "yPct": 0,
+    "tag": "adopt", "note": "Confirm the next action and retained value at the paused capture.",
+    "status": "resolved", "resolution": "Chrome records Resume beside a retained 24:59. The running and paused readout rectangles are identical.",
+    "createdAt": "2026-12-19T14:21:00Z", "resolvedAt": "2026-12-19T14:23:00Z", "updatedAt": "2026-12-19T14:23:00Z"
+  },
+  {
     "id": "starter-dom-timer",
     "anchor": { "kind": "dom", "view": "today", "selector": "[data-callout=\"focus-timer\"]", "xPct": 0.2, "yPct": 0.5, "elXPct": 0.6, "elYPct": 0.36 },
     "view": "today",

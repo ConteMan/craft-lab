@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-19
+
+### Added
+- **Cross-product patterns / 跨产品模式** — Compare Pulse and Parallel by the same criteria and follow each observation to the teardown or canvas. 按共同维度对照 Pulse 与 Parallel，并从观察回到拆解文章或画布。
+- **Teardowns and evidence / 拆解长文与原始证据** — Read file-backed teardowns and inspect captured desktop and mobile screenshots with their DOM and CSS readings. Query them with `patterns` and `context --doc`. 阅读文件化拆解，查看桌面和移动原始截图及 DOM、CSS 读数，支持 `patterns` 和 `context --doc` 查询。
+- **In-place review / 原位图文评审** — Annotate sections, quotes, and evidence images through the same inbox. The public demo includes sample annotations and resolutions. 在同一收件箱跟进章节、引文和证据截图批注，公开试玩展示样例批注与处理结果。
+
 ## [0.22.1] - 2026-12-19
 
 ### Changed

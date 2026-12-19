@@ -15,6 +15,20 @@ export function clampAnnotationPercent(value: number) {
 export function sanitizeAnnotationAnchor(raw: unknown): AnnotationAnchor | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
   const anchor = raw as Record<string, unknown>;
+  const validId = (value: unknown): value is string => typeof value === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(value);
+  if (anchor.kind === 'document') {
+    const { sectionId, quote } = anchor;
+    if (sectionId !== undefined && !validId(sectionId)) return;
+    if (quote !== undefined && (!sectionId || !nonEmpty(quote) || quote.length > 240)) return;
+    return { kind: 'document', ...(sectionId && { sectionId }), ...(quote && { quote }) };
+  }
+  if (anchor.kind === 'evidence') {
+    const { snapshotId, xPct, yPct } = anchor;
+    if (!validId(snapshotId)) return;
+    if (xPct === undefined && yPct === undefined) return { kind: 'evidence', snapshotId };
+    if (finite(xPct) && finite(yPct)) return { kind: 'evidence', snapshotId, xPct: clampAnnotationPercent(xPct), yPct: clampAnnotationPercent(yPct) };
+    return;
+  }
   if (anchor.kind === 'canvas') {
     const { pageId, x, y } = anchor;
     if (nonEmpty(pageId) && finite(x) && finite(y)) return { kind: 'canvas', pageId, x, y };
@@ -44,9 +58,17 @@ export function sanitizeAnnotationAnchor(raw: unknown): AnnotationAnchor | undef
   }
 }
 
-export function getAnnotationAnchor(item: AnnotationItem): AnnotationAnchor {
+export function getAnnotationAnchor(item: AnnotationItem): AnnotationAnchor | { kind: 'unknown' } {
   const { view, selector, xPct, yPct, docX, docY, elXPct, elYPct, scrollY } = item;
-  return sanitizeAnnotationAnchor(item.anchor) ?? { kind: 'dom', view, selector, xPct, yPct, docX, docY, elXPct, elYPct, scrollY };
+  if (item.anchor !== undefined) return sanitizeAnnotationAnchor(item.anchor) ?? { kind: 'unknown' };
+  return { kind: 'dom', view, selector, xPct, yPct, docX, docY, elXPct, elYPct, scrollY };
+}
+
+export function annotationLocation(anchor: ReturnType<typeof getAnnotationAnchor>, id: string) {
+  const query = new URLSearchParams({ annotation: id });
+  if (anchor.kind === 'document' && anchor.sectionId) query.set('section', anchor.sectionId);
+  if (anchor.kind === 'evidence') query.set('snapshot', anchor.snapshotId);
+  return query.toString();
 }
 
 export const isDomAnnotation = (item: AnnotationItem) => getAnnotationAnchor(item).kind === 'dom';

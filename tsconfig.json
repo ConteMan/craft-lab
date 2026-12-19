@@ -16,7 +16,8 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@craft-lab/types": ["./src/types.ts"]
+      "@craft-lab/types": ["./src/types.ts"],
+      "@craft-lab/parallel-timers": ["./src/components/ParallelTimers.tsx"]
     }
   },
   "include": ["src", "examples", "vite.config.ts", "website/src", "website/vite.config.ts"]

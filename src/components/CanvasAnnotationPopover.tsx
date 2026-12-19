@@ -191,6 +191,7 @@ export function CanvasAnnotationPopover({ content, label, pinRef, viewportRef, o
           {t(annotationTagKeys[detail.tag] ?? annotationTagKeys.tweak)}
         </span>
         <div className="flex items-center gap-1">
+          {import.meta.env.DEV && <>
           <CanvasTooltip label={t(detail.status === 'resolved' ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}>
           <button type="button" className={iconButton} onClick={() => void content.onToggleStatus()}
             aria-label={t(detail.status === 'resolved' ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}>
@@ -200,6 +201,7 @@ export function CanvasAnnotationPopover({ content, label, pinRef, viewportRef, o
             aria-label={t('annotation.deleteTitle')}>
             <Trash2 aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
+          </>}
           {closeButton}
         </div>
       </div>

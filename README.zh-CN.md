@@ -81,6 +81,8 @@ CRAFT_LAB_STUDIES_DIR=./studies pnpm dev
 
 在仓库根目录用 `pnpm lab:context <slug> --json` 读取案例上下文，用 `pnpm lab:inbox --json` 查看待处理批注，用 `pnpm lab:audit` 审计素材。
 
+用 `craft-lab --dir ./examples patterns stable-timer-position --json` 对照 Pulse 与 Parallel 并回查出处。`craft-lab --dir ./examples context starter-showcase --doc --json` 会展开拆解长文与归档证据。用外部编辑器维护 `teardown.md`，在本地工作台评审正文和截图。参见[研究与评审主流程](docs/research-flow.md)。
+
 以下是可从任意目录运行的 CLI 命令。安装后使用 `craft-lab`，也可用 `node bin/craft-lab.mjs`（路径指向源码检出位置）作为入口。可加 `--dir <path>` 指定研究目录。
 
 | 命令 | 作用 |

@@ -81,6 +81,8 @@ The [Craft Lab website](https://craftlab.conteman.com) hosts the [Live Demo](htt
 
 From the repository root, run `pnpm lab:context <slug> --json` to read a study, `pnpm lab:inbox --json` to list pending annotations, and `pnpm lab:audit` to audit assets.
 
+Use `craft-lab --dir ./examples patterns stable-timer-position --json` to compare Pulse and Parallel with links to their sources. `craft-lab --dir ./examples context starter-showcase --doc --json` includes the teardown and archived evidence. Edit `teardown.md` in your editor and use the local workbench to review text and screenshots. See the [research and review flow](docs/research-flow.md).
+
 The portable CLI runs from any working directory. Use `craft-lab` after installation or `node bin/craft-lab.mjs` with the path to your source checkout. Pass `--dir <path>` to choose a studies directory.
 
 | Command | What it does |

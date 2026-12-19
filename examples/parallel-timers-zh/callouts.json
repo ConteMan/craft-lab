@@ -1,0 +1,7 @@
+[
+  {
+    "id": "fixed-timer-row", "layer": "交互", "views": ["timers"],
+    "selector": "[data-callout=\"fixed-timer-row\"]", "placement": "top",
+    "title": "计时行留在原位", "note": "暂停意面时，状态和操作在本行内更新。即使酱汁仍在计时，意面也保持在酱汁上方。"
+  }
+]

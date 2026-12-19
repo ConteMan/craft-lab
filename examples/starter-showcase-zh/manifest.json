@@ -1,5 +1,7 @@
 {
   "slug": "starter-showcase-zh",
+  "productId": "pulse",
+  "locale": "zh-CN",
   "kind": "study",
   "title": "轻脉 · 极简专注计时",
   "subtitle": "从开始一轮专注到回顾一周记录，拆解简单清晰的计时体验。",

@@ -46,7 +46,8 @@ import type {
   StageMode,
   StudyStatus,
 } from '../types';
-import { clampAnnotationPercent, getAnnotationAnchor } from '../lib/annotations';
+import { annotationLocation, clampAnnotationPercent, getAnnotationAnchor } from '../lib/annotations';
+import type { CanvasTarget } from '../lib/research-types';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
 import { getPresetsForKind, getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
@@ -72,6 +73,7 @@ import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
 import { CanvasRulers, RULER_SIZE } from './CanvasRulers';
 import { CanvasTooltip } from './CanvasTooltip';
 import { SpecDocDrawer } from './SpecDocDrawer';
+import { reviewCopy } from './review-copy';
 import { BrandLogo } from './BrandLogo';
 import { handleQuickGuideShortcut, QuickGuideButton, QuickGuideModal } from './QuickGuideModal';
 import { SiteHomeLink } from './SiteHomeLink';
@@ -82,6 +84,9 @@ import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveL
 interface SpecimenStageProps {
   study: LoadedStudy;
   onBack: () => void;
+  backLabel?: string;
+  docHref?: string;
+  canvasTarget?: CanvasTarget;
 }
 
 const initialCamera: CanvasCamera = { x: 0, y: 0, zoom: 1 };
@@ -137,7 +142,7 @@ function clampDockPosition(position: DockPosition, dock: HTMLElement): DockPosit
   };
 }
 
-type CanvasAnchor = Exclude<AnnotationAnchor, { kind: 'dom' }>;
+type CanvasAnchor = Extract<AnnotationAnchor, { kind: 'node' | 'canvas' }>;
 type ImageAnchor = Extract<CanvasAnchor, { kind: 'node' }>;
 type CanvasAnnotation = { item: AnnotationItem; anchor: CanvasAnchor; number: number };
 
@@ -146,16 +151,16 @@ function zoomCanvasAtPoint(camera: CanvasCamera, nextZoom: number, x: number, y:
   return zoomAtPoint(camera, nextZoom, x, y);
 }
 
-function restoreCanvas(study: LoadedStudy, raw: unknown): StudyCanvasLayout {
+function restoreCanvas(study: LoadedStudy, raw: unknown, useLocal = true): StudyCanvasLayout {
   const manifest = study.manifest;
   const document = parseCanvasDocument(raw, manifest);
-  const cameras = loadLocalCameras(manifest.slug);
+  const cameras = useLocal ? loadLocalCameras(manifest.slug) : {};
   if (document) {
-    const localPage = loadLocalActivePage(manifest.slug);
+    const localPage = useLocal ? loadLocalActivePage(manifest.slug) : null;
     const activePageId = localPage && document.pages.some((page) => page.id === localPage) ? localPage : document.activePageId;
     return mergeCanvasDocumentWithCameras({ ...document, activePageId }, cameras);
   }
-  const legacy = loadLegacyLocalCanvas(manifest);
+  const legacy = useLocal ? loadLegacyLocalCanvas(manifest) : null;
   if (legacy) {
     const legacyCameras = Object.fromEntries(legacy.pages.flatMap(({ id, camera }) => camera ? [[id, camera]] : []));
     return mergeCanvasDocumentWithCameras(toCanvasDocument(legacy), { ...legacyCameras, ...cameras });
@@ -172,7 +177,7 @@ function samePageContent(left: CanvasPage[], right: CanvasPage[]) {
   });
 }
 
-export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
+export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget }: SpecimenStageProps) {
   const { t, locale, setLocale } = useI18n();
   const shell = useShellTheme();
   const [manifest, setManifest] = useState(study.manifest);
@@ -195,6 +200,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const [calloutPickState, setCalloutPickState] = useState<CalloutPickState | null>(null);
   const [calloutBusy, setCalloutBusy] = useState(false);
   const [calloutReveal, setCalloutReveal] = useState<{ id: string; edit: boolean; boardId: string }>();
+  const [deepLinkMissing, setDeepLinkMissing] = useState(false);
+  const [deepLinkBoard, setDeepLinkBoard] = useState<ArtboardNode>();
   const calloutWriting = useRef(false);
   const convertingNote = useRef(false);
   const [annotations, setAnnotations] = useState<AnnotationItem[]>(study.initialAnnotations);
@@ -214,7 +221,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const canvasFileInput = useRef<HTMLInputElement>(null);
 
   const [layout, setLayout] = useState(() => restoreCanvas(study,
-    parseCanvasDocument(loadLocalCanvasDraft(manifest.slug), manifest) ?? study.initialCanvas));
+    (!canvasTarget && parseCanvasDocument(loadLocalCanvasDraft(manifest.slug), manifest)) || study.initialCanvas, !canvasTarget));
   const layoutRef = useRef(layout);
   const [history, setHistory] = useState(createCanvasHistory);
   const historyRef = useRef(history);
@@ -268,7 +275,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const showPins = !calloutPickState && (mode === 'annotate' || drawerOpen);
   const pageAnnotations = useMemo(() => annotations.flatMap<CanvasAnnotation>((item, index) => {
     const anchor = getAnnotationAnchor(item);
-    return anchor.kind !== 'dom' && anchor.pageId === page.id ? [{ item, anchor, number: index + 1 }] : [];
+    return (anchor.kind === 'node' || anchor.kind === 'canvas') && anchor.pageId === page.id ? [{ item, anchor, number: index + 1 }] : [];
   }), [annotations, page.id]);
   const selectedCanvasAnnotation = showPins ? pageAnnotations.find(({ item, anchor }) => item.id === selectedAnnId &&
     (anchor.kind === 'canvas' || images.some((node) => node.id === anchor.nodeId))) : undefined;
@@ -996,13 +1003,18 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   useEffect(() => {
     let mounted = true;
     const slug = study.manifest.slug;
-    void defaultStudyStorage.loadCanvas(slug, study.initialCanvas).then((raw) => {
+    const source = import.meta.env.DEV ? defaultStudyStorage.loadCanvas(slug, study.initialCanvas) : Promise.resolve(study.initialCanvas);
+    void source.then((raw) => {
       if (!mounted) return;
       const document = parseCanvasDocument(raw, study.manifest);
-      const rawDraft = loadLocalCanvasDraft(slug);
+      const rawDraft = canvasTarget ? null : loadLocalCanvasDraft(slug);
       const draft = parseCanvasDocument(rawDraft, study.manifest);
-      const legacy = !document && !draft && raw == null ? loadLegacyLocalCanvas(study.manifest) : null;
-      const next = restoreCanvas(study, draft ?? document);
+      const legacy = !canvasTarget && !document && !draft && raw == null ? loadLegacyLocalCanvas(study.manifest) : null;
+      let next = restoreCanvas(study, draft ?? document, !canvasTarget);
+      const targetPage = canvasTarget && document?.pages.find((entry) => entry.id === (canvasTarget.pageId || document.activePageId));
+      const targetBoard = targetPage && (canvasTarget?.artboardId ? targetPage.artboards.find((entry) => entry.id === canvasTarget.artboardId) : targetPage.artboards[0]);
+      if (targetPage) next = { ...next, activePageId: targetPage.id };
+      if (canvasTarget) setDeepLinkMissing(!targetPage || Boolean((canvasTarget.artboardId || canvasTarget.calloutId) && !targetBoard));
       lastPages.current = next.pages;
       lastContent.current = JSON.stringify(toCanvasDocument(next).pages);
       if (legacy || (draft && JSON.stringify(draft) !== JSON.stringify(document))) {
@@ -1011,19 +1023,34 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         clearLocalCanvasDraft(slug, rawDraft);
       }
       const active = next.pages.find((entry) => entry.id === next.activePageId)!;
-      cameraUsed.current = Boolean(active.camera);
-      setActiveArtboardId(active.artboards[0]?.id ?? null);
+      cameraUsed.current = Boolean(targetBoard || active.camera);
+      if (targetBoard) {
+        followingBoard.current = { id: targetBoard.id, viewId: targetBoard.viewId, fit: true };
+        setDeepLinkBoard(targetBoard);
+      }
+      setActiveArtboardId(targetBoard?.id ?? active.artboards[0]?.id ?? null);
       replaceHistory(createCanvasHistory());
       replaceLayout(next);
       setCanvasReady(true);
     });
     return () => { mounted = false; };
-  }, [study, replaceHistory, replaceLayout]);
+  }, [study, canvasTarget, replaceHistory, replaceLayout]);
+
+  useEffect(() => {
+    const id = canvasTarget?.calloutId;
+    if (!id || !deepLinkBoard || !calloutsReady) return;
+    const item = calloutsRef.current.find((entry) => entry.id === id && (!entry.views?.length || entry.views.includes(deepLinkBoard.viewId)));
+    if (!item) { setDeepLinkMissing(true); return; }
+    setHoverCalloutId(id);
+    setCalloutReveal({ id, edit: false, boardId: deepLinkBoard.id });
+  }, [canvasTarget, calloutsReady, deepLinkBoard]);
 
   useLayoutEffect(() => {
     if (!canvasReady) return;
-    if (!boardGesture && !isPanning) saveLocalCameras(manifest.slug, layout);
-    saveLocalActivePage(manifest.slug, layout.activePageId);
+    if (!canvasTarget) {
+      if (!boardGesture && !isPanning) saveLocalCameras(manifest.slug, layout);
+      saveLocalActivePage(manifest.slug, layout.activePageId);
+    }
     const gestureEnded = wasBoardGesture.current && !boardGesture;
     wasBoardGesture.current = boardGesture;
     if (!samePageContent(lastPages.current, layout.pages)) {
@@ -1045,7 +1072,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       if (gestureEnded) flushCanvas();
       else if (saveTimer.current === null) saveTimer.current = setTimeout(flushCanvas, 250);
     }
-  }, [canvasReady, boardGesture, isPanning, layout, manifest.slug, flushCanvas]);
+  }, [canvasReady, boardGesture, isPanning, layout, manifest.slug, canvasTarget, flushCanvas]);
 
   useEffect(() => {
     window.addEventListener('pagehide', flushCanvas);
@@ -1069,10 +1096,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   useEffect(() => {
     let mounted = true;
     const slug = study.manifest.slug;
-    void defaultStudyStorage.loadAnnotations(slug, study.initialAnnotations).then((items) => {
+    if (import.meta.env.DEV) void defaultStudyStorage.loadAnnotations(slug, study.initialAnnotations).then((items) => {
       if (mounted) setAnnotations(items);
     });
-    void defaultStudyStorage.loadCallouts(slug, study.callouts).then((items) => {
+    const calloutSource = canvasTarget && !import.meta.env.DEV ? Promise.resolve(study.callouts) : defaultStudyStorage.loadCallouts(slug, study.callouts);
+    void calloutSource.then((items) => {
       if (!mounted) return;
       const currentHistory = historyRef.current;
       const hydrate = (snapshot: CanvasHistorySnapshot) => ({ ...snapshot, callouts: structuredClone(items) });
@@ -1084,7 +1112,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       if (mounted) setShots((current) => Array.from(new Map([...items, ...current].map((entry) => [entry.url, entry])).values()));
     });
     return () => { mounted = false; };
-  }, [study, replaceCallouts, replaceHistory]);
+  }, [study, canvasTarget, replaceCallouts, replaceHistory]);
 
   const handleWheel = useCallback((event: WheelEvent, frame?: HTMLIFrameElement) => {
     const element = viewportRef.current;
@@ -1124,6 +1152,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function changeMode(next: StageMode) {
+    if (next === 'annotate' && !import.meta.env.DEV) return;
     setCalloutPickState(null);
     if (next === 'annotate' || next === 'interact') setCanvasTool('select');
     if (next !== 'annotate') setDraftAnchor(null);
@@ -1521,7 +1550,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   const handleToggleStatus = async (item: AnnotationItem) => {
     const nextStatus = item.status === 'resolved' ? 'pending' : 'resolved';
-    const data = await defaultStudyStorage.updateAnnotation(manifest.slug, item.id, { status: nextStatus });
+    const data = await defaultStudyStorage.updateAnnotation(manifest.slug, item.id, { status: nextStatus, expectedUpdatedAt: item.updatedAt ?? item.createdAt });
     if (data) {
       setAnnotations(data.annotations);
     }
@@ -1569,7 +1598,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       } else {
         focusView(item.view);
       }
-    } else {
+    } else if (anchor.kind === 'node' || anchor.kind === 'canvas') {
       const targetPage = pages.find((entry) => entry.id === anchor.pageId);
       if (!targetPage) return;
       const samePage = targetPage.id === page.id;
@@ -1589,6 +1618,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         if (heights?.[node.id] === undefined) followingImagePin.current = anchor;
         activateImage(node.id);
       }
+    } else {
+      window.location.hash = `#/study/${manifest.slug}/doc?${annotationLocation(anchor, item.id)}`;
+      return;
     }
     setDrawerOpen(true);
     setSelectedAnnId(item.id);
@@ -1711,14 +1743,17 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       <header data-floating-ui="true"
         className="relative z-40 grid h-11 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 border-b border-(--cl-border) bg-(--cl-surface) px-1 sm:gap-3 sm:px-3">
         <div className="flex min-w-0 items-center gap-0.5 sm:gap-2">
-          <CanvasTooltip label={t('stage.backGallery')}><button type="button" onClick={onBack} aria-label={t('stage.backGallery')}
+          <CanvasTooltip label={backLabel ?? t('stage.backGallery')}><button type="button" onClick={onBack} aria-label={backLabel ?? t('stage.backGallery')}
             className={`${topControl} px-0.5 sm:px-1.5`}>
             <ArrowLeft aria-hidden="true" className="size-3.5" />
             <BrandLogo size={16} className="shrink-0 max-[419px]:hidden" />
-            <span className="hidden text-(length:--cl-font-body) xl:inline">{t('stage.backGallery')}</span>
+            <span className="hidden text-(length:--cl-font-body) xl:inline">{backLabel ?? t('stage.backGallery')}</span>
           </button></CanvasTooltip>
           <span aria-hidden="true" className="hidden text-(color:--cl-text-faint) sm:inline">/</span>
-          <h1 title={manifest.title} className="min-w-0 truncate text-(length:--cl-font-body) font-semibold tracking-tight max-[359px]:sr-only">{manifest.title}</h1>
+          <h1 className="min-w-0 truncate text-(length:--cl-font-body) font-semibold tracking-tight max-[359px]:sr-only">{manifest.title}</h1>
+          {docHref && <CanvasTooltip label={reviewCopy[locale].read}><a className={sideControl} href={docHref} aria-label={reviewCopy[locale].read}>
+            <BookOpen aria-hidden="true" className="size-3.5" />
+          </a></CanvasTooltip>}
           {manifest.version && <span className="hidden shrink-0 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-faint) lg:inline">
             {/^[vV]/.test(manifest.version) ? manifest.version : `v${manifest.version}`}
           </span>}
@@ -1811,13 +1846,13 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               {(close) => <>
                 <div className={menuHeading}>{t('stage.environment')}</div>
                 <button type="button" data-menu-item className={menuItemClass}
-                  title={t('stage.themeToggleTitle')} onClick={() => { setTheme(theme === 'dark' ? 'light' : 'dark'); close(); }}>
+                  onClick={() => { setTheme(theme === 'dark' ? 'light' : 'dark'); close(); }}>
                   {theme === 'dark' ? <Moon aria-hidden="true" className="size-3.5 shrink-0" /> : <Sun aria-hidden="true" className="size-3.5 shrink-0" />}
                   <span className="mr-auto">{t('stage.specimenTheme')}</span>
                   <span className="text-(color:--cl-text-subtle)">{t(theme === 'dark' ? 'stage.themeDark' : 'stage.themeLight')}</span>
                 </button>
                 <button type="button" data-menu-item className={menuItemClass}
-                  title={t('stage.focusToggleTitle')} onClick={() => { setWindowFocused(!windowFocused); close(); }}>
+                  onClick={() => { setWindowFocused(!windowFocused); close(); }}>
                   {windowFocused ? <Eye aria-hidden="true" className="size-3.5 shrink-0" /> : <EyeOff aria-hidden="true" className="size-3.5 shrink-0" />}
                   <span className="mr-auto">{t('stage.windowFocus')}</span>
                   <span className="text-(color:--cl-text-subtle)">{t(windowFocused ? 'stage.focused' : 'stage.blurred')}</span>
@@ -2142,7 +2177,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             aria-label={t('stage.handTool')}>
             <Hand aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
-          {modeTools.map(({ id, label, hint, shortcut, Icon }) => (
+          {modeTools.filter(({ id }) => id !== 'annotate' || import.meta.env.DEV).map(({ id, label, hint, shortcut, Icon }) => (
             <CanvasTooltip key={id} side="top" label={t(hint)} shortcut={shortcut}><button type="button" className={toolControl} onClick={() => changeMode(mode === id ? 'interact' : id)}
               aria-pressed={mode === id} aria-label={t(label)}>
               <Icon aria-hidden="true" className="size-3.5" />
@@ -2168,7 +2203,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                 {t('canvas.imageEmpty', { path: `studies/${manifest.slug}/shots/` })}
               </p> : shots.map((shot) => (
                 <div key={shot.url} className="flex items-center gap-1">
-                  <button type="button" data-menu-item title={t('canvas.placeImage', { filename: shot.filename })}
+                  <button type="button" data-menu-item
                     aria-label={t('canvas.placeImage', { filename: shot.filename })} className={`${menuItemClass} min-w-0 flex-1`}
                     onClick={() => { addImage(shot); close(); }}>
                     <img src={resolveStudyAssetUrl(shot.url)} alt="" draggable={false} className="h-9 w-12 shrink-0 rounded-(--cl-radius-control) bg-(--cl-bg) object-contain" />
@@ -2234,6 +2269,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           open={docDrawerOpen}
           onClose={() => setDocDrawerOpen(false)}
           studyTitle={manifest.title}
+          docHref={docHref}
           callouts={callouts}
           designSystem={study.designSystem}
           onFocusCallout={handleFocusCalloutFromDoc}
@@ -2327,7 +2363,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             ) : (
               annotations.map((ann, idx) => {
                 const anchor = getAnnotationAnchor(ann);
-                const label = anchor.kind === 'dom' ? ann.view : canvasAnchorLabel(anchor, ann);
+                const label = anchor.kind === 'dom' ? anchor.view : anchor.kind === 'node' || anchor.kind === 'canvas' ? canvasAnchorLabel(anchor, ann)
+                  : ann.targetLabel || (anchor.kind === 'evidence' ? reviewCopy[locale].evidence : reviewCopy[locale].read);
                 const Icon = anchor.kind === 'node' ? ImageIcon : MapPin;
                 return (
                   <button
@@ -2350,7 +2387,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                           {ann.status === 'resolved' ? <Check className="h-2.5 w-2.5" /> : idx + 1}
                         </span>
                         {anchor.kind !== 'dom' && <Icon aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-subtle)" />}
-                        <span title={label} className="truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{label}</span>
+                        <span className="truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{label}</span>
                       </div>
                       <span className="shrink-0 text-(color:--cl-text-subtle)">{t(annotationTagKeys[ann.tag] ?? annotationTagKeys.tweak)}</span>
                     </div>
@@ -2363,6 +2400,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         </aside>
       )}
 
+      {deepLinkMissing && <p role="status" className="absolute top-13 left-1/2 z-30 -translate-x-1/2 rounded-md border border-(--cl-border) bg-(--cl-surface-solid) px-3 py-1.5 text-sm">
+        {locale === 'en' ? 'The linked canvas target is unavailable.' : '链接指向的画布目标已不可用。'}
+      </p>}
       {canvasNotice && (
         <div
           role="status"

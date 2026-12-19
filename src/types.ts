@@ -32,6 +32,8 @@ export interface TokenControlDef {
 
 export interface StudyManifest {
   slug: string;
+  productId?: string;
+  locale?: 'en' | 'zh-CN';
   kind?: StudyKind;
   title: string;
   subtitle: string;
@@ -94,7 +96,9 @@ export type AnnotationAnchor =
       pageId: string;
       x: number;
       y: number;
-    };
+    }
+  | { kind: 'document'; sectionId?: string; quote?: string }
+  | { kind: 'evidence'; snapshotId: string; xPct?: number; yPct?: number };
 
 export interface AnnotationItem {
   id: string;
@@ -115,6 +119,7 @@ export interface AnnotationItem {
   resolution?: string;
   createdAt: string;
   updatedAt?: string;
+  resolvedAt?: string;
 }
 
 export interface SpecimenProps {

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "timer-paused-mobile",
+  "title": "Mobile · Paused",
+  "capturedAt": "2026-12-19T14:17:45.499Z",
+  "state": "paused",
+  "source": "examples/starter-showcase/specimen/index.tsx · v1.0 · today · light",
+  "browser": "Chrome/159.0.8154.113",
+  "viewport": {
+    "width": 360,
+    "height": 740,
+    "dpr": 1
+  },
+  "image": {
+    "file": "original.png",
+    "sha256": "0ed9d033c1d00cb6e9695e43e6031d95c0b3f17831f9de5c00ce5e8b9c4e4afd",
+    "width": 360,
+    "height": 740,
+    "scope": "viewport",
+    "thumbnail": "preview.webp"
+  },
+  "readings": {
+    "file": "readings.json",
+    "sha256": "23625517844ab2435e720c813e032f91b782f2c5ebf9351da24f9d8a159642ec"
+  }
+}

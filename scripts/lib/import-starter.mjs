@@ -19,7 +19,7 @@ export function importStarter(studiesDir, { force = false } = {}) {
   const backup = path.join(staging, 'previous');
   let preserveBackup = false;
   try {
-    cpSync(source, incoming, { recursive: true });
+    cpSync(source, incoming, { recursive: true, filter: (file) => file !== path.join(source, 'pattern-memberships.json') });
     const current = lstatSync(destination, { throwIfNoEntry: false });
     if (current && !force) return false;
     if (current) renameSync(destination, backup);

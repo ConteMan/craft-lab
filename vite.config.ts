@@ -13,6 +13,8 @@ import type { CalloutItem, StudyManifest, StudyViewDef } from './src/types';
 import { sanitizeAnnotationAnchor } from './src/lib/annotations';
 import { importStarter, starterSlug } from './scripts/lib/import-starter.mjs';
 import { checkForUpdate } from './scripts/lib/update-check.mjs';
+import { AnnotationStoreError, mutateAnnotations, readAnnotations, updateAnnotation } from './scripts/lib/annotation-store.mjs';
+import { buildResearchIndex, evidenceFileNames, readEvidenceFile, readResearchStudy } from './scripts/lib/research.mjs';
 
 const ROOT_DIR = process.cwd();
 
@@ -411,6 +413,29 @@ function craftLabApiPlugin(): Plugin {
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
         const pathname = url.pathname;
 
+        const documentMatch = pathname.match(/^\/api\/studies\/([a-z0-9-]+)\/teardown$/);
+        const evidenceMatch = pathname.match(/^\/study-evidence\/([a-z0-9-]+)\/([a-z0-9-]+)\/([^/]+)$/);
+        if (req.method === 'GET' && (documentMatch || evidenceMatch)) {
+          try {
+            const slug = (documentMatch ?? evidenceMatch)![1];
+            if (!isSafeSlug(slug) || !(await statIfPresent(studyDirectory(slug)))?.isDirectory()) return sendJson(res, 404, { error: 'Study not found' });
+            const document = await readResearchStudy(STUDIES_DIR, slug, undefined, { verify: Boolean(documentMatch) });
+            if (documentMatch) return sendJson(res, document ? 200 : 404, document ?? { error: 'Document not found' });
+            const [, , id, name] = evidenceMatch!;
+            const snapshot = document?.snapshots.find((item) => item.id === id);
+            const bytes = snapshot && evidenceFileNames(snapshot).includes(name) && await readEvidenceFile(STUDIES_DIR, slug, id, name);
+            if (!bytes) return sendJson(res, 404, { error: 'Evidence not found' });
+            const extension = path.extname(name).toLowerCase();
+            res.setHeader('Content-Type', extension === '.json' ? 'application/json' : `image/${extension === '.jpg' ? 'jpeg' : extension.slice(1)}`);
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.end(bytes);
+            return;
+          } catch (error) {
+            server.config.logger.error(`Research request failed: ${error}`);
+            return sendJson(res, 500, { error: 'Research request failed' });
+          }
+        }
+
         if (pathname === '/api/meta/update' && req.method === 'GET') {
           const update = await checkForUpdate({ currentVersion: version, pkgRoot: ROOT_DIR, entryPath: process.env.CRAFT_LAB_ENTRY_PATH });
           return sendJson(res, 200, update);
@@ -767,33 +792,26 @@ function craftLabApiPlugin(): Plugin {
         if (annMatch) {
           const [, slug, id] = annMatch;
           if (!isSafeSlug(slug)) return sendJson(res, 400, { error: 'Invalid slug' });
-          const directory = studyDirectory(slug);
-          const manifestFile = path.join(directory, 'manifest.json');
-          const filePath = path.join(directory, 'annotations.json');
-
-          if (req.method === 'GET' && !id) {
-            const annotations = await readJsonFile<unknown[]>(filePath, []);
-            return sendJson(res, 200, { annotations });
-          }
-
-          if (
-            (req.method === 'POST' && !id) ||
-            (req.method === 'PATCH' && id) ||
-            (req.method === 'DELETE' && id)
-          ) {
-            const rawBody = req.method === 'DELETE' ? '' : await readRequestBody(req);
-            const body = rawBody ? JSON.parse(rawBody) : {};
-            const previous = studyMutations.get(directory) ?? Promise.resolve();
-            const mutation = previous.catch(() => {}).then(async () => {
-              if (!(await statIfPresent(manifestFile))?.isFile()) {
-                return sendJson(res, 404, { error: 'Study not found' });
-              }
-              if (req.method === 'POST' && !id) {
-                const annotations = await readJsonFile<Record<string, unknown>[]>(filePath, []);
+          try {
+            const directory = studyDirectory(slug);
+            if (!(await statIfPresent(directory))?.isDirectory() || !(await statIfPresent(path.join(directory, 'manifest.json')))?.isFile()) {
+              return sendJson(res, 404, { error: 'Study not found' });
+            }
+            const filePath = path.join(directory, 'annotations.json');
+            if (req.method === 'GET' && !id) return sendJson(res, 200, { annotations: await readAnnotations(filePath) });
+            const create = req.method === 'POST' && !id;
+            const remove = req.method === 'DELETE' && id;
+            const patch = req.method === 'PATCH' && id;
+            if (!create && !remove && !patch) return sendJson(res, 405, { error: 'Method not allowed' });
+            const body = remove ? {} : JSON.parse(await readRequestBody(req));
+            if (!body || typeof body !== 'object' || Array.isArray(body)) return sendJson(res, 400, { error: 'Invalid annotation' });
+            const result = await mutateAnnotations(filePath, (annotations) => {
+              if (create) {
                 const anchor = sanitizeAnnotationAnchor(body.anchor);
+                if (body.anchor !== undefined && !anchor) throw new AnnotationStoreError(400, 'Invalid annotation anchor');
                 const now = new Date().toISOString();
                 const item = {
-                  id: `ann_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+                  id: `ann_${randomUUID()}`,
                   ...(anchor && { anchor }),
                   view: String(body.view ?? 'main'),
                   selector: String(body.selector ?? ''),
@@ -812,45 +830,21 @@ function craftLabApiPlugin(): Plugin {
                   createdAt: now,
                   updatedAt: now,
                 };
-                if (!item.note) return sendJson(res, 400, { error: 'Note is required' });
+                if (!item.note) throw new AnnotationStoreError(400, 'Note is required');
                 annotations.push(item);
-                await writeJsonAtomic(filePath, annotations);
-                invalidateStudies(server, filePath);
-                return sendJson(res, 201, { annotation: item, annotations });
+                return item;
               }
-              if (req.method === 'PATCH' && id) {
-                const annotations = await readJsonFile<Record<string, unknown>[]>(filePath, []);
-                const idx = annotations.findIndex((a) => a.id === id);
-                if (idx === -1) return sendJson(res, 404, { error: 'Not found' });
-                const current = annotations[idx];
-                const updated = {
-                  ...current,
-                  ...(body.tag !== undefined ? { tag: String(body.tag) } : {}),
-                  ...(body.note !== undefined ? { note: String(body.note) } : {}),
-                  ...(body.status !== undefined ? { status: String(body.status) } : {}),
-                  ...(body.resolution !== undefined ? { resolution: String(body.resolution) } : {}),
-                  updatedAt: new Date().toISOString(),
-                };
-                annotations[idx] = updated;
-                await writeJsonAtomic(filePath, annotations);
-                invalidateStudies(server, filePath);
-                return sendJson(res, 200, { annotation: updated, annotations });
-              }
-              if (req.method === 'DELETE' && id) {
-                const annotations = await readJsonFile<Record<string, unknown>[]>(filePath, []);
-                const nextList = annotations.filter((a) => a.id !== id);
-                await writeJsonAtomic(filePath, nextList);
-                invalidateStudies(server, filePath);
-                return sendJson(res, 200, { annotations: nextList });
-              }
+              if (patch) return updateAnnotation(annotations, id, body);
+              const index = annotations.findIndex((item) => item.id === id);
+              if (index >= 0) annotations.splice(index, 1);
             });
-            studyMutations.set(directory, mutation);
-            try {
-              await mutation;
-            } finally {
-              if (studyMutations.get(directory) === mutation) studyMutations.delete(directory);
-            }
-            return;
+            invalidateStudies(server, filePath);
+            return sendJson(res, create ? 201 : 200, result);
+          } catch (error) {
+            if (error instanceof AnnotationStoreError || error instanceof StudyRequestError) return sendJson(res, error.status, { error: error.message });
+            if (error instanceof SyntaxError) return sendJson(res, 400, { error: 'Malformed request JSON' });
+            server.config.logger.error(`Annotation request failed: ${error}`);
+            return sendJson(res, 500, { error: 'Annotation request failed' });
           }
         }
 
@@ -890,6 +884,18 @@ function craftLabStudiesPlugin(): Plugin {
 
       const imports: string[] = [];
       const items: string[] = [];
+      const research = await buildResearchIndex(STUDIES_DIR, { verify: build });
+      if (build) {
+        for (const [slug, document] of Object.entries(research.documents)) {
+          this.emitFile({ type: 'asset', fileName: `study-documents/${slug}.json`, source: JSON.stringify(document) });
+          for (const snapshot of document.snapshots) {
+            for (const name of evidenceFileNames(snapshot)) {
+              const bytes = await readEvidenceFile(STUDIES_DIR, slug, snapshot.id, name);
+              if (bytes) this.emitFile({ type: 'asset', fileName: `study-evidence/${slug}/${snapshot.id}/${name}`, source: bytes });
+            }
+          }
+        }
+      }
       let idx = 0;
 
       for (const entry of entries) {
@@ -914,7 +920,8 @@ function craftLabStudiesPlugin(): Plugin {
 
         const annotationsPath = path.join(dir, 'annotations.json');
         const hasAnnotations = fsSync.existsSync(annotationsPath);
-        if (hasAnnotations) imports.push(`import ${aVar} from ${JSON.stringify(normalizePath(annotationsPath))};`);
+        if (hasAnnotations && build) imports.push(`import ${aVar} from ${JSON.stringify(normalizePath(annotationsPath))};`);
+        const annotationsSource = hasAnnotations && build ? aVar : JSON.stringify(await readJsonFile(annotationsPath, []));
 
         const tokensPath = path.join(dir, 'tokens.json');
         const hasTokens = fsSync.existsSync(tokensPath);
@@ -940,7 +947,7 @@ function craftLabStudiesPlugin(): Plugin {
         items.push(`  {
     manifest: ${mVar},
     callouts: ${calloutsSource},
-    initialAnnotations: ${hasAnnotations ? aVar : '[]'},
+    initialAnnotations: ${annotationsSource},
     initialCanvas: ${canvasSource},
     initialShots: ${JSON.stringify(shots)},
     designSystem: ${hasTokens ? tVar : 'undefined'},
@@ -953,13 +960,15 @@ function craftLabStudiesPlugin(): Plugin {
         idx += 1;
       }
 
-      return `${imports.join('\n')}\n\nexport const studies = [\n${items.join(',\n')}\n];\n`;
+      const summaries = { documents: Object.keys(research.documents), patterns: research.patterns, diagnostics: research.diagnostics };
+      return `${imports.join('\n')}\n\nexport const studies = [\n${items.join(',\n')}\n];\nexport const research = ${JSON.stringify(summaries)};\n`;
     },
     configureServer(server) {
       server.watcher.add(STUDIES_DIR);
+      const isResearchFile = (slug: string, entry: string) => slug === '_patterns' || ['teardown.md', 'pattern-memberships.json', 'evidence'].includes(entry);
       const reloadStudies = (filePath: string) => {
         const [slug, entry] = path.relative(STUDIES_DIR, filePath).split(path.sep);
-        if (!isSafeSlug(slug) || entry === 'shots' || entry === 'canvas.json' || filePath.endsWith('.tmp')) return;
+        if ((!isSafeSlug(slug) && slug !== '_patterns') || ['shots', 'canvas.json', 'annotations.json'].includes(entry) || filePath.endsWith('.tmp')) return;
         if (invalidateStudies(server, filePath) && entry !== 'callouts.json') {
           server.ws.send({ type: 'full-reload' });
         }
@@ -969,8 +978,9 @@ function craftLabStudiesPlugin(): Plugin {
       server.watcher.on('change', (filePath: string) => {
         const rel = path.relative(STUDIES_DIR, filePath);
         const [slug, fileName] = rel.split(path.sep);
-        if (!isSafeSlug(slug) || filePath.endsWith('.tmp')) return;
-        if (fileName === 'manifest.json' || fileName === 'annotations.json' || fileName === 'callouts.json') {
+        if ((!isSafeSlug(slug) && slug !== '_patterns') || filePath.endsWith('.tmp')) return;
+        if (isResearchFile(slug, fileName)) reloadStudies(filePath);
+        if (['manifest.json', 'annotations.json', 'callouts.json', 'canvas.json'].includes(fileName)) {
           invalidateStudies(server, filePath);
         }
       });
@@ -988,6 +998,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@craft-lab/types': path.resolve(ROOT_DIR, 'src/types.ts'),
+      '@craft-lab/parallel-timers': path.resolve(ROOT_DIR, 'src/components/ParallelTimers.tsx'),
     },
   },
   server: {

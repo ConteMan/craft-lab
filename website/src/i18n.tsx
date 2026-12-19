@@ -142,7 +142,7 @@ export function SiteLocaleProvider({ children, isChangelog }: { children: ReactN
   const [locale, setLocaleState] = useState(initialLocale);
   const text = dictionaries[locale];
   const metadata = isChangelog ? text.changelog : text;
-  const demoUrl = locale === 'zh-CN' ? '/demo/#/study/starter-showcase-zh' : '/demo/#/study/starter-showcase';
+  const demoUrl = `/demo/?lang=${locale}#/patterns/stable-timer-position`;
 
   useEffect(() => {
     document.documentElement.lang = locale;

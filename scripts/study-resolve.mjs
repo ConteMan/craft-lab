@@ -1,39 +1,23 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { mutateAnnotations, updateAnnotation } from './lib/annotation-store.mjs';
+import { researchId } from './lib/research.mjs';
 import { resolveStudiesDir } from './lib/studies-dir.mjs';
-
-const STUDIES_DIR = resolveStudiesDir();
 
 const [slug, id, ...rest] = process.argv.slice(2);
 const resolution = rest.join(' ').trim();
-
-if (!slug || !id || !resolution) {
-  console.error('Usage: node scripts/study-resolve.mjs <slug> <annotationId> "<resolution>"');
+if (!slug || !researchId.test(slug) || !id || !resolution) {
+  console.error('Usage: craft-lab resolve <slug> <annotationId> "<resolution>"');
   process.exit(1);
 }
 
-const filePath = path.join(STUDIES_DIR, slug, 'annotations.json');
-const raw = await fs.readFile(filePath, 'utf8');
-const list = JSON.parse(raw);
-
-const idx = list.findIndex((a) => a.id === id);
-if (idx === -1) {
-  console.error(`Annotation not found: ${id} in studies/${slug}/annotations.json`);
-  process.exit(1);
+try {
+  const directory = path.join(await fs.realpath(resolveStudiesDir()), slug);
+  if (!(await fs.lstat(directory)).isDirectory()) throw new Error(`Invalid study directory: ${slug}`);
+  await mutateAnnotations(path.join(directory, 'annotations.json'), (items) => updateAnnotation(items, id, { status: 'resolved', resolution }));
+  console.log(`Resolved ${id} in ${path.join(directory, 'annotations.json')}`);
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
 }
-
-const now = new Date().toISOString();
-list[idx] = {
-  ...list[idx],
-  status: 'resolved',
-  resolution,
-  resolvedAt: now,
-  updatedAt: now,
-};
-
-const tmpPath = `${filePath}.${Date.now()}.tmp`;
-await fs.writeFile(tmpPath, JSON.stringify(list, null, 2) + '\n', 'utf8');
-await fs.rename(tmpPath, filePath);
-
-console.log(`Resolved ${id} in studies/${slug}/annotations.json`);

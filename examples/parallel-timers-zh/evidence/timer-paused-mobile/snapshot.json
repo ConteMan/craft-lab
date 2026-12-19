@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "timer-paused-mobile",
+  "title": "移动 · 暂停状态",
+  "capturedAt": "2026-12-19T14:17:42.250Z",
+  "state": "paused",
+  "source": "examples/parallel-timers-zh/specimen/index.tsx · v1.0 · timers · light",
+  "browser": "Chrome/159.0.8154.113",
+  "viewport": {
+    "width": 360,
+    "height": 740,
+    "dpr": 1
+  },
+  "image": {
+    "file": "original.png",
+    "sha256": "62735ae34c187be3fd827a0187fad64939a62bf0330a63c0c3b7b4dac5670b9a",
+    "width": 360,
+    "height": 740,
+    "scope": "viewport",
+    "thumbnail": "preview.webp"
+  },
+  "readings": {
+    "file": "readings.json",
+    "sha256": "e79d72736c305ce4c09965e7f5684b5add7f5dd3cb2d2d7d47d810d1f1c47a24"
+  }
+}

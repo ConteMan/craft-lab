@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "timer-paused-desktop",
+  "title": "Desktop · Paused",
+  "capturedAt": "2026-12-19T14:17:43.857Z",
+  "state": "paused",
+  "source": "examples/starter-showcase/specimen/index.tsx · v1.0 · today · light",
+  "browser": "Chrome/159.0.8154.113",
+  "viewport": {
+    "width": 760,
+    "height": 580,
+    "dpr": 1
+  },
+  "image": {
+    "file": "original.png",
+    "sha256": "8b4de71e69b9cb4d8ba1c23a3b366e7c3563b294cc9caa6871d7873922c64459",
+    "width": 760,
+    "height": 580,
+    "scope": "viewport",
+    "thumbnail": "preview.webp"
+  },
+  "readings": {
+    "file": "readings.json",
+    "sha256": "82c4ff57c2ccc84cd35f4bba353ca72c0d1cb6783d79556589bc048dc98a8e73"
+  }
+}

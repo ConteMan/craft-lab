@@ -1,0 +1,17 @@
+[
+  {
+    "id": "parallel-mobile-state",
+    "anchor": { "kind": "evidence", "snapshotId": "timer-paused-mobile", "xPct": 0.155, "yPct": 0.226 },
+    "view": "", "selector": "", "xPct": 0, "yPct": 0,
+    "tag": "adopt", "note": "确认移动宽度下，暂停状态是否仍和任务名在一起。",
+    "status": "resolved", "resolution": "移动截图第一行在任务名下显示「已暂停」，下一行仍显示「计时中」。",
+    "createdAt": "2026-12-19T14:21:00Z", "resolvedAt": "2026-12-19T14:23:00Z", "updatedAt": "2026-12-19T14:23:00Z"
+  },
+  {
+    "id": "parallel-document-urgency",
+    "anchor": { "kind": "document" },
+    "view": "", "selector": "", "xPct": 0, "yPct": 0,
+    "tag": "question", "note": "列表超出首屏后，固定顺序是否仍便于找到计时？",
+    "status": "pending", "createdAt": "2026-12-19T14:22:00Z"
+  }
+]

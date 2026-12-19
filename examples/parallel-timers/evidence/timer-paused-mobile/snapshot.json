@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "timer-paused-mobile",
+  "title": "Mobile · Paused",
+  "capturedAt": "2026-12-19T14:17:38.989Z",
+  "state": "paused",
+  "source": "examples/parallel-timers/specimen/index.tsx · v1.0 · timers · light",
+  "browser": "Chrome/159.0.8154.113",
+  "viewport": {
+    "width": 360,
+    "height": 740,
+    "dpr": 1
+  },
+  "image": {
+    "file": "original.png",
+    "sha256": "9ef84fbd746545117c54032265903839285f798334f21c2c2ec2650e73a72201",
+    "width": 360,
+    "height": 740,
+    "scope": "viewport",
+    "thumbnail": "preview.webp"
+  },
+  "readings": {
+    "file": "readings.json",
+    "sha256": "6401d60ef0846a0b228305d5001aedb4951632726a2291ab6fa98f304480bd7c"
+  }
+}

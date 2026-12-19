@@ -1,0 +1,7 @@
+[
+  {
+    "id": "fixed-timer-row", "layer": "Interaction", "views": ["timers"],
+    "selector": "[data-callout=\"fixed-timer-row\"]", "placement": "top",
+    "title": "Keep the row in place", "note": "Pausing Pasta changes its status and action inside the row. The timer stays above Sauce even when Sauce is running."
+  }
+]

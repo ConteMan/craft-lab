@@ -1,0 +1,17 @@
+{
+  "slug": "parallel-timers",
+  "productId": "parallel-timers",
+  "locale": "en",
+  "kind": "study",
+  "title": "Parallel — Kitchen Timers",
+  "subtitle": "How independent timers hold their places during a busy prep session.",
+  "category": "Productivity",
+  "platform": "Web",
+  "status": "reviewing",
+  "version": "v1.0",
+  "tags": ["timers", "interaction"],
+  "updatedAt": "2026-12-19",
+  "defaultWidth": 760,
+  "defaultTheme": "light",
+  "views": [{ "id": "timers", "label": "Timers" }]
+}

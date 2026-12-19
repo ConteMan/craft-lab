@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "timer-paused-desktop",
+  "title": "桌面 · 暂停状态",
+  "capturedAt": "2026-12-19T14:17:40.627Z",
+  "state": "paused",
+  "source": "examples/parallel-timers-zh/specimen/index.tsx · v1.0 · timers · light",
+  "browser": "Chrome/159.0.8154.113",
+  "viewport": {
+    "width": 760,
+    "height": 580,
+    "dpr": 1
+  },
+  "image": {
+    "file": "original.png",
+    "sha256": "5eb88cc0814a576f552fc50ecf41eded10096fbc8b1a5ad59b40934afd50a6d3",
+    "width": 760,
+    "height": 580,
+    "scope": "viewport",
+    "thumbnail": "preview.webp"
+  },
+  "readings": {
+    "file": "readings.json",
+    "sha256": "fef2b55fa6bfa7825be5d545b4e41e7c4148a502295ab175687511c1677b9b39"
+  }
+}

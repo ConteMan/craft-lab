@@ -12,7 +12,7 @@ const entryPath = process.argv[1];
 const { version } = JSON.parse(readFileSync(path.join(pkgRoot, 'package.json'), 'utf8'));
 const cwd = process.cwd();
 const updateOptions = { currentVersion: version, pkgRoot, entryPath };
-const studyCommands = ['init-demo', 'new', 'context', 'inbox', 'resolve', 'audit'];
+const studyCommands = ['init-demo', 'new', 'context', 'patterns', 'inbox', 'resolve', 'audit'];
 
 function help() {
   console.log(`Craft Lab v${version}
@@ -22,7 +22,8 @@ Usage: craft-lab [command] [options]
   dev [--port 4330] [--host 127.0.0.1]  Start the workbench (default)
   init-demo [--force]                    Import the bundled Starter Showcase
   new <slug> [title] [options]           Create a study or upgrade project
-  context [slug] [--json]                Read study context
+  context [slug] [--doc] [--json]        Read study context and optional teardown
+  patterns [id] [--json]                Compare independent products and trace findings
   inbox [--json]                         List pending annotations
   resolve <slug> <id> <resolution>       Resolve an annotation
   audit [--json] [--prune-unused]        Audit study assets

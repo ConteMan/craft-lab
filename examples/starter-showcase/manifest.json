@@ -1,5 +1,7 @@
 {
   "slug": "starter-showcase",
+  "productId": "pulse",
+  "locale": "en",
   "kind": "study",
   "title": "Pulse — Minimal Focus App",
   "subtitle": "A teardown of a quiet focus timer, from the first session to the weekly review.",

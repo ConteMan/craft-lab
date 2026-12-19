@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { formatAnnotationAnchor } from './lib/annotation-label.mjs';
+import { annotationHref, formatAnnotationAnchor } from './lib/annotation-label.mjs';
 import { resolveStudiesDir } from './lib/studies-dir.mjs';
 
 const asJson = process.argv.includes('--json');
@@ -23,7 +23,8 @@ for (const slug of slugs) {
     const items = JSON.parse(raw);
     for (const item of items) {
       if (item.status === 'pending') {
-        pending.push({ slug, ...item });
+        const href = annotationHref(slug, item);
+        pending.push({ ...item, slug, ...(href && { href }) });
       }
     }
   } catch {
@@ -48,4 +49,5 @@ for (const item of pending) {
     console.log(`  target: ${item.targetLabel || item.selector}`);
   }
   console.log(`  note: ${item.note}`);
+  if (item.href) console.log(`  ${item.href}`);
 }

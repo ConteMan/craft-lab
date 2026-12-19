@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "memberships": [
+    {
+      "patternId": "stable-timer-position",
+      "comparisons": {
+        "paused-digits": {
+          "status": "observed",
+          "summary": "桌面读数盒左上角保持在 (53, 227)，移动保持在 (41, 219)。",
+          "sectionId": "timer-states",
+          "snapshotIds": [
+            "timer-paused-desktop",
+            "timer-paused-mobile"
+          ],
+          "canvas": {
+            "pageId": "overview",
+            "artboardId": "today-desktop",
+            "calloutId": "stable-countdown"
+          }
+        },
+        "state-cue": {
+          "status": "observed",
+          "summary": "同一主操作由「暂停计时」变为「继续专注」。",
+          "sectionId": "state-cue"
+        },
+        "neighbor-order": {
+          "status": "notApplicable",
+          "summary": "今日视图只有一条计时。"
+        },
+        "accessibility": {
+          "status": "unverified",
+          "summary": "采集未包含读屏播报。",
+          "sectionId": "scope"
+        }
+      }
+    }
+  ]
+}

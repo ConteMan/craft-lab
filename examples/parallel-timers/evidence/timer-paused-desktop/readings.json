@@ -1,0 +1,332 @@
+{
+  "schemaVersion": 1,
+  "collector": "Chrome DevTools Protocol",
+  "browser": "Chrome/159.0.8154.113",
+  "protocolVersion": "1.3",
+  "rect": {
+    "coordinates": "viewport-relative",
+    "unit": "CSS px"
+  },
+  "states": [
+    {
+      "state": "running",
+      "at": "2026-12-19T14:17:37.002Z",
+      "viewport": {
+        "width": 760,
+        "height": 580,
+        "dpr": 1
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "elements": {
+        "panel": {
+          "selector": "[data-timer-row=\"0\"]",
+          "tag": "li",
+          "role": null,
+          "ariaLabel": null,
+          "text": "PastaRunning07:59PauseReset",
+          "rect": {
+            "x": 16,
+            "y": 125,
+            "width": 728,
+            "height": 68,
+            "top": 125,
+            "right": 744,
+            "bottom": 193,
+            "left": 16
+          },
+          "computed": {
+            "display": "grid",
+            "position": "static",
+            "gap": "12px 8px",
+            "font-family": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+            "font-size": "16px",
+            "font-variant-numeric": "normal",
+            "line-height": "24px",
+            "color": "oklch(0.205 0 none)",
+            "background-color": "rgb(255, 255, 255)",
+            "grid-template-columns": "422px 112px 144px"
+          }
+        },
+        "digits": {
+          "selector": "[data-timer-row=\"0\"] [role=timer]",
+          "tag": "p",
+          "role": "timer",
+          "ariaLabel": "Pasta",
+          "text": "07:59",
+          "rect": {
+            "x": 463,
+            "y": 145.796875,
+            "width": 112,
+            "height": 26.40625,
+            "top": 145.796875,
+            "right": 575,
+            "bottom": 172.203125,
+            "left": 463
+          },
+          "computed": {
+            "display": "block",
+            "position": "static",
+            "gap": "normal",
+            "font-family": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace",
+            "font-size": "26.4px",
+            "font-variant-numeric": "tabular-nums",
+            "line-height": "26.4px",
+            "color": "oklch(0.205 0 none)",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "grid-template-columns": "none"
+          }
+        },
+        "action": {
+          "selector": "[data-timer-row=\"0\"] [data-timer-action]",
+          "tag": "button",
+          "role": null,
+          "ariaLabel": null,
+          "text": "Pause",
+          "rect": {
+            "x": 594.390625,
+            "y": 140,
+            "width": 72,
+            "height": 38,
+            "top": 140,
+            "right": 666.390625,
+            "bottom": 178,
+            "left": 594.390625
+          },
+          "computed": {
+            "display": "block",
+            "position": "static",
+            "gap": "normal",
+            "font-family": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+            "font-size": "14px",
+            "font-variant-numeric": "normal",
+            "line-height": "20px",
+            "color": "rgb(255, 255, 255)",
+            "background-color": "rgb(35, 58, 48)",
+            "grid-template-columns": "none"
+          }
+        },
+        "adjacentRow": {
+          "selector": "[data-timer-row=\"1\"]",
+          "tag": "li",
+          "role": null,
+          "ariaLabel": null,
+          "text": "SauceRunning11:59PauseReset",
+          "rect": {
+            "x": 16,
+            "y": 203,
+            "width": 728,
+            "height": 68,
+            "top": 203,
+            "right": 744,
+            "bottom": 271,
+            "left": 16
+          },
+          "computed": {
+            "display": "grid",
+            "position": "static",
+            "gap": "12px 8px",
+            "font-family": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+            "font-size": "16px",
+            "font-variant-numeric": "normal",
+            "line-height": "24px",
+            "color": "oklch(0.205 0 none)",
+            "background-color": "rgb(255, 255, 255)",
+            "grid-template-columns": "422px 112px 144px"
+          }
+        },
+        "status": {
+          "selector": "[data-timer-row=\"0\"] [data-timer-state]",
+          "tag": "p",
+          "role": null,
+          "ariaLabel": null,
+          "text": "Running",
+          "rect": {
+            "x": 33,
+            "y": 164,
+            "width": 422,
+            "height": 16,
+            "top": 164,
+            "right": 455,
+            "bottom": 180,
+            "left": 33
+          },
+          "computed": {
+            "display": "block",
+            "position": "static",
+            "gap": "normal",
+            "font-family": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+            "font-size": "12px",
+            "font-variant-numeric": "normal",
+            "line-height": "16px",
+            "color": "oklch(0.205 0 none)",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "grid-template-columns": "none"
+          }
+        }
+      }
+    },
+    {
+      "state": "paused",
+      "at": "2026-12-19T14:17:37.132Z",
+      "viewport": {
+        "width": 760,
+        "height": 580,
+        "dpr": 1
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "elements": {
+        "panel": {
+          "selector": "[data-timer-row=\"0\"]",
+          "tag": "li",
+          "role": null,
+          "ariaLabel": null,
+          "text": "PastaPaused07:59ResumeReset",
+          "rect": {
+            "x": 16,
+            "y": 125,
+            "width": 728,
+            "height": 68,
+            "top": 125,
+            "right": 744,
+            "bottom": 193,
+            "left": 16
+          },
+          "computed": {
+            "display": "grid",
+            "position": "static",
+            "gap": "12px 8px",
+            "font-family": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+            "font-size": "16px",
+            "font-variant-numeric": "normal",
+            "line-height": "24px",
+            "color": "oklch(0.205 0 none)",
+            "background-color": "rgb(255, 255, 255)",
+            "grid-template-columns": "422px 112px 144px"
+          }
+        },
+        "digits": {
+          "selector": "[data-timer-row=\"0\"] [role=timer]",
+          "tag": "p",
+          "role": "timer",
+          "ariaLabel": "Pasta",
+          "text": "07:59",
+          "rect": {
+            "x": 463,
+            "y": 145.796875,
+            "width": 112,
+            "height": 26.40625,
+            "top": 145.796875,
+            "right": 575,
+            "bottom": 172.203125,
+            "left": 463
+          },
+          "computed": {
+            "display": "block",
+            "position": "static",
+            "gap": "normal",
+            "font-family": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace",
+            "font-size": "26.4px",
+            "font-variant-numeric": "tabular-nums",
+            "line-height": "26.4px",
+            "color": "oklch(0.205 0 none)",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "grid-template-columns": "none"
+          }
+        },
+        "action": {
+          "selector": "[data-timer-row=\"0\"] [data-timer-action]",
+          "tag": "button",
+          "role": null,
+          "ariaLabel": null,
+          "text": "Resume",
+          "rect": {
+            "x": 593.53125,
+            "y": 140,
+            "width": 72.859375,
+            "height": 38,
+            "top": 140,
+            "right": 666.390625,
+            "bottom": 178,
+            "left": 593.53125
+          },
+          "computed": {
+            "display": "block",
+            "position": "static",
+            "gap": "normal",
+            "font-family": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+            "font-size": "14px",
+            "font-variant-numeric": "normal",
+            "line-height": "20px",
+            "color": "rgb(255, 255, 255)",
+            "background-color": "rgb(56, 84, 71)",
+            "grid-template-columns": "none"
+          }
+        },
+        "adjacentRow": {
+          "selector": "[data-timer-row=\"1\"]",
+          "tag": "li",
+          "role": null,
+          "ariaLabel": null,
+          "text": "SauceRunning11:59PauseReset",
+          "rect": {
+            "x": 16,
+            "y": 203,
+            "width": 728,
+            "height": 68,
+            "top": 203,
+            "right": 744,
+            "bottom": 271,
+            "left": 16
+          },
+          "computed": {
+            "display": "grid",
+            "position": "static",
+            "gap": "12px 8px",
+            "font-family": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+            "font-size": "16px",
+            "font-variant-numeric": "normal",
+            "line-height": "24px",
+            "color": "oklch(0.205 0 none)",
+            "background-color": "rgb(255, 255, 255)",
+            "grid-template-columns": "422px 112px 144px"
+          }
+        },
+        "status": {
+          "selector": "[data-timer-row=\"0\"] [data-timer-state]",
+          "tag": "p",
+          "role": null,
+          "ariaLabel": null,
+          "text": "Paused",
+          "rect": {
+            "x": 33,
+            "y": 164,
+            "width": 422,
+            "height": 16,
+            "top": 164,
+            "right": 455,
+            "bottom": 180,
+            "left": 33
+          },
+          "computed": {
+            "display": "block",
+            "position": "static",
+            "gap": "normal",
+            "font-family": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+            "font-size": "12px",
+            "font-variant-numeric": "normal",
+            "line-height": "16px",
+            "color": "oklch(0.205 0 none)",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "grid-template-columns": "none"
+          }
+        }
+      }
+    }
+  ]
+}

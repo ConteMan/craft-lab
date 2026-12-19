@@ -21,14 +21,16 @@ const localCommands = [
   '# or run directly: npx craft-lab',
 ];
 const agentCommands = [
-  'craft-lab context <slug> --json',
+  'craft-lab patterns stable-timer-position --json',
+  'craft-lab context <slug> --doc --json',
   'craft-lab inbox --json',
   'craft-lab audit',
 ];
 const protocolFiles = [
   { name: 'canvas.json', json: true, content: JSON.stringify(canvasDocument, null, 2) },
   { name: 'annotations.json', json: true, content: JSON.stringify(annotations, null, 2) },
-  { name: 'craft-lab inbox', json: false, content: `Pending annotations (3):\n\n- [starter-showcase] (adopt) #starter-dom-timer @ view=today\n  target: Focus timer\n  note: ${annotations[0].note}\n- [starter-showcase] (question) #starter-image-peak @ image=Analytics · Wireframe (page=reference-pins, 50%, 67%)\n  note: ${annotations[1].note}\n- [starter-showcase] (pattern) #starter-canvas-gap @ canvas (page=reference-pins, x=789, y=290)\n  note: ${annotations[2].note}` },
+  { name: 'craft-lab inbox', json: false, content: annotations.filter((annotation) => annotation.status === 'pending')
+    .map(({ id, tag, targetLabel, note }) => `- [starter-showcase] (${tag}) #${id}\n  target: ${targetLabel}\n  note: ${note}`).join('\n\n') },
 ];
 
 function LocaleToggle() {

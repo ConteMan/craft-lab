@@ -19,6 +19,7 @@ import {
 import type { LoadedStudy, StudyKind } from '../types';
 import type { UpdateInfo } from '../../scripts/lib/update-check.mjs';
 import { useI18n } from '../lib/i18n';
+import { teardownHref } from '../lib/research-routes';
 import { getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
 import { BrandLogo } from './BrandLogo';
@@ -29,6 +30,7 @@ import { QuickGuideButton, QuickGuideModal, handleQuickGuideShortcut } from './Q
 import { SiteHomeLink } from './SiteHomeLink';
 import { SelectField } from './SelectField';
 import { StudyModal, type StudyNotice } from './StudyModal';
+import { reviewCopy } from './review-copy';
 
 type GalleryLayout = 'grid' | 'list';
 type GallerySort = 'recent' | 'pending' | 'name';
@@ -60,10 +62,11 @@ function readNotice(): StudyNotice | null {
 
 interface GalleryProps {
   studies: LoadedStudy[];
+  documents: string[];
   onOpenStudy: (slug: string) => void;
 }
 
-export function Gallery({ studies, onOpenStudy }: GalleryProps) {
+export function Gallery({ studies, documents, onOpenStudy }: GalleryProps) {
   const { t, locale } = useI18n();
   const [filterKind, setFilterKind] = useState<'all' | StudyKind>('all');
   const [filterStatus, setFilterStatus] = useState<string | null>(null);
@@ -276,6 +279,10 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
+        <nav aria-label={reviewCopy[locale].patterns} className="mb-4 flex gap-2">
+          <span className={`${secondaryClass} border-transparent font-semibold`} aria-current="page">{reviewCopy[locale].gallery}</span>
+          <a href="#/patterns" className={secondaryClass}>{reviewCopy[locale].patterns}</a>
+        </nav>
         {notice && (
           <p role="status" className="mb-4 flex items-center gap-2 text-(length:--cl-font-body) font-medium text-(color:--cl-success-text)">
             <Check size={15} aria-hidden="true" />
@@ -526,6 +533,8 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                   </div>
 
                   <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-(length:--cl-font-caption) text-(color:--cl-text-subtle) ${list ? 'md:justify-end' : 'mt-5 border-t border-(--cl-border) pt-3'}`}>
+                    {documents.includes(manifest.slug) && <a className={`relative z-10 underline underline-offset-3 ${focusClass}`}
+                      href={teardownHref(manifest.slug)}>{reviewCopy[locale].read}</a>}
                     <CanvasTooltip label={t('gallery.metricViews', { count: manifest.views.length })}>
                       <span className="relative z-10 inline-flex items-center gap-1 tabular-nums">
                         <Layers size={13} aria-hidden="true" />

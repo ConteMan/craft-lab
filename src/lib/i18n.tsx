@@ -757,6 +757,8 @@ const messages: Record<Locale, { [K in MessageKey]: string }> = {
 
 function readStoredLocale(): Locale {
   if (typeof window === 'undefined') return 'en';
+  const requested = new URLSearchParams(window.location.search).get('lang');
+  if (requested === 'zh-CN' || requested === 'en') return requested;
   try {
     const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
     if (stored === 'zh-CN' || stored === 'en') return stored;

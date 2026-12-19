@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "activePageId": "overview",
+  "pages": [{
+    "id": "overview", "name": "计时器",
+    "artboards": [
+      { "id": "timers-desktop", "viewId": "timers", "title": "计时器 · 桌面", "x": 48, "y": 100, "width": 760, "height": 520 },
+      { "id": "timers-mobile", "viewId": "timers", "title": "计时器 · 移动", "x": 870, "y": 100, "width": 360, "height": 640 }
+    ],
+    "images": [], "notes": [], "groups": []
+  }]
+}

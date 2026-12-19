@@ -2,6 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { resolveStudiesDir } from './lib/studies-dir.mjs';
+import { buildResearchIndex } from './lib/research.mjs';
 
 const studiesDir = resolveStudiesDir();
 const asJson = process.argv.includes('--json');
@@ -52,6 +53,7 @@ async function auditStudy(slug) {
     slug,
     totalBytes: sumBytes(files),
     shotsBytes: sumBytes(shots),
+    evidenceBytes: sumBytes(files.filter((file) => file.path.startsWith('evidence/'))),
     largeFiles: files.filter((file) => file.bytes > largeFileThreshold),
     externalAttachments,
     unusedShots,
@@ -65,8 +67,9 @@ const entries = await fs.readdir(studiesDir, { withFileTypes: true }).catch((err
   throw error;
 });
 for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
-  if (entry.isDirectory() && !entry.name.startsWith('.')) studies.push(await auditStudy(entry.name));
+  if (entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== '_patterns') studies.push(await auditStudy(entry.name));
 }
+const { diagnostics } = await buildResearchIndex(studiesDir, { verify: true });
 
 const prunedShots = [];
 if (pruneUnused) {
@@ -82,6 +85,7 @@ const totals = {
   studyCount: studies.length,
   totalBytes: studies.reduce((total, study) => total + study.totalBytes, 0),
   shotsBytes: studies.reduce((total, study) => total + study.shotsBytes, 0),
+  evidenceBytes: studies.reduce((total, study) => total + study.evidenceBytes, 0),
   largeFileCount: studies.reduce((total, study) => total + study.largeFiles.length, 0),
   externalAttachmentCount: studies.reduce((total, study) => total + study.externalAttachments.length, 0),
   unusedShotCount: studies.reduce((total, study) => total + study.unusedShots.length, 0),
@@ -97,7 +101,7 @@ function formatBytes(bytes) {
 }
 
 if (asJson) {
-  console.log(JSON.stringify({ studiesDir, largeFileThreshold, pruneUnused, totals, studies, prunedShots }, null, 2));
+  console.log(JSON.stringify({ studiesDir, largeFileThreshold, pruneUnused, totals, studies, prunedShots, diagnostics }, null, 2));
 } else {
   console.log(`Craft Lab asset audit — ${studiesDir}`);
   console.log(`${studies.length} studies · ${formatBytes(totals.totalBytes)} total · ${formatBytes(totals.shotsBytes)} shots`);
@@ -105,6 +109,7 @@ if (asJson) {
     Study: study.slug,
     Total: formatBytes(study.totalBytes),
     Shots: formatBytes(study.shotsBytes),
+    Evidence: formatBytes(study.evidenceBytes),
     Large: study.largeFiles.length,
     External: study.externalAttachments.length,
     Unused: study.unusedShots.length,
@@ -121,4 +126,5 @@ if (asJson) {
   console.log(pruneUnused
     ? `Pruned ${totals.prunedShotCount} shots (${formatBytes(totals.prunedBytes)}). Sizes above are before pruning.`
     : 'Read-only audit. Use --prune-unused to delete unused shots.');
+  for (const diagnostic of diagnostics) console.log(`${diagnostic.path}: ${diagnostic.message}`);
 }

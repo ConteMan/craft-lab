@@ -621,6 +621,7 @@ export function AnnotationLayer({
               {t(annotationTagKeys[selectedItem.tag] ?? annotationTagKeys.tweak)}
             </span>
             <div className="flex items-center gap-1">
+              {import.meta.env.DEV && <>
               <CanvasTooltip label={t(selectedIsResolved ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}><button
                 type="button"
                 onClick={() => onToggleStatus(selectedItem)}
@@ -637,6 +638,7 @@ export function AnnotationLayer({
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button></CanvasTooltip>
+              </>}
               <CanvasTooltip label={t('app.close')}><button
                 type="button"
                 onClick={() => onSelectId(null)}

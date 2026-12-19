@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "collector": "Chrome DevTools Protocol",
+  "browser": "Chrome/159.0.8154.113",
+  "protocolVersion": "1.3",
+  "rect": {
+    "coordinates": "viewport-relative",
+    "unit": "CSS px"
+  },
+  "states": [
+    {
+      "state": "running",
+      "at": "2026-12-19T14:17:48.632Z",
+      "viewport": {
+        "width": 360,
+        "height": 740,
+        "dpr": 1
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "elements": {
+        "panel": {
+          "selector": "[data-callout=\"focus-timer\"]",
+          "tag": "section",
+          "role": null,
+          "ariaLabel": null,
+          "text": "专注计时24:59暂停计时 重置",
+          "rect": {
+            "x": 20,
+            "y": 166,
+            "width": 320,
+            "height": 170,
+            "top": 166,
+            "right": 340,
+            "bottom": 336,
+            "left": 20
+          },
+          "computed": {
+            "display": "block",
+            "position": "static",
+            "gap": "normal",
+            "font-family": "-apple-system, \"system-ui\", \"SF Pro Text\", Inter, \"PingFang SC\", \"Hiragino Sans GB\", sans-serif",
+            "font-size": "16px",
+            "font-variant-numeric": "normal",
+            "line-height": "24px",
+            "color": "rgb(25, 37, 33)",
+            "background-color": "rgb(252, 253, 248)",
+            "grid-template-columns": "none"
+          }
+        },
+        "digits": {
+          "selector": "[data-callout=\"focus-timer\"] p",
+          "tag": "p",
+          "role": "timer",
+          "ariaLabel": "剩余时间",
+          "text": "24:59",
+          "rect": {
+            "x": 41,
+            "y": 219,
+            "width": 278,
+            "height": 48,
+            "top": 219,
+            "right": 319,
+            "bottom": 267,
+            "left": 41
+          },
+          "computed": {
+            "display": "block",
+            "position": "static",
+            "gap": "normal",
+            "font-family": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace",
+            "font-size": "48px",
+            "font-variant-numeric": "tabular-nums",
+            "line-height": "48px",
+            "color": "rgb(25, 37, 33)",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "grid-template-columns": "none"
+          }
+        },
+        "action": {
+          "selector": "[data-callout=\"focus-timer\"] button:first-of-type",
+          "tag": "button",
+          "role": null,
+          "ariaLabel": null,
+          "text": "暂停计时",
+          "rect": {
+            "x": 41,
+            "y": 279,
+            "width": 97,
+            "height": 36,
+            "top": 279,
+            "right": 138,
+            "bottom": 315,
+            "left": 41
+          },
+          "computed": {
+            "display": "flex",
+            "position": "static",
+            "gap": "8px",
+            "font-family": "-apple-system, \"system-ui\", \"SF Pro Text\", Inter, \"PingFang SC\", \"Hiragino Sans GB\", sans-serif",
+            "font-size": "12px",
+            "font-variant-numeric": "normal",
+            "line-height": "16px",
+            "color": "rgb(255, 255, 255)",
+            "background-color": "rgb(36, 84, 72)",
+            "grid-template-columns": "none"
+          }
+        }
+      }
+    },
+    {
+      "state": "paused",
+      "at": "2026-12-19T14:17:48.761Z",
+      "viewport": {
+        "width": 360,
+        "height": 740,
+        "dpr": 1
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "elements": {
+        "panel": {
+          "selector": "[data-callout=\"focus-timer\"]",
+          "tag": "section",
+          "role": null,
+          "ariaLabel": null,
+          "text": "专注计时24:59继续专注 重置",
+          "rect": {
+            "x": 20,
+            "y": 166,
+            "width": 320,
+            "height": 170,
+            "top": 166,
+            "right": 340,
+            "bottom": 336,
+            "left": 20
+          },
+          "computed": {
+            "display": "block",
+            "position": "static",
+            "gap": "normal",
+            "font-family": "-apple-system, \"system-ui\", \"SF Pro Text\", Inter, \"PingFang SC\", \"Hiragino Sans GB\", sans-serif",
+            "font-size": "16px",
+            "font-variant-numeric": "normal",
+            "line-height": "24px",
+            "color": "rgb(25, 37, 33)",
+            "background-color": "rgb(252, 253, 248)",
+            "grid-template-columns": "none"
+          }
+        },
+        "digits": {
+          "selector": "[data-callout=\"focus-timer\"] p",
+          "tag": "p",
+          "role": "timer",
+          "ariaLabel": "剩余时间",
+          "text": "24:59",
+          "rect": {
+            "x": 41,
+            "y": 219,
+            "width": 278,
+            "height": 48,
+            "top": 219,
+            "right": 319,
+            "bottom": 267,
+            "left": 41
+          },
+          "computed": {
+            "display": "block",
+            "position": "static",
+            "gap": "normal",
+            "font-family": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace",
+            "font-size": "48px",
+            "font-variant-numeric": "tabular-nums",
+            "line-height": "48px",
+            "color": "rgb(25, 37, 33)",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "grid-template-columns": "none"
+          }
+        },
+        "action": {
+          "selector": "[data-callout=\"focus-timer\"] button:first-of-type",
+          "tag": "button",
+          "role": null,
+          "ariaLabel": null,
+          "text": "继续专注",
+          "rect": {
+            "x": 41,
+            "y": 279,
+            "width": 97,
+            "height": 36,
+            "top": 279,
+            "right": 138,
+            "bottom": 315,
+            "left": 41
+          },
+          "computed": {
+            "display": "flex",
+            "position": "static",
+            "gap": "8px",
+            "font-family": "-apple-system, \"system-ui\", \"SF Pro Text\", Inter, \"PingFang SC\", \"Hiragino Sans GB\", sans-serif",
+            "font-size": "12px",
+            "font-variant-numeric": "normal",
+            "line-height": "16px",
+            "color": "rgb(255, 255, 255)",
+            "background-color": "rgb(36, 84, 72)",
+            "grid-template-columns": "none"
+          }
+        }
+      }
+    }
+  ]
+}

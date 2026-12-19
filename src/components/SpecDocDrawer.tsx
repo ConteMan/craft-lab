@@ -12,11 +12,13 @@ import {
 import { useI18n } from '../lib/i18n';
 import type { CalloutItem, StudyDesignSystem } from '../types';
 import { CanvasTooltip } from './CanvasTooltip';
+import { reviewCopy } from './review-copy';
 
 interface SpecDocDrawerProps {
   open: boolean;
   onClose: () => void;
   studyTitle: string;
+  docHref?: string;
   callouts: CalloutItem[];
   designSystem?: StudyDesignSystem;
   onFocusCallout: (item: CalloutItem) => void;
@@ -27,12 +29,13 @@ export function SpecDocDrawer({
   open,
   onClose,
   studyTitle,
+  docHref,
   callouts,
   designSystem,
   onFocusCallout,
   onUpdateCallout,
 }: SpecDocDrawerProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [tab, setTab] = useState<'callouts' | 'system'>('callouts');
   const [query, setQuery] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -143,6 +146,7 @@ export function SpecDocDrawer({
         </button></CanvasTooltip>
       </div>
 
+      {docHref && <a href={docHref} className="border-b border-(--cl-border) px-4 py-2 text-sm underline underline-offset-3">{reviewCopy[locale].read}</a>}
       {/* Tab 1: All Callouts Document View */}
       {tab === 'callouts' && (
         <>
@@ -163,7 +167,7 @@ export function SpecDocDrawer({
               type="button"
               onClick={copyAllMarkdown}
               className="inline-flex shrink-0 items-center gap-1 rounded-(--cl-radius-control) border px-2.5 py-1 text-(length:--cl-font-caption) font-medium transition border-(--cl-border) hover:bg-(--cl-hover)"
-              title={t('doc.copyAllTitle')}
+              aria-label={t('doc.copyAllTitle')}
             >
               {copiedKey === 'all-md' ? (
                 <>
@@ -367,13 +371,13 @@ export function SpecDocDrawer({
                               <span
                                 className="h-5 w-5 rounded-md border border-(--cl-border-strong) shadow-(--cl-shadow-small)"
                                 style={{ backgroundColor: c.light }}
-                                title={t('doc.colorLightTitle', { value: c.light })}
+                                aria-hidden="true"
                               />
                               {c.dark && (
                                 <span
                                   className="h-5 w-5 rounded-md border border-(--cl-border-strong) shadow-(--cl-shadow-small)"
                                   style={{ backgroundColor: c.dark }}
-                                  title={t('doc.colorDarkTitle', { value: c.dark })}
+                                  aria-hidden="true"
                                 />
                               )}
                             </div>
@@ -384,7 +388,7 @@ export function SpecDocDrawer({
                               type="button"
                               onClick={() => copyText(`c-l-${c.name}`, c.light)}
                               className="rounded bg-(--cl-hover) px-1.5 py-0.5 font-mono text-(length:--cl-font-caption) hover:bg-(--cl-hover)"
-                              title={t('doc.copyLightTitle')}
+                              aria-label={`${t('doc.copyLightTitle')} ${c.light}`}
                             >
                               {copiedKey === `c-l-${c.name}` ? t('doc.copied') : c.light}
                             </button>
@@ -393,7 +397,7 @@ export function SpecDocDrawer({
                                 type="button"
                                 onClick={() => copyText(`c-d-${c.name}`, c.dark!)}
                                 className="rounded bg-(--cl-hover) px-1.5 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle) hover:bg-(--cl-hover)"
-                                title={t('doc.copyDarkTitle')}
+                                aria-label={`${t('doc.copyDarkTitle')} ${c.dark}`}
                               >
                                 {copiedKey === `c-d-${c.name}` ? t('doc.copied') : c.dark}
                               </button>

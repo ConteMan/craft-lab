@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "memberships": [
+    {
+      "patternId": "stable-timer-position",
+      "comparisons": {
+        "paused-digits": {
+          "status": "observed",
+          "summary": "The readout box stays at (53, 227) on desktop and (41, 219) on mobile.",
+          "sectionId": "timer-states",
+          "snapshotIds": [
+            "timer-paused-desktop",
+            "timer-paused-mobile"
+          ],
+          "canvas": {
+            "pageId": "overview",
+            "artboardId": "today-desktop",
+            "calloutId": "stable-countdown"
+          }
+        },
+        "state-cue": {
+          "status": "observed",
+          "summary": "The same action changes from Pause to Resume.",
+          "sectionId": "state-cue"
+        },
+        "neighbor-order": {
+          "status": "notApplicable",
+          "summary": "This view contains one timer."
+        },
+        "accessibility": {
+          "status": "unverified",
+          "summary": "Screen reader output was not sampled.",
+          "sectionId": "scope"
+        }
+      }
+    }
+  ]
+}

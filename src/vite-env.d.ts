@@ -9,6 +9,10 @@ declare const __CRAFT_LAB_VERSION__: string;
 declare const __CRAFT_LAB_COMMIT__: string;
 
 declare module 'virtual:craft-lab-studies' {
-  import type { LoadedStudy } from './types';
-  export const studies: LoadedStudy[];
+  export const studies: import('./types').LoadedStudy[];
+  export const research: {
+    documents: string[];
+    patterns: import('./lib/research-types').ResearchPattern[];
+    diagnostics: import('./lib/research-types').ResearchDiagnostic[];
+  };
 }

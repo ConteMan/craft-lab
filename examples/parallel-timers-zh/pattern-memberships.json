@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "memberships": [
+    {
+      "patternId": "stable-timer-position",
+      "comparisons": {
+        "paused-digits": {
+          "status": "observed",
+          "summary": "酱汁继续计时，意面在两个视口下分别保持原读数矩形。",
+          "sectionId": "timer-states",
+          "snapshotIds": [
+            "timer-paused-desktop",
+            "timer-paused-mobile"
+          ],
+          "canvas": {
+            "pageId": "overview",
+            "artboardId": "timers-desktop",
+            "calloutId": "fixed-timer-row"
+          }
+        },
+        "state-cue": {
+          "status": "observed",
+          "summary": "该行状态变为「已暂停」，操作变为「继续」。",
+          "sectionId": "state-cue"
+        },
+        "neighbor-order": {
+          "status": "observed",
+          "summary": "酱汁继续计时，意面仍在酱汁上方。",
+          "sectionId": "neighbor-order"
+        },
+        "accessibility": {
+          "status": "unverified",
+          "summary": "采集未包含读屏播报。",
+          "sectionId": "scope"
+        }
+      }
+    }
+  ]
+}

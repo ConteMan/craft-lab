@@ -1,0 +1,17 @@
+[
+  {
+    "id": "parallel-mobile-state",
+    "anchor": { "kind": "evidence", "snapshotId": "timer-paused-mobile", "xPct": 0.155, "yPct": 0.226 },
+    "view": "", "selector": "", "xPct": 0, "yPct": 0,
+    "tag": "adopt", "note": "Check whether the paused state remains beside the task name at the mobile width.",
+    "status": "resolved", "resolution": "The mobile capture shows Paused in the first row beside the task name, while the next row reads Running.",
+    "createdAt": "2026-12-19T14:21:00Z", "resolvedAt": "2026-12-19T14:23:00Z", "updatedAt": "2026-12-19T14:23:00Z"
+  },
+  {
+    "id": "parallel-document-urgency",
+    "anchor": { "kind": "document" },
+    "view": "", "selector": "", "xPct": 0, "yPct": 0,
+    "tag": "question", "note": "How does fixed order hold up when the list extends below the fold?",
+    "status": "pending", "createdAt": "2026-12-19T14:22:00Z"
+  }
+]

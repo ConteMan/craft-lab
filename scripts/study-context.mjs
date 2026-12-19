@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { formatAnnotationAnchor } from './lib/annotation-label.mjs';
 import { CRAFT_LAB_ROOT, resolveStudiesDir } from './lib/studies-dir.mjs';
+import { readResearchStudy, researchId } from './lib/research.mjs';
 
 const ROOT_DIR = CRAFT_LAB_ROOT;
 const STUDIES_DIR = resolveStudiesDir();
@@ -10,6 +11,12 @@ const STUDIES_DIR = resolveStudiesDir();
 const args = process.argv.slice(2);
 const asJson = args.includes('--json');
 const slug = args.find((a) => !a.startsWith('-'));
+const withDoc = args.includes('--doc');
+if ((withDoc && !slug) || (slug && !researchId.test(slug)) || args.filter((arg) => !arg.startsWith('-')).length > 1 ||
+    args.some((arg) => arg.startsWith('-') && !['--json', '--doc'].includes(arg))) {
+  console.error('Usage: craft-lab context [slug] [--doc] [--json]');
+  process.exit(1);
+}
 
 async function readJson(filePath, fallback = null) {
   try {
@@ -119,6 +126,8 @@ for (const refSlug of manifest.references || []) {
 
 const pendingAnnotations = annotations.filter((a) => a.status === 'pending');
 const resolvedAnnotations = annotations.filter((a) => a.status === 'resolved');
+const diagnostics = [];
+const teardown = withDoc ? await readResearchStudy(STUDIES_DIR, slug, (path, message) => diagnostics.push({ path, message }), { verify: true }) : null;
 
 const payload = {
   rootDir: ROOT_DIR,
@@ -132,6 +141,7 @@ const payload = {
   shots,
   canvas,
   referenced,
+  ...(withDoc && { research: { schemaVersion: 1, teardown, diagnostics } }),
 };
 
 if (asJson) {
@@ -167,7 +177,7 @@ if (pendingAnnotations.length === 0) {
   lines.push('_None._');
 } else {
   for (const a of pendingAnnotations) {
-    const location = a.anchor?.kind === 'node' || a.anchor?.kind === 'canvas' ? formatAnnotationAnchor(a) : `\`${a.view}\``;
+    const location = formatAnnotationAnchor(a);
     const target = a.targetLabel || a.selector;
     lines.push(`- **#${a.id}** [${a.tag}] @ ${location}${target ? ` (${target})` : ''}: ${a.note}`);
   }
@@ -191,4 +201,13 @@ if (referenced.length > 0) {
   }
 }
 
+if (withDoc) {
+  lines.push('', '## Teardown');
+  if (teardown) {
+    lines.push(teardown.path, teardown.intro);
+    for (const section of teardown.sections) lines.push('', `${'#'.repeat(section.level + 1)} ${section.title} {#${section.id}}`, section.markdown);
+    for (const snapshot of teardown.snapshots) lines.push(`- ${snapshot.title}: ${snapshot.path} ${snapshot.href}`);
+  } else lines.push('_No teardown._');
+  for (const diagnostic of diagnostics) lines.push(`- ${diagnostic.path}: ${diagnostic.message}`);
+}
 console.log(lines.join('\n'));

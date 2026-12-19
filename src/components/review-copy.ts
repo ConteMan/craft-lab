@@ -1,0 +1,26 @@
+export const reviewCopy = {
+  en: {
+    gallery: 'Gallery', canvas: 'Canvas', read: 'Teardown', patterns: 'Patterns', outline: 'On this page', evidence: 'Evidence', review: 'Review',
+    annotate: 'Annotate', addQuote: 'Annotate selection', draft: 'New annotation', close: 'Close', whole: 'Whole document', tag: 'Tag', note: 'Note',
+    save: 'Save annotation', cancel: 'Cancel', empty: 'No document or evidence annotations yet.', readonly: 'Read-only demo', loading: 'Loading teardown…',
+    missingDoc: 'This teardown is unavailable.', missingTarget: 'The original section or snapshot is unavailable. The annotation is still here.',
+    missingAnnotation: 'This annotation is unavailable.', missingQuote: 'The original quote could not be located uniquely.', pending: 'Pending', resolved: 'Resolved',
+    resolve: 'Resolve', reopen: 'Reopen', resolution: 'Resolution', updated: 'Annotation saved.', error: 'Could not save. The record may have changed. The inbox has been refreshed.',
+    fit: 'Fit width', actual: 'Original size', pin: 'Place pin', pinCancel: 'Cancel pin', pinTip: 'Click the image to attach a pin, or press Enter to place it at the center.',
+    annotateImage: 'Annotate image', readings: 'Raw readings', image: 'Original image', capture: 'Captured', source: 'Source', browser: 'Browser',
+    viewport: 'Viewport', fileSize: 'Image pixels', state: 'State', paused: 'Paused', integrity: 'Evidence verification failed', imageError: 'The original image could not be loaded.',
+    readingsError: 'The readings could not be loaded.', superseded: 'Newer capture', focusPin: 'Review pin', reply: 'Record the outcome',
+  },
+  'zh-CN': {
+    gallery: '画廊', canvas: '画布', read: '拆解文档', patterns: '模式库', outline: '章节目录', evidence: '原始证据', review: '评审',
+    annotate: '添加批注', addQuote: '批注选中文本', draft: '新批注', close: '关闭', whole: '整篇文档', tag: '标签', note: '批注内容',
+    save: '保存批注', cancel: '取消', empty: '暂无文档或证据批注。', readonly: '只读 Demo', loading: '正在加载拆解文档…',
+    missingDoc: '无法读取拆解文档。', missingTarget: '原章节或快照已不可用，批注仍可查看和处理。',
+    missingAnnotation: '找不到这条批注。', missingQuote: '无法唯一定位原引文。', pending: '待处理', resolved: '已处理',
+    resolve: '标记已处理', reopen: '重开', resolution: '处理结果', updated: '批注已保存。', error: '保存失败，记录可能已被更新。已尝试刷新收件箱。',
+    fit: '适应宽度', actual: '原始尺寸', pin: '放置图钉', pinCancel: '取消图钉', pinTip: '点击图像放置图钉，或按 Enter 放在图像中央。',
+    annotateImage: '批注整图', readings: '原始读数', image: '原图', capture: '采集时间', source: '来源', browser: '浏览器',
+    viewport: '视口', fileSize: '图像像素', state: '状态', paused: '已暂停', integrity: '证据校验失败', imageError: '原图加载失败。',
+    readingsError: '无法加载原始读数。', superseded: '较新的快照', focusPin: '查看图钉', reply: '填写处理结果',
+  },
+};

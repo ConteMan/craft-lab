@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "stable-timer-position",
+  "title": { "en": "Stable timer position", "zh-CN": "计时读数留在原位" },
+  "question": {
+    "en": "Where does the eye return when a running timer is paused?",
+    "zh-CN": "暂停一条正在运行的计时后，视线应该回到哪里？"
+  },
+  "conditions": {
+    "en": "Compare the running → paused transition in the light theme at 760 and 360 CSS px. The samples are original interactive specimens, captured in Chrome at DPR 1.",
+    "zh-CN": "对照浅色界面中从运行到暂停的变化，视口宽度为 760 与 360 CSS px。采集使用 Chrome，DPR 为 1，来源为两个原创可交互标本。"
+  },
+  "dimensions": [
+    { "id": "paused-digits", "label": { "en": "Position of the readout", "zh-CN": "读数位置" } },
+    { "id": "state-cue", "label": { "en": "How pause is signaled", "zh-CN": "暂停提示" } },
+    { "id": "neighbor-order", "label": { "en": "Order among running timers", "zh-CN": "并行计时的顺序" } },
+    { "id": "accessibility", "label": { "en": "Screen reader announcement", "zh-CN": "读屏播报" } }
+  ],
+  "findings": [
+    {
+      "text": {
+        "en": "Keep the display at the same anchor through pause. In a single-timer card, the next action can carry the state cue. With several running timers, a persistent state label also identifies which row has stopped.",
+        "zh-CN": "暂停前后可保留读数的位置。单计时卡片可以用「继续」提示当前状态，多条计时同时运行时，持续可见的状态标签还能标明哪一行已经暂停。"
+      },
+      "sources": [{ "productId": "pulse", "dimension": "paused-digits" }, { "productId": "parallel-timers", "dimension": "paused-digits" }, { "productId": "pulse", "dimension": "state-cue" }, { "productId": "parallel-timers", "dimension": "state-cue" }]
+    },
+    {
+      "text": {
+        "en": "Fixed order preserves the address of a paused timer. For long lists that prioritize urgency, give the most urgent timer a separate cue and test whether it is found quickly.",
+        "zh-CN": "固定顺序保留了暂停计时的查找位置。若长列表更看重紧迫程度，可以为最紧急的计时加提示，再检验它是否容易被发现。"
+      },
+      "sources": [{ "productId": "parallel-timers", "dimension": "neighbor-order" }]
+    }
+  ]
+}

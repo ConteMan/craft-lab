@@ -1,0 +1,17 @@
+{
+  "slug": "parallel-timers-zh",
+  "productId": "parallel-timers",
+  "locale": "zh-CN",
+  "kind": "study",
+  "title": "Parallel · 厨房计时器",
+  "subtitle": "忙碌备餐时，多条独立计时如何保持各自的位置。",
+  "category": "效率工具",
+  "platform": "Web",
+  "status": "reviewing",
+  "version": "v1.0",
+  "tags": ["计时", "交互"],
+  "updatedAt": "2026-12-19",
+  "defaultWidth": 760,
+  "defaultTheme": "light",
+  "views": [{ "id": "timers", "label": "计时器" }]
+}

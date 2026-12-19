@@ -14,7 +14,7 @@ export interface StudyStorageAdapter {
   saveCanvas(slug: string, doc: CanvasDocument): Promise<boolean>;
   loadAnnotations(slug: string, initial?: AnnotationItem[]): Promise<AnnotationItem[]>;
   createAnnotation(slug: string, payload: AnnotationPayload): Promise<AnnotationResponse | null>;
-  updateAnnotation(slug: string, id: string, patch: Partial<AnnotationItem>): Promise<AnnotationResponse | null>;
+  updateAnnotation(slug: string, id: string, patch: Partial<AnnotationItem> & { expectedUpdatedAt?: string }): Promise<AnnotationResponse | null>;
   deleteAnnotation(slug: string, id: string): Promise<AnnotationItem[] | null>;
   loadCallouts(slug: string, initial?: CalloutItem[]): Promise<CalloutItem[]>;
   createCallout(slug: string, payload: CalloutPayload): Promise<CalloutResponse | null>;

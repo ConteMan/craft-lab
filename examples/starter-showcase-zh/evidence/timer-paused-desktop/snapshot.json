@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "timer-paused-desktop",
+  "title": "桌面 · 暂停状态",
+  "capturedAt": "2026-12-19T14:17:47.120Z",
+  "state": "paused",
+  "source": "examples/starter-showcase-zh/specimen/index.tsx · v1.0 · today · light",
+  "browser": "Chrome/159.0.8154.113",
+  "viewport": {
+    "width": 760,
+    "height": 580,
+    "dpr": 1
+  },
+  "image": {
+    "file": "original.png",
+    "sha256": "09bdb7fa3d9176f26b53f4c20aafafb1a5afc455efbe17c8aba4094b46e07943",
+    "width": 760,
+    "height": 580,
+    "scope": "viewport",
+    "thumbnail": "preview.webp"
+  },
+  "readings": {
+    "file": "readings.json",
+    "sha256": "3bf7f358d70eb722466c3ed9be023133fde14eb12e80895c7c730cb7d7cd1f2a"
+  }
+}

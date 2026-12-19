@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "timer-paused-mobile",
+  "title": "移动 · 暂停状态",
+  "capturedAt": "2026-12-19T14:17:48.763Z",
+  "state": "paused",
+  "source": "examples/starter-showcase-zh/specimen/index.tsx · v1.0 · today · light",
+  "browser": "Chrome/159.0.8154.113",
+  "viewport": {
+    "width": 360,
+    "height": 740,
+    "dpr": 1
+  },
+  "image": {
+    "file": "original.png",
+    "sha256": "54dce5e4717b75c2b7a3352ab584e8f2e63142fa7a338a62e8ffa8b4ddc59b11",
+    "width": 360,
+    "height": 740,
+    "scope": "viewport",
+    "thumbnail": "preview.webp"
+  },
+  "readings": {
+    "file": "readings.json",
+    "sha256": "6b7fc1911c45ab75e3a3a1a10776f4acc2b942bdfd3f432349db885b52a2d86c"
+  }
+}

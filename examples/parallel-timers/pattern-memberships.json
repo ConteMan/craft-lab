@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "memberships": [
+    {
+      "patternId": "stable-timer-position",
+      "comparisons": {
+        "paused-digits": {
+          "status": "observed",
+          "summary": "Pasta keeps the same readout rectangle in each viewport while Sauce runs.",
+          "sectionId": "timer-states",
+          "snapshotIds": [
+            "timer-paused-desktop",
+            "timer-paused-mobile"
+          ],
+          "canvas": {
+            "pageId": "overview",
+            "artboardId": "timers-desktop",
+            "calloutId": "fixed-timer-row"
+          }
+        },
+        "state-cue": {
+          "status": "observed",
+          "summary": "The row label changes to Paused and the action changes to Resume.",
+          "sectionId": "state-cue"
+        },
+        "neighbor-order": {
+          "status": "observed",
+          "summary": "Pasta stays above Sauce while Sauce keeps running.",
+          "sectionId": "neighbor-order"
+        },
+        "accessibility": {
+          "status": "unverified",
+          "summary": "Screen reader output was not sampled.",
+          "sectionId": "scope"
+        }
+      }
+    }
+  ]
+}
