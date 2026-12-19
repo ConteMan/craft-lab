@@ -1857,11 +1857,32 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               }} />;
           })}
         </div>}
-        {guidePreview && <div data-canvas-guide-coordinate className="pointer-events-none absolute z-[26] whitespace-nowrap rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-inverse-text)"
-          style={{ left: Math.max(24, Math.min(guidePreview.x + 12, viewportWidth - 90)),
-            top: Math.max(24, Math.min(guidePreview.y + 12, viewportHeight - 24)) }}>
-          {guidePreview.guide.axis.toUpperCase()}: {guidePreview.guide.position}
-        </div>}
+        {(() => {
+          const selectedGuide = !guidePreview && selectedGuideId ? guides.find((entry) => entry.id === selectedGuideId) ?? null : null;
+          const badge = guidePreview
+            ? {
+                guide: guidePreview.guide,
+                left: Math.max(24, Math.min(guidePreview.x + 12, viewportWidth - 90)),
+                top: Math.max(24, Math.min(guidePreview.y + 12, viewportHeight - 24)),
+              }
+            : selectedGuide
+              ? (() => {
+                  const vertical = selectedGuide.axis === 'x';
+                  const edge = showRulers ? RULER_SIZE + 8 : 10;
+                  const screen = Math.round(selectedGuide.position * camera.zoom + camera[selectedGuide.axis]);
+                  if (screen < (showRulers ? RULER_SIZE : 0) || screen > (vertical ? viewportWidth : viewportHeight)) return null;
+                  return {
+                    guide: selectedGuide,
+                    left: vertical ? Math.max(edge, Math.min(screen + 8, viewportWidth - 88)) : edge,
+                    top: vertical ? edge : Math.max(edge, Math.min(screen + 8, viewportHeight - 28)),
+                  };
+                })()
+              : null;
+          return badge ? <div data-canvas-guide-coordinate className="pointer-events-none absolute z-[26] whitespace-nowrap rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-inverse-text) shadow-(--cl-shadow-small)"
+            style={{ left: badge.left, top: badge.top }}>
+            {badge.guide.axis.toUpperCase()}: {badge.guide.position}
+          </div> : null;
+        })()}
         {showRulers && <CanvasRulers viewportRef={viewportRef} width={viewportWidth} height={viewportHeight}
           camera={camera} onStartGuide={startGuideDrag} />}
         {draftAnchor && <CanvasAnnotationPopover key="draft" pinRef={annotationPin} viewportRef={viewportRef}

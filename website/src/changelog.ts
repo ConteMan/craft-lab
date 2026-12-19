@@ -13,6 +13,15 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.19.1', date: '2026-12-19',
+    summary: { en: 'Live coordinate readout when selecting or nudging guides.', 'zh-CN': '选中或方向键微调参考线时实时显示精确坐标。' },
+    changes: {
+      changed: [
+        { en: 'Show a live coordinate badge beside the ruler edge whenever a guide is selected or nudged with arrow keys.', 'zh-CN': '选中参考线或使用方向键逐像素微调时，在标尺边缘持续显示实时坐标胶囊。' },
+      ],
+    },
+  },
+  {
     version: '0.19.0', date: '2026-12-19',
     summary: { en: 'Undo canvas edits and adjust guides precisely.', 'zh-CN': '撤销画布编辑，精确微调参考线。' },
     changes: {

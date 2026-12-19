@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-19
+
+### Changed
+- **Selected guide coordinate badge / 参考线选中坐标提示**：Keep the coordinate readout visible beside the ruler edge whenever a guide is selected or nudged with arrow keys. 选中参考线或使用方向键微调时，在标尺边缘持续显示实时像素坐标胶囊。
+
 ## [0.19.0] - 2026-12-19
 
 ### Added
