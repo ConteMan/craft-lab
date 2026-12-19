@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-19
+
+### Changed
+- **True neutral default surfaces / 纯中性默认底色**：Calibrate the default shell (`#ffffff`) and canvas (`#f5f5f5`) neutrals to zero-chroma white and gray so background tint never biases visual or color inspection. 将默认主界面（`#ffffff`）与画布背景（`#f5f5f5`）校准为零色偏纯中性白灰，避免底色干扰设计配色判断。
+
 ## [0.22.0] - 2026-12-19
 
 ### Added

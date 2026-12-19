@@ -13,6 +13,15 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.22.1', date: '2026-12-19',
+    summary: { en: 'Zero-chroma neutral white and gray default surfaces for accurate design review.', 'zh-CN': '将默认主界面与画布校准为零色偏纯中性白灰，避免底色干扰设计判断。' },
+    changes: {
+      changed: [
+        { en: 'Calibrate default light and dark surfaces, canvas, borders, and text neutrals to true achromatic values (`#ffffff` / `#f5f5f5` in light mode) so color inspection stays unbiased.', 'zh-CN': '将浅/深色默认界面、画布、边框与中性文字校准为零色偏纯中性色（浅色主背景 `#ffffff`、画布 `#f5f5f5`），消除底色对设计配色的视觉干扰。' },
+      ],
+    },
+  },
+  {
     version: '0.22.0', date: '2026-12-19',
     summary: { en: 'Four note tones and a refined visual language across the website and workbench.', 'zh-CN': '说明卡四色统一，官网与工作台视觉细节全面精修。' },
     changes: {
