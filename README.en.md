@@ -28,17 +28,30 @@ craft-lab                              craft-lab-studies
                                        └────────────────────────────┘
 ```
 
-Vite and the CLI resolve the studies directory in the same order. Vite anchors on the process working directory. The CLI anchors on the workbench repository root. Started from that root, they select the same directory.
+Run `craft-lab` from any directory. It chooses the studies directory in this order:
 
-1. `CRAFT_LAB_STUDIES_DIR`, when set. A relative path resolves against that anchor.
-2. `../craft-lab-studies` next to the anchor, when that directory exists.
-3. `./studies` under the anchor. This repository ignores `studies/*` and keeps `studies/.gitkeep`.
+1. `--dir <path>`.
+2. `CRAFT_LAB_STUDIES_DIR`, when set.
+3. `./studies` in the calling directory when outside the package root.
+4. From the package root, `../craft-lab-studies` if present, then `./studies`.
+
+Relative CLI paths resolve against the calling directory. Existing repository commands `pnpm dev` and `pnpm study:*` retain their original resolution rules.
 
 Loading, proxy, and API behavior are specified in [docs/architecture.md](./docs/architecture.md).
 
 ## Quick start
 
-Use Node.js 22 and the pnpm version named by `packageManager` in `package.json`.
+Use Node.js 22 or later. Once the npm package is published, run these commands from your own project directory:
+
+```bash
+npm install -g craft-lab
+craft-lab init-demo
+craft-lab
+```
+
+You can also launch with `npx craft-lab@latest`. See [packaging/README.md](./packaging/README.md) for Homebrew on macOS, Scoop on Windows, and the release checklist. The distribution manifests will be updated after npm publication.
+
+For source development, use the pnpm version named by `packageManager` in `package.json`.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -64,20 +77,24 @@ Before committing, run `pnpm typecheck && pnpm build` from the repository root. 
 
 ## CLI
 
-Run these from the workbench root. Commands that accept `--json` print JSON for other programs.
+Run these from any directory, optionally passing `--dir <path>`. In a source checkout, use `node bin/craft-lab.mjs` as the command entry point. Commands that accept `--json` print JSON for other programs.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm study:context` | List studies, kind, status, and pending annotation counts |
-| `pnpm study:context <slug> [--json]` | Export that study's manifest, callouts, annotations, design system, and screenshot paths, and expand studies named in `references` |
-| `pnpm study:inbox [--json]` | List every `pending` annotation |
-| `pnpm study:init-demo [--force]` | Import the bundled starter. An existing copy is skipped unless `--force` replaces it with the bundled version |
-| `pnpm study:new <slug> ["title"] [--kind=study\|upgrade] [--repo=../app] [--live-url=http://127.0.0.1:5173] [--ref=rex]` | Create the study directory and starter files. `slug` must match `/^[a-z0-9][a-z0-9-]*$/` |
-| `pnpm study:resolve <slug> <annotationId> "<resolution>"` | Mark that annotation `resolved` and store the resolution text |
-| `pnpm study:audit [--json] [--prune-unused]` | Report study and screenshot sizes, large files, external design attachments, and unreferenced shots. Read-only unless `--prune-unused` is set |
+| `craft-lab dev [--port 4330] [--host 127.0.0.1]` | Start the workbench, also the default command |
+| `craft-lab context` | List studies, kind, status, and pending annotation counts |
+| `craft-lab context <slug> [--json]` | Export that study's manifest, callouts, annotations, design system, and screenshot paths, and expand studies named in `references` |
+| `craft-lab inbox [--json]` | List every `pending` annotation |
+| `craft-lab init-demo [--force]` | Import the bundled starter. An existing copy is skipped unless `--force` replaces it with the bundled version |
+| `craft-lab new <slug> ["title"] [--kind=study\|upgrade] [--repo=/path/to/app] [--live-url=http://127.0.0.1:5173] [--ref=rex]` | Create the study directory and starter files. `slug` must match `/^[a-z0-9][a-z0-9-]*$/` |
+| `craft-lab resolve <slug> <annotationId> "<resolution>"` | Mark that annotation `resolved` and store the resolution text |
+| `craft-lab audit [--json] [--prune-unused]` | Report study and screenshot sizes, large files, external design attachments, and unreferenced shots. Read-only unless `--prune-unused` is set |
+| `craft-lab upgrade [--check]` | Upgrade through the detected install channel or check the latest version only |
 
-`study:new` exits when the slug already exists. It does not overwrite a study.
+`craft-lab new` exits when the slug already exists. It does not overwrite a study.
 Review the report before pruning: shots kept for later use may have no references yet.
+
+Startup checks for updates in the background with a 24-hour cache. The terminal and gallery version pill show the command for your channel. `craft-lab upgrade --check` refreshes the result. Git and npx channels print the upgrade command. Set `CRAFT_LAB_NO_UPDATE_CHECK=1` to disable checks (PowerShell: `$env:CRAFT_LAB_NO_UPDATE_CHECK='1'`).
 
 Set `VITE_ASSET_BASE_URL=https://assets.example.com` at build time to serve canvas images and thumbnails from a remote `/study-shots/` endpoint. `canvas.json` still stores logical paths.
 

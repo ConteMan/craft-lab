@@ -8,6 +8,8 @@
 
 本体仓库包含工作台前端、Vite 插件、开发期 HTTP 中间件和 CLI。研究案例不随本体提交。`.gitignore` 忽略 `studies/*`，只保留 `studies/.gitkeep`。
 
+`bin/craft-lab.mjs` 先按 `--dir`、`CRAFT_LAB_STUDIES_DIR`、调用目录下的 `studies`（本体根目录则沿用下述回退规则）选择研究目录，再将绝对路径通过环境变量传给 Vite 或原有 `study:*` 脚本。Vite 从本体根目录运行，使安装包里的界面和依赖可从任意目录加载。
+
 有两份互相独立的解析函数，优先级相同，锚点不同。
 
 | 实现 | 锚点 | 调用方 |
@@ -76,6 +78,8 @@ slug 一律先经 `isSafeSlug`。非法 slug 在 `/_local/` 返回纯文本 `400
 仅 `GET`。读取 `<STUDIES_DIR>/<slug>/shots/<filename>`。文件名不得含 `..` 或 `/`。MIME 只区分 `.png`、`.jpg`、`.jpeg`、`.webp`、`.svg`，其余（含 `.gif`）为 `application/octet-stream`。
 
 ### JSON API
+
+`GET /api/meta/update` 返回当前版本、最新版本、安装渠道和升级命令，通过 `scripts/lib/update-check.mjs` 在请求时异步检查，版本查询缓存 24 小时，支持 `CRAFT_LAB_NO_UPDATE_CHECK=1`。
 
 成功响应的 `Content-Type` 为 `application/json; charset=utf-8`。写文件使用 `writeJsonAtomic`：先写入 `<目标>.<时间戳>.tmp`，再 `rename` 覆盖。请求体用 `JSON.parse`；空体当 `{}`。非法 JSON 没有单独的错误 JSON，异常会冒出中间件。
 

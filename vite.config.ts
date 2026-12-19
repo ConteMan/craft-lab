@@ -12,6 +12,7 @@ import { version } from './package.json';
 import type { StudyManifest, StudyViewDef } from './src/types';
 import { sanitizeAnnotationAnchor } from './src/lib/annotations';
 import { importStarter, starterSlug } from './scripts/lib/import-starter.mjs';
+import { checkForUpdate } from './scripts/lib/update-check.mjs';
 
 const ROOT_DIR = process.cwd();
 
@@ -348,6 +349,11 @@ function craftLabApiPlugin(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
         const pathname = url.pathname;
+
+        if (pathname === '/api/meta/update' && req.method === 'GET') {
+          const update = await checkForUpdate({ currentVersion: version, pkgRoot: ROOT_DIR, entryPath: process.env.CRAFT_LAB_ENTRY_PATH });
+          return sendJson(res, 200, update);
+        }
 
         if (pathname === '/api/studies/import-starter' && req.method === 'POST') {
           try {
@@ -805,23 +811,23 @@ function craftLabStudiesPlugin(): Plugin {
         const tVar = `tokens_${idx}`;
         const canvasVar = `canvas_${idx}`;
 
-        imports.push(`import ${mVar} from ${JSON.stringify(manifestPath)};`);
+        imports.push(`import ${mVar} from ${JSON.stringify(normalizePath(manifestPath))};`);
 
         const calloutsPath = path.join(dir, 'callouts.json');
         const hasCallouts = fsSync.existsSync(calloutsPath);
-        if (hasCallouts) imports.push(`import ${cVar} from ${JSON.stringify(calloutsPath)};`);
+        if (hasCallouts) imports.push(`import ${cVar} from ${JSON.stringify(normalizePath(calloutsPath))};`);
 
         const annotationsPath = path.join(dir, 'annotations.json');
         const hasAnnotations = fsSync.existsSync(annotationsPath);
-        if (hasAnnotations) imports.push(`import ${aVar} from ${JSON.stringify(annotationsPath)};`);
+        if (hasAnnotations) imports.push(`import ${aVar} from ${JSON.stringify(normalizePath(annotationsPath))};`);
 
         const tokensPath = path.join(dir, 'tokens.json');
         const hasTokens = fsSync.existsSync(tokensPath);
-        if (hasTokens) imports.push(`import ${tVar} from ${JSON.stringify(tokensPath)};`);
+        if (hasTokens) imports.push(`import ${tVar} from ${JSON.stringify(normalizePath(tokensPath))};`);
 
         const canvasPath = path.join(dir, 'canvas.json');
         const canvas = await readJsonFile(canvasPath, null);
-        if (canvas !== null && build) imports.push(`import ${canvasVar} from ${JSON.stringify(canvasPath)};`);
+        if (canvas !== null && build) imports.push(`import ${canvasVar} from ${JSON.stringify(normalizePath(canvasPath))};`);
         const canvasSource = canvas === null ? 'undefined' : build ? canvasVar : JSON.stringify(canvas);
 
         const shotsDir = path.join(dir, 'shots');
@@ -845,7 +851,7 @@ function craftLabStudiesPlugin(): Plugin {
     designSystem: ${hasTokens ? tVar : 'undefined'},
     loadSpecimen: ${
       hasSpecimen
-        ? `() => import(${JSON.stringify(specimenPath)})`
+        ? `() => import(${JSON.stringify(normalizePath(specimenPath))})`
         : `async () => ({ default: () => null })`
     },
   }`);
@@ -878,6 +884,7 @@ function craftLabStudiesPlugin(): Plugin {
 }
 
 export default defineConfig({
+  cacheDir: process.env.CRAFT_LAB_VITE_CACHE_DIR,
   define: {
     __CRAFT_LAB_VERSION__: JSON.stringify(version),
     __CRAFT_LAB_COMMIT__: JSON.stringify(resolveCommit()),

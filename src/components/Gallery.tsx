@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Bookmark,
   Check,
+  Copy,
   Layers,
   LayoutGrid,
   List,
@@ -16,10 +17,12 @@ import {
   X,
 } from 'lucide-react';
 import type { LoadedStudy, StudyKind } from '../types';
+import type { UpdateInfo } from '../../scripts/lib/update-check.mjs';
 import { useI18n } from '../lib/i18n';
 import { getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
 import { BrandLogo } from './BrandLogo';
+import { CanvasPopover } from './CanvasPopover';
 import { CanvasTooltip } from './CanvasTooltip';
 import { LocaleToggle } from './LocaleToggle';
 import { QuickGuideButton, QuickGuideModal, handleQuickGuideShortcut } from './QuickGuideModal';
@@ -71,6 +74,10 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [importState, setImportState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [notice, setNotice] = useState(readNotice);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null);
+  const updateRequest = useRef<Promise<UpdateInfo | null> | null>(null);
+  const upgradeCodeRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const { mode, resolved, cycleTheme } = useShellTheme();
   const ThemeIcon = mode === 'system' ? Monitor : mode === 'light' ? Sun : Moon;
@@ -82,6 +89,35 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
     pending: study.initialAnnotations.filter((annotation) => annotation.status === 'pending').length,
   })), [studies]);
   const totalPending = projects.reduce((sum, project) => sum + project.pending, 0);
+
+  useEffect(() => {
+    let active = true;
+    updateRequest.current ??= fetch('/api/meta/update').then((response) => {
+      if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return null;
+      return response.json() as Promise<UpdateInfo>;
+    }).catch(() => null);
+    void updateRequest.current.then((result) => {
+      if (active && result?.updateAvailable && result.latestVersion && result.upgradeCommand) setUpdate(result);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function copyUpgradeCommand() {
+    if (!update) return;
+    try {
+      await navigator.clipboard.writeText(update.upgradeCommand);
+      setCopyStatus('copied');
+    } catch {
+      if (upgradeCodeRef.current) {
+        const range = document.createRange();
+        range.selectNodeContents(upgradeCodeRef.current);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+      setCopyStatus('failed');
+    }
+  }
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
@@ -187,6 +223,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
   const canLoadDemo = !studies.some(({ manifest }) => manifest.slug === 'starter-showcase');
   const loadingStarter = importState === 'loading';
   const version = `v${__CRAFT_LAB_VERSION__}`;
+  const versionClass = `inline-flex items-center gap-1 rounded-full border border-(--cl-border) px-1.5 py-0.5 font-mono text-[10px] leading-none text-(color:--cl-text-subtle) ${focusClass}`;
 
   return (
     <div className="flex min-h-screen flex-col bg-(--cl-bg) text-(color:--cl-text)">
@@ -195,11 +232,29 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
           <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
             <BrandLogo size={22} className="shrink-0" />
             <span className="text-(length:--cl-font-title) font-semibold tracking-tight">{t('gallery.title')}</span>
-            <CanvasTooltip label={`${version} · ${__CRAFT_LAB_COMMIT__}`}>
-              <span tabIndex={0} className={`rounded-full border border-(--cl-border) px-1.5 py-0.5 font-mono text-[10px] leading-none text-(color:--cl-text-subtle) ${focusClass}`}>
+            {update ? <CanvasPopover panelClassName="w-64" onOpenChange={() => setCopyStatus(null)}
+              tooltip={{ label: t('gallery.updateAvailable') }} trigger={
+                <button type="button" aria-label={`${version} · ${t('gallery.updateAvailable')}`} className={`${versionClass} hover:bg-(--cl-hover)`}>
+                  {version}<span aria-hidden="true" className="size-1.5 rounded-full bg-(--cl-accent)" />
+                </button>
+              }>
+              <div className="space-y-2 p-2 text-(length:--cl-font-body)">
+                <div className="font-medium">{version} → v{update.latestVersion}</div>
+                <div className="text-(color:--cl-text-subtle)">{t('gallery.installChannel', { channel: update.channel })}</div>
+                <code ref={upgradeCodeRef} className="block whitespace-normal break-all rounded-(--cl-radius-control) bg-(--cl-hover) p-2 font-mono text-xs">{update.upgradeCommand}</code>
+                <button type="button" data-menu-item onClick={copyUpgradeCommand} className={`${secondaryClass} w-full`}>
+                  {copyStatus === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                  {t(copyStatus === 'copied' ? 'gallery.updateCopied' : 'gallery.copyUpdate')}
+                </button>
+                <span role="status" className={copyStatus === 'failed' ? 'block text-(color:--cl-text-subtle)' : 'sr-only'}>
+                  {copyStatus === 'failed' ? t('guide.copyFailed') : copyStatus === 'copied' ? t('gallery.updateCopied') : ''}
+                </span>
+              </div>
+            </CanvasPopover> : <CanvasTooltip label={`${version} · ${__CRAFT_LAB_COMMIT__}`}>
+              <span tabIndex={0} className={versionClass}>
                 {version}
               </span>
-            </CanvasTooltip>
+            </CanvasTooltip>}
             <span aria-hidden="true" className="hidden h-3.5 w-px bg-(--cl-border) md:inline-block" />
             <span className="hidden truncate text-(length:--cl-font-body) text-(color:--cl-text-subtle) md:inline">
               {t('gallery.subtitle')}

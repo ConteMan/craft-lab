@@ -23,6 +23,10 @@ const zhCN = {
 
   'gallery.title': 'Craft Lab',
   'gallery.subtitle': '设计研究与上下文工作台',
+  'gallery.updateAvailable': '有新版本可用',
+  'gallery.installChannel': '安装渠道：{channel}',
+  'gallery.copyUpdate': '复制升级命令',
+  'gallery.updateCopied': '已复制',
   'gallery.pendingCount': '{count} 条待处理批注',
   'gallery.allCount': '全部 ({count})',
   'gallery.studyCount': '外部拆解 ({count})',
@@ -359,6 +363,10 @@ const en: { [K in keyof typeof zhCN]: string } = {
 
   'gallery.title': 'Craft Lab',
   'gallery.subtitle': 'Design research & context workbench',
+  'gallery.updateAvailable': 'Update available',
+  'gallery.installChannel': 'Install channel: {channel}',
+  'gallery.copyUpdate': 'Copy upgrade command',
+  'gallery.updateCopied': 'Copied',
   'gallery.pendingCount': '{count} pending annotations',
   'gallery.allCount': 'All ({count})',
   'gallery.studyCount': 'Studies ({count})',

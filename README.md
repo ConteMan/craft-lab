@@ -28,17 +28,30 @@ craft-lab                              craft-lab-studies
                                        └────────────────────────────┘
 ```
 
-启动 Vite 或 CLI 时，研究目录按下面的顺序解析。Vite 以进程工作目录为锚点，CLI 以本体仓库根目录为锚点。从仓库根目录启动时，两者指向同一位置。
+`craft-lab` 可以从任意目录启动，按以下顺序选择研究目录：
 
-1. 环境变量 `CRAFT_LAB_STUDIES_DIR`（相对路径相对各自锚点解析）。
-2. 锚点旁边的 `../craft-lab-studies`（目录存在时）。
-3. 锚点下的 `./studies`。本体仓库忽略 `studies/*`，只保留 `studies/.gitkeep`。
+1. `--dir <path>`。
+2. 环境变量 `CRAFT_LAB_STUDIES_DIR`。
+3. 从本体之外启动时使用当前目录下的 `./studies`。
+4. 从本体根目录启动时，优先使用 `../craft-lab-studies`（存在时），否则使用 `./studies`。
+
+`--dir` 和环境变量的相对路径均以调用目录为基准。仓库内原有 `pnpm dev` 和 `pnpm study:*` 命令仍支持原解析规则。
 
 更完整的加载、代理和 API 行为见 [docs/architecture.md](./docs/architecture.md)。
 
 ## 快速开始
 
-需要 Node.js 22，以及 `package.json` 里 `packageManager` 指定的 pnpm。
+需要 Node.js 22 或更高版本。npm 正式发布后，即可从自己的项目目录运行：
+
+```bash
+npm install -g craft-lab
+craft-lab init-demo
+craft-lab
+```
+
+也可直接使用 `npx craft-lab@latest` 启动。macOS Homebrew 与 Windows Scoop 的安装及发布流程见 [packaging/README.md](./packaging/README.md)，渠道清单将在 npm 发布后更新。
+
+从源码运行时，需要 `package.json` 里 `packageManager` 指定的 pnpm：
 
 ```bash
 pnpm install --frozen-lockfile
@@ -64,20 +77,24 @@ CRAFT_LAB_STUDIES_DIR=./studies pnpm dev
 
 ## CLI
 
-命令从本体仓库根目录执行。加 `--json` 的命令输出可供程序读取的 JSON。
+以下命令可在任意当前目录执行，也可加 `--dir <path>`。源码检出后可使用 `node bin/craft-lab.mjs` 作为命令入口。加 `--json` 的命令输出可供程序读取的 JSON。
 
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm study:context` | 列出案例、类型、状态和待处理批注数 |
-| `pnpm study:context <slug> [--json]` | 导出该案例的 manifest、标注、批注、设计系统和截图路径；并展开 `references` 指向的标杆 |
-| `pnpm study:inbox [--json]` | 列出全部 `pending` 批注 |
-| `pnpm study:init-demo [--force]` | 导入内置示例。已有同名案例时跳过，显式加 `--force` 会用内置版本替换 |
-| `pnpm study:new <slug> ["标题"] [--kind=study\|upgrade] [--repo=../app] [--live-url=http://127.0.0.1:5173] [--ref=rex]` | 创建案例目录和骨架文件。`slug` 须匹配 `/^[a-z0-9][a-z0-9-]*$/` |
-| `pnpm study:resolve <slug> <annotationId> "<处理结果>"` | 把该批注标为 `resolved` 并写入处理说明 |
-| `pnpm study:audit [--json] [--prune-unused]` | 统计案例及截图体积、大文件、外部设计附件和未引用截图。默认只读，显式加 `--prune-unused` 才删除未引用截图 |
+| `craft-lab dev [--port 4330] [--host 127.0.0.1]` | 启动工作台，也可直接执行 `craft-lab` |
+| `craft-lab context` | 列出案例、类型、状态和待处理批注数 |
+| `craft-lab context <slug> [--json]` | 导出该案例的 manifest、标注、批注、设计系统和截图路径；并展开 `references` 指向的标杆 |
+| `craft-lab inbox [--json]` | 列出全部 `pending` 批注 |
+| `craft-lab init-demo [--force]` | 导入内置示例。已有同名案例时跳过，显式加 `--force` 会用内置版本替换 |
+| `craft-lab new <slug> ["标题"] [--kind=study\|upgrade] [--repo=/path/to/app] [--live-url=http://127.0.0.1:5173] [--ref=rex]` | 创建案例目录和骨架文件。`slug` 须匹配 `/^[a-z0-9][a-z0-9-]*$/` |
+| `craft-lab resolve <slug> <annotationId> "<处理结果>"` | 把该批注标为 `resolved` 并写入处理说明 |
+| `craft-lab audit [--json] [--prune-unused]` | 统计案例及截图体积、大文件、外部设计附件和未引用截图。默认只读，显式加 `--prune-unused` 才删除未引用截图 |
+| `craft-lab upgrade [--check]` | 根据安装渠道升级或仅检查版本 |
 
-`study:new` 在目标 slug 已存在时会退出，不会覆盖已有案例。
+`craft-lab new` 在目标 slug 已存在时会退出，不会覆盖已有案例。
 清理前请先审阅只读报告：尚未放入画布、也未被案例文件引用的备选截图同样会被列为未引用。
+
+启动时会在后台检查更新（缓存 24 小时），终端和画廊版本标签会提示渠道对应的升级命令。`craft-lab upgrade --check` 强制刷新，Git 与 npx 渠道仅显示命令。设置 `CRAFT_LAB_NO_UPDATE_CHECK=1` 可关闭检查（PowerShell：`$env:CRAFT_LAB_NO_UPDATE_CHECK='1'`）。
 
 构建时可设置 `VITE_ASSET_BASE_URL=https://assets.example.com`，将画布参考图和截图缩略图的 `/study-shots/` 路径指向远程素材服务。`canvas.json` 始终保存原逻辑路径。
 

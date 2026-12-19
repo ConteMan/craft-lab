@@ -1,12 +1,15 @@
 {
   "name": "craft-lab",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "A local-first design context and research workbench for people and AI agents.",
   "license": "MIT",
   "homepage": "https://craftlab.conteman.com",
   "packageManager": "pnpm@11.23.0",
   "private": true,
   "type": "module",
+  "bin": { "craft-lab": "./bin/craft-lab.mjs" },
+  "engines": { "node": ">=22.0.0" },
+  "files": ["bin", "scripts", "src", "public", "examples", "index.html", "vite.config.ts", "tsconfig.json"],
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4330",
     "build": "tsc -b && vite build",
@@ -20,21 +23,22 @@
     "study:inbox": "node scripts/study-inbox.mjs",
     "study:context": "node scripts/study-context.mjs",
     "study:resolve": "node scripts/study-resolve.mjs",
-    "study:audit": "node scripts/study-audit.mjs"
+    "study:audit": "node scripts/study-audit.mjs",
+    "pkg:manifests": "node scripts/gen-packaging.mjs"
   },
   "dependencies": {
+    "@tailwindcss/vite": "^4.1.4",
+    "@vitejs/plugin-react": "^4.4.1",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "tailwindcss": "^4.1.4",
+    "vite": "^6.3.5"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.4",
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
-    "@vitejs/plugin-react": "^4.4.1",
-    "tailwindcss": "^4.1.4",
-    "typescript": "^5.8.3",
-    "vite": "^6.3.5"
+    "typescript": "^5.8.3"
   }
 }

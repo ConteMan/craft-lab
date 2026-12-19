@@ -60,7 +60,10 @@ async function auditStudy(slug) {
 }
 
 const studies = [];
-const entries = await fs.readdir(studiesDir, { withFileTypes: true });
+const entries = await fs.readdir(studiesDir, { withFileTypes: true }).catch((error) => {
+  if (error.code === 'ENOENT') return [];
+  throw error;
+});
 for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
   if (entry.isDirectory() && !entry.name.startsWith('.')) studies.push(await auditStudy(entry.name));
 }

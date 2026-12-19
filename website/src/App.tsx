@@ -18,12 +18,12 @@ const localeOptions: { value: Locale; label: string }[] = [
 const localCommands = [
   'git clone https://github.com/ConteMan/craft-lab.git',
   'cd craft-lab && pnpm install',
-  'pnpm study:init-demo && pnpm dev',
+  'node bin/craft-lab.mjs init-demo && node bin/craft-lab.mjs',
 ];
 const agentCommands = [
-  'pnpm study:context <slug> --json',
-  'pnpm study:inbox --json',
-  'pnpm study:audit',
+  'node bin/craft-lab.mjs context <slug> --json',
+  'node bin/craft-lab.mjs inbox --json',
+  'node bin/craft-lab.mjs audit',
 ];
 const protocolFiles = [
   { name: 'canvas.json', json: true, content: JSON.stringify(canvasDocument, null, 2) },

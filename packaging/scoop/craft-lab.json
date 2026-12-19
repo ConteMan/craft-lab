@@ -1,0 +1,25 @@
+{
+  "version": "0.15.0",
+  "description": "A local-first design context and research workbench for people and AI agents.",
+  "homepage": "https://craftlab.conteman.com",
+  "license": "MIT",
+  "depends": [
+    "nodejs-lts"
+  ],
+  "url": "https://registry.npmjs.org/craft-lab/-/craft-lab-0.15.0.tgz",
+  "##": "SHA-256 pending npm publication; regenerate with --tarball.",
+  "extract_dir": "package",
+  "pre_install": [
+    "npm.cmd install --omit=dev --no-package-lock --prefix \"$dir\"",
+    "if ($LASTEXITCODE -ne 0) { throw \"Craft Lab npm dependencies failed to install\" }",
+    "Set-Content -Path \"$dir\\craft-lab.cmd\" -Encoding ASCII -Value '@echo off', 'node \"%~dp0bin\\craft-lab.mjs\" %*'"
+  ],
+  "bin": "craft-lab.cmd",
+  "checkver": {
+    "url": "https://registry.npmjs.org/craft-lab/latest",
+    "jsonpath": "$.version"
+  },
+  "autoupdate": {
+    "url": "https://registry.npmjs.org/craft-lab/-/craft-lab-$version.tgz"
+  }
+}

@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-19
+
+### Added
+
+- 跨平台 `craft-lab` CLI，支持从任意目录启动工作台、导入示例、创建、读取、处理批注与审计案例，并通过 `--dir` 指定研究目录。
+- 24 小时缓存的后台更新检测、六种安装渠道识别、`craft-lab upgrade [--check]`，以及画廊版本胶囊内的一键复制升级命令。
+- npm CLI 打包配置、Homebrew Formula / Scoop Manifest 生成器及发布指引。
+
+### Changed
+
+- 官网及中英文 README 同步 v0.15.0 和 CLI 使用方式。
+
 ## [0.14.0] - 2026-12-19
 
 ### Added
