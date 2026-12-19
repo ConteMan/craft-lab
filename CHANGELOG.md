@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-19
+
+### Added
+- **Smart snapping / 智能吸附**：Align canvas objects as you move or resize them, and hold Alt to bypass snapping. 移动或缩放画布节点时自动对齐，按住 Alt 可临时关闭吸附。
+- **Rulers and guides / 标尺与参考线**：Use Shift + R to toggle rulers, then drag guides into the canvas and save them with the page. 按 Shift + R 切换标尺，可拖出参考线并随页面保存。
+
 ## [0.17.0] - 2026-12-19
 
 ### Added

@@ -63,6 +63,12 @@ export interface CanvasImageNode extends Omit<CanvasRect, 'height'> {
   blendMode?: ImageBlendMode;
 }
 
+export interface CanvasGuide {
+  id: string;
+  axis: 'x' | 'y';
+  position: number;
+}
+
 export interface CanvasPageDocument {
   id: string;
   name: string;
@@ -70,6 +76,7 @@ export interface CanvasPageDocument {
   notes: CanvasNoteNode[];
   groups: CanvasGroupNode[];
   images: CanvasImageNode[];
+  guides?: CanvasGuide[];
 }
 
 export interface CanvasDocument {
@@ -81,6 +88,7 @@ export interface CanvasDocument {
 export type CanvasCameraMap = Record<string, CanvasCamera>;
 
 export interface CanvasPage extends CanvasPageDocument {
+  guides: CanvasGuide[];
   camera?: CanvasCamera;
 }
 
@@ -200,7 +208,7 @@ export function createDefaultLayout(manifest: StudyManifest) {
 }
 
 export function createDefaultPage(manifest: StudyManifest, name = 'Page 1', id = 'page_default'): CanvasPage {
-  return { id, name, artboards: createDefaultLayout(manifest).artboards, notes: [], groups: [], images: [] };
+  return { id, name, artboards: createDefaultLayout(manifest).artboards, notes: [], groups: [], images: [], guides: [] };
 }
 
 function nextId(prefix: string, existing: readonly { id: string }[]) {
@@ -209,6 +217,10 @@ function nextId(prefix: string, existing: readonly { id: string }[]) {
   let suffix = 0;
   while (ids.has(`${base}_${suffix}`)) suffix += 1;
   return `${base}_${suffix}`;
+}
+
+export function createCanvasGuide(guides: readonly CanvasGuide[], axis: CanvasGuide['axis'], position: number): CanvasGuide {
+  return { id: nextId('guide', guides), axis, position };
 }
 
 export function createNextPage(
@@ -222,10 +234,11 @@ export function createNextPage(
   while (names.has(`${prefix} ${index}`)) index += 1;
   const name = `${prefix} ${index}`;
   const source = options?.duplicate;
-  if (!source) return { id, name, artboards: [], notes: [], groups: [], images: [] };
+  if (!source) return { id, name, artboards: [], notes: [], groups: [], images: [], guides: [] };
   return { id, name, artboards: source.artboards.map((node) => ({ ...node })),
     notes: source.notes.map((node) => ({ ...node })), groups: source.groups.map((node) => ({ ...node })),
     images: source.images.map((node) => ({ ...node })),
+    guides: source.guides.map((guide) => ({ ...guide })),
     ...(source.camera && { camera: { ...source.camera } }) };
 }
 
@@ -243,6 +256,19 @@ function isCoordinate(value: unknown): value is number {
 
 function isId(value: unknown): value is string {
   return typeof value === 'string' && Boolean(value.trim());
+}
+
+function readGuides(value: unknown): CanvasGuide[] {
+  const guides = new Map<string, CanvasGuide>();
+  if (Array.isArray(value)) {
+    for (const guide of value) {
+      if (isRecord(guide) && isId(guide.id) && (guide.axis === 'x' || guide.axis === 'y') &&
+          isFiniteNumber(guide.position) && !guides.has(guide.id)) {
+        guides.set(guide.id, { id: guide.id, axis: guide.axis, position: guide.position });
+      }
+    }
+  }
+  return [...guides.values()];
 }
 
 function isPositioned(value: unknown): value is Record<string, unknown> & { id: string; x: number; y: number } {
@@ -302,6 +328,7 @@ function readPage(value: unknown, manifest: StudyManifest, legacyCoordinates: bo
       (legacy && value.camera !== undefined && !isCamera(value.camera))) return;
   return {
     id: value.id, name: value.name, ...(legacy && isCamera(value.camera) && { camera: value.camera }),
+    guides: readGuides(value.guides),
     artboards: value.artboards.map((node) => normalizeArtboard({ ...node, y: node.y + (legacyCoordinates ? 36 : 0) }, manifest)),
     notes: value.notes.map(({ id, x, y, title, body, tone, width }) => ({ id, x, y, title, body,
       ...(tone !== undefined && { tone }), width: clampNoteWidth(width) })),
@@ -331,12 +358,12 @@ export function parseCanvasDocument(raw: unknown, manifest: StudyManifest): Canv
 }
 
 export function toCanvasDocument(layout: StudyCanvasLayout): CanvasDocument {
-  return { version: 2, activePageId: layout.activePageId, pages: layout.pages.map(({ id, name, artboards, images, notes, groups }) =>
-    ({ id, name, artboards, images, notes, groups })) };
+  return { version: 2, activePageId: layout.activePageId, pages: layout.pages.map(({ id, name, artboards, images, notes, groups, guides }) =>
+    ({ id, name, artboards, images, notes, groups, ...(guides.length && { guides }) })) };
 }
 
 export function mergeCanvasDocumentWithCameras(doc: CanvasDocument, cameras: CanvasCameraMap): StudyCanvasLayout {
-  return { ...doc, pages: doc.pages.map((page) => ({ ...page,
+  return { ...doc, pages: doc.pages.map((page) => ({ ...page, guides: page.guides ?? [],
     ...(Object.hasOwn(cameras, page.id) && isCamera(cameras[page.id]) && { camera: cameras[page.id] }) })) };
 }
 

@@ -13,6 +13,16 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.18.0', date: '2026-12-19',
+    summary: { en: 'Align canvas objects with smart snapping and page guides.', 'zh-CN': '使用智能吸附与页面参考线对齐画布节点。' },
+    changes: {
+      added: [
+        { en: 'Move or resize canvas objects with live alignment lines. Hold Alt to bypass snapping.', 'zh-CN': '移动或缩放画布节点时实时显示对齐线，按住 Alt 可临时关闭吸附。' },
+        { en: 'Toggle rulers with Shift + R and drag out guides that are saved with the page.', 'zh-CN': '按 Shift + R 切换标尺，从标尺拖出的参考线会随页面保存。' },
+      ],
+    },
+  },
+  {
     version: '0.17.0', date: '2026-12-19',
     summary: { en: 'Keep canvas tools within reach and save documents where you choose.', 'zh-CN': '随手移动画布工具栏，自主选择画布保存位置。' },
     changes: {

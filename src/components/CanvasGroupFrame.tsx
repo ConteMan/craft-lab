@@ -125,8 +125,8 @@ export function CanvasGroupFrame({ node, zoom, active, onActivate, onChange, onD
         <div key={id} data-canvas-group-resize={id} title={t(`canvas.resizeGroup.${id}`)}
           className={`pointer-events-auto absolute touch-none ${className}`} style={resizeHandleStyle(id, zoom)} onPointerDown={(event) => {
             onActivate();
-            onDrag(event, (dx, dy) => onChange({ width: id === 'height' ? node.width : clampGroupWidth(node.width + dx),
-              height: id === 'width' ? node.height : clampGroupHeight(node.height + dy) }));
+            onDrag(event, node, { kind: 'resize', right: id === 'height' ? undefined : clampGroupWidth,
+              bottom: id === 'width' ? undefined : clampGroupHeight, apply: (width, height) => onChange({ width, height }) });
           }} />
       ))}
     </section>

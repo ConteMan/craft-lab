@@ -1,10 +1,17 @@
 import { useLayoutEffect, useRef, type PointerEvent } from 'react';
 import { Copy, GripHorizontal, Trash2 } from 'lucide-react';
 import { clampNoteWidth, DEFAULT_NOTE_HEIGHT, NOTE_TONES, resizeHandleStyle, type CanvasNoteNode, type NoteTone } from '../lib/canvasLayout';
+import type { Rect } from '../lib/canvasSnap';
 import { useI18n } from '../lib/i18n';
 import { CanvasTooltip } from './CanvasTooltip';
 
-export type StartCanvasDrag = (event: PointerEvent<HTMLElement>, move: (dx: number, dy: number) => void) => void;
+type ClampSize = (size: number) => number;
+type CanvasDrag = { kind: 'move'; apply: (x: number, y: number) => void } | {
+  kind: 'resize'; right?: ClampSize; bottom?: ClampSize; aspectRatio?: number;
+  apply: (width: number, height: number) => void;
+};
+
+export type StartCanvasDrag = (event: PointerEvent<HTMLElement>, rect: Rect, drag: CanvasDrag) => boolean;
 
 export const noteToneColors: Record<NoteTone, string> = {
   neutral: 'var(--cl-text-muted)', accent: 'var(--cl-accent)', warm: 'var(--cl-warning)', mint: 'var(--cl-success)',
@@ -64,7 +71,8 @@ export function CanvasNoteCard({ node, zoom, active, autoFocus, onActivate, onCh
       <div data-canvas-note-grip className="flex h-6 touch-none cursor-grab select-none items-center justify-between px-0.5 text-(color:--cl-text-subtle) active:cursor-grabbing"
         onPointerDown={(event) => {
           if ((event.target as Element).closest('button')) return;
-          onDrag(event, (dx, dy) => onChange({ x: node.x + dx, y: node.y + dy }));
+          onDrag(event, { ...node, height: cardRef.current?.offsetHeight ?? DEFAULT_NOTE_HEIGHT },
+            { kind: 'move', apply: (x, y) => onChange({ x, y }) });
         }}>
         <span title={t('canvas.moveNote')}><GripHorizontal aria-hidden="true" className="size-4" /></span>
         <div className={`flex items-center gap-0.5 ${active ? '' : 'opacity-40 group-hover/note:opacity-100 group-focus-within/note:opacity-100'}`}>
@@ -91,7 +99,8 @@ export function CanvasNoteCard({ node, zoom, active, autoFocus, onActivate, onCh
         aria-label={t('canvas.noteBody')} placeholder={t('canvas.noteBody')} value={node.body}
         onChange={(event) => onChange({ body: event.target.value })} />
       <div data-canvas-note-resize className="absolute inset-y-1 touch-none cursor-ew-resize" title={t('canvas.resizeNote')} style={resizeHandleStyle('width', zoom)}
-        onPointerDown={(event) => onDrag(event, (dx) => onChange({ width: clampNoteWidth(node.width + dx) }))} />
+        onPointerDown={(event) => onDrag(event, { ...node, height: cardRef.current?.offsetHeight ?? DEFAULT_NOTE_HEIGHT },
+          { kind: 'resize', right: clampNoteWidth, apply: (width) => onChange({ width }) })} />
     </article>
   );
 }

@@ -14,6 +14,7 @@ import { AnnotationLayer } from './AnnotationLayer';
 import { CalloutOverlay } from './CalloutOverlay';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
 import { CanvasTooltip } from './CanvasTooltip';
+import type { StartCanvasDrag } from './CanvasNoteCard';
 
 type AnnotationProps = Pick<ComponentProps<typeof AnnotationLayer>,
   'viewportRef' | 'annotations' | 'selectedId' | 'onSelectId' | 'onCreate' | 'onToggleStatus' | 'onDelete'>;
@@ -46,8 +47,7 @@ interface ArtboardCardProps {
   onChange: (patch: Partial<ArtboardNode>) => void;
   onViewChange: (viewId: string) => void;
   onMeasure: (id: string, height: number) => void;
-  onGestureStart: (pointerId: number) => boolean;
-  onGestureEnd: (pointerId: number) => void;
+  onDrag: StartCanvasDrag;
   onDuplicate: () => void;
   onRemove: () => void;
 }
@@ -102,7 +102,7 @@ const resizeHandles = [
 export function ArtboardCard({
   node, manifest, camera, Specimen, specimenProps, mode, active, canRemove, inputSuspended,
   showPins, annotation, callout, frameInput, onActivate, onChange, onViewChange, onMeasure,
-  onGestureStart, onGestureEnd, onDuplicate, onRemove,
+  onDrag, onDuplicate, onRemove,
 }: ArtboardCardProps) {
   const { t } = useI18n();
   const { zoom } = camera;
@@ -115,7 +115,6 @@ export function ArtboardCard({
   const [pageHeight, setPageHeight] = useState<{ key: string; height: number } | null>(null);
   const [contentHeight, setContentHeight] = useState(node.height);
   const [gesture, setGesture] = useState<GestureKind | null>(null);
-  const gestureStart = useRef<{ pointerId: number; kind: GestureKind; clientX: number; clientY: number; node: ArtboardNode; height: number; zoom: number; moved: boolean } | null>(null);
   const liveUrl = resolveViewLiveUrl(manifest, node.viewId);
   const invZoom = zoom > 0 ? 1 / zoom : 1;
   const screenWidth = node.width * zoom;
@@ -199,50 +198,15 @@ export function ArtboardCard({
   }
 
   function startGesture(event: ReactPointerEvent<HTMLElement>, kind: GestureKind) {
-    if (event.button !== 0 || gestureStart.current || inputSuspended ||
-        (kind === 'move' && event.target instanceof Element && event.target.closest('button, [data-floating-ui]')) ||
-        !onGestureStart(event.pointerId)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    gestureStart.current = { pointerId: event.pointerId, kind, clientX: event.clientX,
-      clientY: event.clientY, node, height: displayHeight, zoom, moved: false };
-    setGesture(kind);
+    if (inputSuspended || (kind === 'move' && event.target instanceof Element && event.target.closest('button, [data-floating-ui]'))) return;
+    const started = onDrag(event, { ...node, height: displayHeight }, kind === 'move'
+      ? { kind: 'move', apply: (x, y) => onChange({ x, y }) }
+      : { kind: 'resize', right: kind === 'height' ? undefined : clampArtboardWidth,
+        bottom: kind === 'width' ? undefined : clampArtboardHeight,
+        apply: (width, height) => onChange({ ...(kind !== 'height' && { width }),
+          ...(kind !== 'width' && { height, heightAuto: false, fullPageHeight: false }) }) });
+    if (started) setGesture(kind);
   }
-
-  function moveGesture(event: ReactPointerEvent<HTMLElement>) {
-    const start = gestureStart.current;
-    if (!start || start.pointerId !== event.pointerId) return;
-    const dx = (event.clientX - start.clientX) / start.zoom;
-    const dy = (event.clientY - start.clientY) / start.zoom;
-    if (!dx && !dy && !start.moved) return;
-    start.moved = true;
-    if (start.kind === 'move') {
-      onChange({ x: start.node.x + dx, y: start.node.y + dy });
-      return;
-    }
-    const patch: Partial<ArtboardNode> = {};
-    if (start.kind !== 'height') patch.width = clampArtboardWidth(start.node.width + dx);
-    if (start.kind !== 'width') {
-      patch.height = clampArtboardHeight(start.height + dy);
-      patch.heightAuto = false;
-      patch.fullPageHeight = false;
-    }
-    onChange(patch);
-  }
-
-  function endGesture(event: ReactPointerEvent<HTMLElement>) {
-    if (gestureStart.current?.pointerId !== event.pointerId) return;
-    if (event.type === 'pointerup') moveGesture(event);
-    gestureStart.current = null;
-    setGesture(null);
-    onGestureEnd(event.pointerId);
-  }
-
-  const gestureEvents = {
-    onPointerMove: moveGesture, onPointerUp: endGesture,
-    onPointerCancel: endGesture, onLostPointerCapture: endGesture,
-  };
 
   const blockFrameInput = inputSuspended || mode === 'annotate';
   const pan = { x: camera.x + node.x * zoom, y: camera.y + node.y * zoom };
@@ -280,7 +244,7 @@ export function ArtboardCard({
       <header
         data-annotation-ui="true"
         onPointerDown={(event) => startGesture(event, 'move')}
-        {...gestureEvents}
+        onLostPointerCapture={() => setGesture(null)}
         className={`group/header absolute bottom-full left-0 z-40 flex touch-none select-none items-center gap-1 px-1.5 text-(length:--cl-font-caption) ${gesture === 'move' ? 'cursor-grabbing' : 'cursor-grab'}`}
         style={{ width: screenWidth, height: ARTBOARD_HEADER_HEIGHT, transform: `scale(${invZoom})`, transformOrigin: 'bottom left' }}
       >
@@ -410,7 +374,7 @@ export function ArtboardCard({
         {resizeHandles.map(({ kind, label, className }) => (
           <div key={kind} data-resize-handle={kind} title={t(label)}
             className={`absolute z-35 touch-none ${className}`} style={resizeHandleStyle(kind, zoom)}
-            onPointerDown={(event) => startGesture(event, kind)} {...gestureEvents} />
+            onPointerDown={(event) => startGesture(event, kind)} onLostPointerCapture={() => setGesture(null)} />
         ))}
         {gesture && gesture !== 'move' && (
           <span className="pointer-events-none absolute right-0 top-full z-35 whitespace-nowrap rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)"

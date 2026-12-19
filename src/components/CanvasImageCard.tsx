@@ -77,7 +77,8 @@ export function CanvasImageCard({ node, zoom, active, annotating, children, onAc
 
   function moveImage(event: PointerEvent<HTMLElement>) {
     if ((event.target as Element).closest('button, [data-floating-ui]')) return;
-    onDrag(event, (dx, dy) => onChange({ x: node.x + dx, y: node.y + dy }));
+    const rect = { ...node, height: imageRef.current?.offsetHeight || height };
+    onDrag(event, rect, { kind: 'move', apply: (x, y) => onChange({ x, y }) });
   }
 
   return (
@@ -153,7 +154,14 @@ export function CanvasImageCard({ node, zoom, active, annotating, children, onAc
           <div key={id} data-canvas-image-resize={id} title={t('canvas.resizeImage')}
             className={`absolute touch-none ${className}`} style={{ zIndex: layer + 1, ...resizeHandleStyle(id, zoom) }}
             onGotPointerCapture={() => setResizing(true)} onLostPointerCapture={() => setResizing(false)}
-            onPointerDown={(event) => onDrag(event, (dx) => onChange({ width: clampImageWidth(node.width + dx) }))} />
+            onPointerDown={(event) => {
+              const { naturalWidth = 0, naturalHeight = 0 } = imageRef.current ?? {};
+              const aspectRatio = naturalWidth && naturalHeight ? naturalHeight / naturalWidth : undefined;
+              onDrag(event, { ...node, height: aspectRatio ? node.width * aspectRatio : height }, {
+                kind: 'resize', right: clampImageWidth, aspectRatio: id === 'both' ? aspectRatio : undefined,
+                apply: (width) => onChange({ width }),
+              });
+            }} />
         ))}
         {resizing && <span className="pointer-events-none absolute top-full right-0 whitespace-nowrap rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)"
           style={{ zIndex: layer + 1, marginTop: 8 * invZoom, transform: `scale(${invZoom})`, transformOrigin: 'top right' }}>{node.width} × {height}px</span>}

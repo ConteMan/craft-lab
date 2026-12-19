@@ -25,6 +25,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Ruler,
   Scan,
   Settings2,
   Sliders,
@@ -48,10 +49,11 @@ import { getPresetsForKind, getStatusMeta, normalizeStatus } from '../lib/status
 import { useShellTheme } from '../lib/theme';
 import {
   DEFAULT_NOTE_HEIGHT, IMAGE_HEADER_HEIGHT, MIN_ZOOM, alignImageToArtboard, centerCameraOnWorldPoint, computeFitCamera, computeGroupFitRect, computePageBounds,
-  clampImageWidth, createDefaultPage, createNextArtboard, createNextGroup, createNextImage, createNextNote, createNextPage, imageRect, isRectInsideGroup,
+  clampImageWidth, createCanvasGuide, createDefaultPage, createNextArtboard, createNextGroup, createNextImage, createNextNote, createNextPage, imageRect, isRectInsideGroup,
   loadLegacyLocalCanvas, loadLocalActivePage, loadLocalCameras, mergeCanvasDocumentWithCameras, parseCanvasDocument, resolveViewLiveUrl, saveLocalActivePage, saveLocalCameras, toCanvasDocument, zoomAtPoint,
-  type ArtboardNode, type CanvasCamera, type CanvasDocument, type CanvasGroupNode, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool, type StudyCanvasLayout,
+  type ArtboardNode, type CanvasCamera, type CanvasDocument, type CanvasGroupNode, type CanvasGuide, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool, type StudyCanvasLayout,
 } from '../lib/canvasLayout';
+import { computeMoveSnap, computeResizeSnap, type Rect, type SnapLine } from '../lib/canvasSnap';
 import { ArtboardCard } from './ArtboardCard';
 import { CanvasAnnotationDraftPin, CanvasAnnotationPin, CanvasAnnotationPopover } from './CanvasAnnotationPopover';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
@@ -60,6 +62,7 @@ import { CanvasMinimap } from './CanvasMinimap';
 import { CanvasNoteCard, type StartCanvasDrag } from './CanvasNoteCard';
 import { CanvasPageSwitcher } from './CanvasPageSwitcher';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
+import { CanvasRulers, RULER_SIZE } from './CanvasRulers';
 import { CanvasTooltip } from './CanvasTooltip';
 import { SpecDocDrawer } from './SpecDocDrawer';
 import { BrandLogo } from './BrandLogo';
@@ -92,6 +95,19 @@ const textInput = 'input, textarea, select, [role="textbox"]';
 const annotationBackgroundExclusions = '[data-artboard], [data-canvas-image], [data-canvas-note], [data-canvas-group], [data-annotation-ui], header, button, input, textarea';
 const annotationClickDistance = 5;
 const dockStorageKey = 'craft-lab:dock-position:v1';
+const rulersStorageKey = 'craft-lab:show-rulers:v1';
+
+type CanvasNodeKind = 'artboard' | 'note' | 'image' | 'group';
+type GuideDrag = { pointerId: number; guide: CanvasGuide; isNew: boolean; start: number; offset: number; moved: boolean };
+type GuidePreview = { guide: CanvasGuide; x: number; y: number };
+
+function loadShowRulers() {
+  try {
+    return window.localStorage.getItem(rulersStorageKey) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 type DockPosition = { x: number; y: number };
 
@@ -143,7 +159,7 @@ function samePageContent(left: CanvasPage[], right: CanvasPage[]) {
   return left.length === right.length && left.every((page, index) => {
     const other = right[index];
     return page.id === other.id && page.name === other.name && page.artboards === other.artboards &&
-      page.notes === other.notes && page.groups === other.groups && page.images === other.images;
+      page.notes === other.notes && page.groups === other.groups && page.images === other.images && page.guides === other.guides;
   });
 }
 
@@ -192,7 +208,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const wasBoardGesture = useRef(false);
   const { activePageId, pages } = layout;
   const page = pages.find((entry) => entry.id === activePageId) ?? pages[0];
-  const { artboards, notes, groups, images, camera = initialCamera } = page;
+  const { artboards, notes, groups, images, guides, camera = initialCamera } = page;
+  const [showRulers, setShowRulers] = useState(loadShowRulers);
+  const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
+  const [guidePreview, setGuidePreview] = useState<GuidePreview | null>(null);
+  const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
   const [activeArtboardId, setActiveArtboardId] = useState<string | null>(artboards[0]?.id ?? null);
   const activeArtboard = artboards.find((node) => node.id === activeArtboardId) ?? artboards[0] ?? null;
   const view = activeArtboard?.viewId ?? manifest.views[0]?.id ?? '';
@@ -213,7 +233,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const cameraUsed = useRef(Boolean(page.camera));
   const viewportRef = useRef<HTMLDivElement>(null);
   const gesturePointer = useRef<number | null>(null);
-  const nodeDrag = useRef<{ pointerId: number; x: number; y: number; zoom: number; move: (dx: number, dy: number) => void } | null>(null);
+  const nodeDrag = useRef<{ pointerId: number; x: number; y: number; delta?: { dx: number; dy: number };
+    move: (dx: number, dy: number, disabled: boolean) => void } | null>(null);
+  const guideDrag = useRef<GuideDrag | null>(null);
   const panStart = useRef<{ pointerId: number; screenX: number; screenY: number; camera: CanvasCamera } | null>(null);
   const annotationPress = useRef<{ pointerId: number; x: number; y: number; screenX: number; screenY: number; image: HTMLImageElement | null; moved: boolean } | null>(null);
   const annotationPin = useRef<HTMLElement | null>(null);
@@ -233,6 +255,14 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const bounds = computePageBounds(artboards, notes, groups, measuredHeights, measuredNoteHeights, images, measuredImageHeights);
   const { minX, minY, maxX, maxY } = bounds;
   const { width: viewportWidth, height: viewportHeight } = viewport;
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(rulersStorageKey, String(showRulers));
+    } catch {
+      return;
+    }
+  }, [showRulers]);
 
   const defaultTokens = useMemo(() => Object.fromEntries(
     (manifest.tokens ?? []).map((token) => [token.key, token.defaultValue]),
@@ -341,6 +371,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     followingBoard.current = null;
     followingImagePin.current = null;
     nodeDrag.current = null;
+    guideDrag.current = null;
+    setSnapLines([]);
+    setGuidePreview(null);
+    setSelectedGuideId(null);
     gesturePointer.current = null;
     panStart.current = null;
     annotationPress.current = null;
@@ -539,23 +573,69 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setBoardGesture(false);
   }
 
-  const startNodeDrag: StartCanvasDrag = (event, move) => {
-    if (event.button !== 0 || !startBoardGesture(event.pointerId)) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    nodeDrag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, zoom: camera.zoom, move };
-  };
+  function startNodeDrag(kind: CanvasNodeKind, id: string, movingGroup?: CanvasGroupNode): StartCanvasDrag {
+    return (event, rect, drag) => {
+      if (event.button !== 0 || !startBoardGesture(event.pointerId)) return false;
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const targets = ([
+        ['artboard', artboards.map((node) => ({ ...node, height: measuredHeights[node.id] ?? node.height }))],
+        ['note', notes.map((node) => ({ ...node, height: measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT }))],
+        ['image', images.map((node) => ({ id: node.id, ...imageRect(node, measuredImageHeights) }))],
+        ['group', groups],
+      ] as const).flatMap(([targetKind, nodes]) => nodes.filter((node) => {
+        if (targetKind === kind && node.id === id) return false;
+        if (!movingGroup) return true;
+        if (targetKind !== 'group') return !isRectInsideGroup(node, movingGroup);
+        return node.x < movingGroup.x || node.y < movingGroup.y ||
+          node.x + node.width > movingGroup.x + movingGroup.width || node.y + node.height > movingGroup.y + movingGroup.height;
+      }));
+      const { zoom } = camera;
+      nodeDrag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+        move: (screenDx, screenDy, disabled) => {
+          const dx = screenDx / zoom;
+          const dy = screenDy / zoom;
+          if (drag.kind === 'move') {
+            const result = computeMoveSnap({ ...rect, x: rect.x + dx, y: rect.y + dy }, targets, guides, zoom, disabled);
+            drag.apply(result.x, result.y);
+            setSnapLines(result.lines);
+            return;
+          }
+          const { right, bottom, aspectRatio } = drag;
+          const widthDelta = aspectRatio ? (dx + dy * aspectRatio) / (1 + aspectRatio ** 2) : dx;
+          const width = right ? right(rect.width + widthDelta) : rect.width;
+          const height = aspectRatio ? width * aspectRatio : bottom ? bottom(rect.height + dy) : rect.height;
+          const snapped = computeResizeSnap({ ...rect, width, height }, { right: !!right, bottom: !!(bottom || aspectRatio) },
+            targets, guides, zoom, disabled);
+          const useBottomSnap = aspectRatio && snapped.lines.some((line) => line.axis === 'y') &&
+            (!snapped.lines.some((line) => line.axis === 'x') || Math.abs(snapped.height - height) < Math.abs(snapped.width - width));
+          const snappedWidth = aspectRatio && useBottomSnap ? snapped.height / aspectRatio : snapped.width;
+          const nextWidth = right ? right(snappedWidth) : width;
+          const nextHeight = aspectRatio ? nextWidth * aspectRatio : bottom ? bottom(snapped.height) : height;
+          drag.apply(nextWidth, nextHeight);
+          setSnapLines(snapped.lines.filter((line) => line.axis === 'x'
+            ? Math.abs(rect.x + nextWidth - line.position) <= 0.5
+            : Math.abs(rect.y + nextHeight - line.position) <= (aspectRatio ?? 1) / 2));
+        } };
+      return true;
+    };
+  }
 
   function moveNodeDrag(event: React.PointerEvent) {
     const start = nodeDrag.current;
     if (start?.pointerId !== event.pointerId) return;
-    start.move((event.clientX - start.x) / start.zoom, (event.clientY - start.y) / start.zoom);
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (!dx && !dy && !start.delta) return;
+    start.delta = { dx, dy };
+    start.move(dx, dy, event.altKey);
   }
 
   function endNodeDrag(event: React.PointerEvent) {
     if (nodeDrag.current?.pointerId !== event.pointerId) return;
     if (event.type === 'pointerup') moveNodeDrag(event);
     nodeDrag.current = null;
+    setSnapLines([]);
     endBoardGesture(event.pointerId);
   }
 
@@ -565,18 +645,100 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     const memberNotes = new Map(notes.filter((node) => isRectInsideGroup({ ...node,
       height: measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT }, group)).map((node) => [node.id, node]));
     const memberImages = new Map(images.filter((node) => isRectInsideGroup(imageRect(node, measuredImageHeights), group)).map((node) => [node.id, node]));
-    startNodeDrag(event, (dx, dy) => {
+    startNodeDrag('group', group.id, group)(event, group, { kind: 'move', apply: (x, y) => {
+      const dx = x - group.x;
+      const dy = y - group.y;
       function moved<T extends { id: string; x: number; y: number }>(node: T, members: ReadonlyMap<string, T>) {
         const from = members.get(node.id);
         return from ? { ...node, x: from.x + dx, y: from.y + dy } : node;
       }
       updatePage((current) => ({ ...current,
-        groups: current.groups.map((node) => node.id === group.id ? { ...node, x: group.x + dx, y: group.y + dy } : node),
+        groups: current.groups.map((node) => node.id === group.id ? { ...node, x, y } : node),
         artboards: current.artboards.map((node) => moved(node, memberBoards)),
         notes: current.notes.map((node) => moved(node, memberNotes)),
         images: current.images.map((node) => moved(node, memberImages)),
       }));
-    });
+    } });
+  }
+
+  function guidePointer(event: React.PointerEvent) {
+    const bounds = viewportRef.current!.getBoundingClientRect();
+    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+  }
+
+  function startGuideDrag(event: React.PointerEvent<HTMLElement>, axis: CanvasGuide['axis'], existing?: CanvasGuide) {
+    if (!canvasReady || event.button !== 0 || !startBoardGesture(event.pointerId)) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const start = guidePointer(event)[axis];
+    const pointerWorld = (start - camera[axis]) / camera.zoom;
+    const guide = existing ?? createCanvasGuide(guides, axis, Math.round(pointerWorld));
+    setSelectedGuideId(existing?.id ?? null);
+    guideDrag.current = { pointerId: event.pointerId, guide, isNew: !existing, start,
+      offset: existing ? guide.position - pointerWorld : 0, moved: false };
+  }
+
+  function previewGuide(drag: GuideDrag, point: { x: number; y: number }): GuidePreview {
+    const { axis } = drag.guide;
+    const position = Math.round((point[axis] - camera[axis]) / camera.zoom + drag.offset);
+    return { ...point, guide: { ...drag.guide, position } };
+  }
+
+  function moveGuideDrag(event: React.PointerEvent) {
+    const drag = guideDrag.current;
+    if (drag?.pointerId !== event.pointerId) return;
+    const point = guidePointer(event);
+    if (Math.abs(point[drag.guide.axis] - drag.start) >= 2) drag.moved = true;
+    if (drag.moved) setGuidePreview(previewGuide(drag, point));
+  }
+
+  function removeGuide(id: string) {
+    updatePage((current) => ({ ...current, guides: current.guides.filter((guide) => guide.id !== id) }));
+    setSelectedGuideId(null);
+  }
+
+  function endGuideDrag(event: React.PointerEvent) {
+    const drag = guideDrag.current;
+    if (drag?.pointerId !== event.pointerId) return;
+    guideDrag.current = null;
+    setGuidePreview(null);
+    endBoardGesture(event.pointerId);
+    if (event.type !== 'pointerup') return;
+    const point = guidePointer(event);
+    const { axis, id } = drag.guide;
+    if (!drag.moved && Math.abs(point[axis] - drag.start) < 2) return;
+    if (point.x < 0 || point.y < 0 || point.x >= viewportWidth || point.y >= viewportHeight) return;
+    const inset = showRulers ? RULER_SIZE : 0;
+    const cross = axis === 'x' ? 'y' : 'x';
+    if (point[axis] < inset && point[cross] >= inset && !drag.isNew) removeGuide(id);
+    if (point.x < inset || point.y < inset) return;
+    const { guide } = previewGuide(drag, point);
+    updatePage((current) => ({ ...current, guides: drag.isNew ? [...current.guides, guide]
+      : current.guides.map((entry) => entry.id === id ? guide : entry) }));
+    setSelectedGuideId(id);
+  }
+
+  function toggleRulers() {
+    if (!guideDrag.current) setShowRulers((visible) => !visible);
+  }
+
+  function renderGuide(guide: CanvasGuide, preview = false) {
+    const vertical = guide.axis === 'x';
+    const selected = guide.id === selectedGuideId || preview;
+    const screen = guide.position * camera.zoom + camera[guide.axis];
+    return <button key={guide.id} type="button" data-canvas-guide={guide.axis} data-guide-id={guide.id}
+      aria-hidden={preview || undefined} tabIndex={preview ? -1 : 0} aria-pressed={selected}
+      aria-label={`${guide.axis.toUpperCase()}: ${guide.position}`}
+      onPointerDown={preview ? undefined : (event) => startGuideDrag(event, guide.axis, guide)}
+      onFocus={preview ? undefined : () => setSelectedGuideId(guide.id)}
+      onClick={preview ? undefined : () => setSelectedGuideId(guide.id)}
+      className={`absolute z-10 touch-none focus-visible:outline-none ${preview || isPanning || handActive ? 'pointer-events-none' : ''}
+        ${vertical ? 'inset-y-0 w-[7px] cursor-ew-resize' : 'inset-x-0 h-[7px] cursor-ns-resize'}`}
+      style={vertical ? { left: screen - 3 } : { top: screen - 3 }}>
+      <span className={`pointer-events-none absolute bg-[#06B6D4] ${selected ? 'opacity-100 shadow-[0_0_0_1px_#06b6d43d]' : 'opacity-75'}
+        ${vertical ? 'inset-y-0 left-[3px] w-px' : 'inset-x-0 top-[3px] h-px'}`} />
+    </button>;
   }
 
   function focusView(viewId: string) {
@@ -839,6 +1001,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   function handleKeyDown(event: KeyboardEvent) {
     const target = event.target as Element | null;
+    if (event.key === 'Alt' && nodeDrag.current?.delta) {
+      const { delta, move } = nodeDrag.current;
+      move(delta.dx, delta.dy, true);
+    }
     if (editingStudy || guideOpen || event.defaultPrevented || event.altKey || event.isComposing) return;
     if (handleQuickGuideShortcut(event, () => { setSpacePressed(false); setGuideOpen(true); })) return;
     if (!canvasReady) return;
@@ -850,9 +1016,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         (target as HTMLElement).blur();
       }
       setSelectedAnnId(null);
+      setSelectedGuideId(null);
       return;
     }
-    if (target?.closest?.('input, textarea, select') || (target as HTMLElement | null)?.isContentEditable) return;
+    if (target?.closest?.(textInput) || (target as HTMLElement | null)?.isContentEditable) return;
+    if (key === 'r' && event.shiftKey && !event.repeat) {
+      toggleRulers();
+      event.preventDefault();
+      return;
+    }
     if (key === 'i' && !event.repeat && (!target?.closest?.('[role="dialog"][data-floating-ui]') ||
         target?.closest?.('.canvas-reference-menu'))) {
       event.preventDefault();
@@ -860,6 +1032,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       return;
     }
     if (target?.closest?.('[role="dialog"][data-floating-ui]')) return;
+    if (selectedGuideId && !guideDrag.current && (key === 'delete' || key === 'backspace')) {
+      removeGuide(selectedGuideId);
+      event.preventDefault();
+      return;
+    }
     if (event.code === 'Space') {
       if (target?.closest?.('button, [role="button"]')) return;
       event.preventDefault();
@@ -885,6 +1062,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   function handleKeyUp(event: KeyboardEvent) {
     if (event.code === 'Space') setSpacePressed(false);
+    if (event.key === 'Alt' && nodeDrag.current?.delta) {
+      const { delta, move } = nodeDrag.current;
+      move(delta.dx, delta.dy, event.altKey);
+    }
   }
 
   useEffect(() => {
@@ -927,6 +1108,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   function handleCanvasPointerDown(event: React.PointerEvent<HTMLElement>) {
     const target = event.target;
     if (!(target instanceof Element) || target.closest('[data-floating-ui]')) return;
+    if (target.closest('[data-canvas-guide], [data-canvas-ruler], [data-canvas-ruler-corner]')) return;
+    if (event.button === 0) setSelectedGuideId(null);
     if (event.button === 0 && target.closest('[data-canvas-pin]')) return;
     if (event.button === 0 && event.isPrimary && annotatingCanvas && !annotationPress.current && !panStart.current && gesturePointer.current === null) {
       const image = target.closest<HTMLImageElement>('img[data-canvas-image-content]');
@@ -1201,12 +1384,13 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (!file) return;
     try {
       const parsed: unknown = JSON.parse(await file.text());
-      const doc = parseCanvasDocument(parsed, manifest);
-      if (!doc) {
+      const document = parseCanvasDocument(parsed, manifest);
+      if (!document) {
         showCanvasNotice('error', t('canvas.documentInvalid'));
         return;
       }
-      const restored = mergeCanvasDocumentWithCameras(doc, {});
+      const restored = mergeCanvasDocumentWithCameras(document, {});
+      const doc = toCanvasDocument(restored);
       const targetPage = restored.pages.find((entry) => entry.id === restored.activePageId) ?? restored.pages[0];
       cameraUsed.current = false;
       followingBoard.current = null;
@@ -1217,6 +1401,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       setActiveNode(null);
       setFocusNoteId(null);
       setSelectedAnnId(null);
+      setSelectedGuideId(null);
       saveLocalActivePage(manifest.slug, restored.activePageId);
       const saved = await defaultStudyStorage.saveCanvas(manifest.slug, doc);
       if (saved) clearLocalCanvasDraft(manifest.slug, doc);
@@ -1360,6 +1545,23 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
                   <Languages className="size-3.5 shrink-0" aria-hidden="true" />
                   <span className="mr-auto">{t('stage.language')}</span><span className="text-(color:--cl-text-subtle)">{t('stage.languageName')}</span>
                 </button>
+                <button type="button" data-menu-item className={menuItemClass} aria-pressed={showRulers} aria-keyshortcuts="Shift+R"
+                  onClick={() => { toggleRulers(); close(); }}>
+                  <Ruler aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="mr-auto">{t('canvas.showRulers')}</span>
+                  <kbd className="font-mono text-(color:--cl-text-subtle)">⇧R</kbd>
+                  {showRulers && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                </button>
+                {guides.length > 0 && <button type="button" data-menu-item className={`${menuItemClass} pl-7 text-(color:--cl-text-subtle)`}
+                  onClick={() => {
+                    if (!guideDrag.current) {
+                      updatePage((current) => ({ ...current, guides: [] }));
+                      setSelectedGuideId(null);
+                    }
+                    close();
+                  }}>
+                  {t('canvas.clearPageGuides')}
+                </button>}
                 <div className="mt-1 border-t border-(--cl-border) pt-1">
                   <div className={menuHeading}>{t('canvas.documentSection')}</div>
                   <button type="button" data-menu-item className={menuItemClass}
@@ -1391,16 +1593,18 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         onPointerMove={(event) => {
           moveAnnotationPress(event);
           moveNodeDrag(event);
+          moveGuideDrag(event);
           movePan(event.pointerId, event.screenX, event.screenY);
         }}
         onPointerUp={(event) => {
           endAnnotationPress(event);
           endNodeDrag(event);
+          endGuideDrag(event);
           movePan(event.pointerId, event.screenX, event.screenY);
           endPan(event.pointerId);
         }}
-        onPointerCancel={(event) => { endAnnotationPress(event); endNodeDrag(event); endPan(event.pointerId); }}
-        onLostPointerCapture={(event) => { endAnnotationPress(event); endNodeDrag(event); endPan(event.pointerId); }}
+        onPointerCancel={(event) => { endAnnotationPress(event); endNodeDrag(event); endGuideDrag(event); endPan(event.pointerId); }}
+        onLostPointerCapture={(event) => { endAnnotationPress(event); endNodeDrag(event); endGuideDrag(event); endPan(event.pointerId); }}
         className={`studio-canvas relative min-h-0 flex-1 overflow-clip ${isPanning ? 'cursor-grabbing' : handActive ? 'touch-none cursor-grab' : annotatingCanvas ? 'cursor-crosshair' : ''}`}
         style={{ backgroundPosition: `${camera.x}px ${camera.y}px`,
           backgroundSize: `${dotSpacing}px ${dotSpacing}px` }}
@@ -1433,7 +1637,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           {groups.map((node) => <CanvasGroupFrame key={node.id} node={node} zoom={camera.zoom}
             active={activeNode?.kind === 'group' && activeNode.id === node.id}
             onActivate={() => { setActiveNode({ kind: 'group', id: node.id }); setFocusNoteId(null); }}
-            onChange={(patch) => updateGroup(node.id, patch)} onDrag={startNodeDrag} onMove={(event) => startGroupMove(event, node)}
+            onChange={(patch) => updateGroup(node.id, patch)} onDrag={startNodeDrag('group', node.id)} onMove={(event) => startGroupMove(event, node)}
             onFit={() => {
               const rect = computeGroupFitRect(node, artboards, notes, measuredHeights, measuredNoteHeights, images, measuredImageHeights);
               if (rect) updateGroup(node.id, rect);
@@ -1469,8 +1673,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               onChange={(patch) => updateArtboard(node.id, patch)}
               onViewChange={(viewId) => changeArtboardView(node, viewId)}
               onMeasure={measureArtboard}
-              onGestureStart={startBoardGesture}
-              onGestureEnd={endBoardGesture}
+              onDrag={startNodeDrag('artboard', node.id)}
               onDuplicate={() => addArtboard(node)}
               onRemove={() => removeArtboard(node.id)}
             />
@@ -1481,7 +1684,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               setActiveNode({ kind: 'note', id: node.id });
               if (focusNoteId !== node.id) setFocusNoteId(null);
             }}
-            onChange={(patch) => updateNote(node.id, patch)} onDrag={startNodeDrag} onMeasure={measureNote}
+            onChange={(patch) => updateNote(node.id, patch)} onDrag={startNodeDrag('note', node.id)} onMeasure={measureNote}
             onDuplicate={() => addNote(node)} onRemove={() => {
               updatePage((current) => ({ ...current, notes: current.notes.filter((entry) => entry.id !== node.id) }));
               setActiveNode(null);
@@ -1491,7 +1694,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             active={activeNode?.kind === 'image' && activeNode.id === node.id}
             annotating={annotatingCanvas}
             onActivate={() => activateImage(node.id)} onChange={(patch) => updateImage(node.id, patch)}
-            onDrag={startNodeDrag} onMeasure={measureImage}
+            onDrag={startNodeDrag('image', node.id)} onMeasure={measureImage}
             onAlign={activeArtboard ? () => {
               updateImage(node.id, { ...alignImageToArtboard(activeArtboard), opacity: (node.opacity ?? 1) === 1 ? 0.45 : node.opacity });
               centerArtboard(activeArtboard);
@@ -1521,6 +1724,34 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           {draftAnchor?.kind === 'canvas' && <CanvasAnnotationDraftPin zoom={camera.zoom} pinRef={bindAnnotationPin}
             position={{ left: draftAnchor.x, top: draftAnchor.y }} />}
         </div>
+        {guides.map((guide) => renderGuide(guidePreview?.guide.id === guide.id ? guidePreview.guide : guide))}
+        {guidePreview && guideDrag.current?.isNew && renderGuide(guidePreview.guide, true)}
+        {!!snapLines.length && <div aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-[11] origin-top-left"
+          style={{ transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})` }}>
+          {snapLines.map((line) => {
+            const vertical = line.axis === 'x';
+            const crossOffset = vertical ? camera.y : camera.x;
+            const crossLength = vertical ? viewportHeight : viewportWidth;
+            const start = Math.max(line.start, -crossOffset / camera.zoom);
+            const end = Math.min(line.end, (crossLength - crossOffset) / camera.zoom);
+            const hairline = 1 / camera.zoom;
+            const position = (Math.round(line.position * camera.zoom + camera[line.axis]) - camera[line.axis]) / camera.zoom;
+            if (end <= start) return null;
+            return <div key={`${line.axis}:${line.position}`} data-snap-line={line.axis} aria-hidden="true"
+              className="pointer-events-none absolute z-50" style={{
+                backgroundColor: line.kind === 'guide' ? 'var(--cl-accent)' : '#F43F5E',
+                ...(vertical ? { left: position, top: start, width: hairline, height: end - start }
+                  : { left: start, top: position, height: hairline, width: end - start }),
+              }} />;
+          })}
+        </div>}
+        {guidePreview && <div data-canvas-guide-coordinate className="pointer-events-none absolute z-[26] whitespace-nowrap rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-inverse-text)"
+          style={{ left: Math.max(24, Math.min(guidePreview.x + 12, viewportWidth - 90)),
+            top: Math.max(24, Math.min(guidePreview.y + 12, viewportHeight - 24)) }}>
+          {guidePreview.guide.axis.toUpperCase()}: {guidePreview.guide.position}
+        </div>}
+        {showRulers && <CanvasRulers viewportRef={viewportRef} width={viewportWidth} height={viewportHeight}
+          camera={camera} onStartGuide={startGuideDrag} />}
         {draftAnchor && <CanvasAnnotationPopover key="draft" pinRef={annotationPin} viewportRef={viewportRef}
           label={draftAnchor.kind === 'node'
             ? `${canvasAnchorLabel(draftAnchor)} (${Math.round(draftAnchor.xPct * 100)}%, ${Math.round(draftAnchor.yPct * 100)}%)`
@@ -1535,7 +1766,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           content={{ kind: 'detail', item: selectedCanvasAnnotation.item,
             onToggleStatus: () => handleToggleStatus(selectedCanvasAnnotation.item),
             onDelete: () => handleDeleteAnnotation(selectedCanvasAnnotation.item.id) }} />}
-        <div key={`page-controls:${activePageId}`} data-floating-ui="true" className="absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2">
+        <div key={`page-controls:${activePageId}`} data-floating-ui="true"
+          className={`absolute z-20 flex items-center gap-2 ${showRulers ? 'left-8 top-8 max-w-[calc(100%-2.75rem)]' : 'left-3 top-3 max-w-[calc(100%-1.5rem)]'}`}>
           <CanvasPageSwitcher pages={pages} activePageId={activePageId} onAdd={addPage} onRemove={removePage}
             onSelect={(id) => { const next = pages.find((entry) => entry.id === id); if (next) switchPage(next); }}
             onRename={(id, name) => setLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === id ? { ...entry, name } : entry) }))} />

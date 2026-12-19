@@ -14,6 +14,8 @@ const shortcuts = [
   ['guide.fit', 'F'],
   ['guide.designSystem', 'D'],
   ['guide.zoom', '⌘ / Ctrl', '+', '−', '0'],
+  ['guide.rulers', 'Shift + R'],
+  ['guide.disableSnap', 'Alt'],
   ['guide.search', '/'],
   ['guide.toggle', '?'],
 ] as const;
