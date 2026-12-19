@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "activePageId": "overview",
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "artboards": [
+        { "id": "today-desktop", "viewId": "today", "title": "Today · Desktop", "x": 48, "y": 86, "width": 760, "height": 392 },
+        { "id": "today-mobile", "viewId": "today", "title": "Today · Mobile", "x": 848, "y": 86, "width": 360, "height": 570 }
+      ],
+      "notes": [
+        {
+          "id": "canvas-guide",
+          "title": "Explore Pulse",
+          "body": "Press 1 to interact with the timer and checklist, then compare the layouts. Press 2 for callouts or D for the design system. Switch to Reference & Pins to explore image and canvas pins, or open the inbox for all three anchor types.",
+          "tone": "accent",
+          "x": 48,
+          "y": 508,
+          "width": 416
+        }
+      ],
+      "groups": [
+        { "id": "responsive-comparison", "title": "Responsive comparison", "x": 16, "y": 20, "width": 1224, "height": 664, "tone": "success" }
+      ],
+      "images": []
+    },
+    {
+      "id": "reference-pins",
+      "name": "Reference & Pins",
+      "artboards": [
+        { "id": "analytics-desktop", "viewId": "analytics", "title": "Analytics · Live", "x": 810, "y": 86, "width": 736, "height": 426 }
+      ],
+      "notes": [],
+      "groups": [],
+      "images": [
+        { "id": "pulse-reference", "url": "/study-shots/starter-showcase/pulse-reference.svg", "filename": "pulse-reference.svg", "title": "Analytics · Wireframe", "x": 32, "y": 86, "width": 736 }
+      ]
+    }
+  ]
+}

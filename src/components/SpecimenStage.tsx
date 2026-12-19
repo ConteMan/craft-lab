@@ -60,6 +60,7 @@ import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
 import { CanvasTooltip } from './CanvasTooltip';
 import { SpecDocDrawer } from './SpecDocDrawer';
 import { BrandLogo } from './BrandLogo';
+import { handleQuickGuideShortcut, QuickGuideButton, QuickGuideModal } from './QuickGuideModal';
 import { StudyModal } from './StudyModal';
 import { isImageTransfer, resolveStudyAssetUrl, type ShotFile } from '../lib/canvasImageFiles';
 import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveLocalCanvasDraft, type AnnotationPayload } from '../lib/storageAdapter';
@@ -70,9 +71,9 @@ interface SpecimenStageProps {
 }
 
 const initialCamera: CanvasCamera = { x: 0, y: 0, zoom: 1 };
-const shortcuts: Partial<Record<string, StageMode>> = { '1': 'interact', '2': 'spec', '3': 'annotate', '4': 'bench' };
+const shortcuts: Partial<Record<string, StageMode>> = { '1': 'interact', '2': 'spec', '3': 'annotate', '4': 'bench', c: 'annotate' };
 const modeTools = [
-  { id: 'annotate', label: 'stage.annotateTool', hint: 'stage.annotateHint', shortcut: '3', Icon: MessageSquarePlus },
+  { id: 'annotate', label: 'stage.annotateTool', hint: 'stage.annotateHint', shortcut: 'C', Icon: MessageSquarePlus },
   { id: 'spec', label: 'stage.specTool', hint: 'stage.specHint', shortcut: '2', Icon: Layers },
   { id: 'bench', label: 'stage.benchTool', hint: 'stage.benchTitle', shortcut: '4', Icon: Sliders },
 ] as const;
@@ -125,6 +126,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const shell = useShellTheme();
   const [manifest, setManifest] = useState(study.manifest);
   const [editingStudy, setEditingStudy] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const [SpecimenComp, setSpecimenComp] = useState<ComponentType<SpecimenProps> | null>(null);
   const status = normalizeStatus(manifest.status);
@@ -462,7 +464,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   function handlePaste(event: ClipboardEvent) {
     const target = event.target as HTMLElement | null;
-    if (!canvasReady || editingStudy || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
+    if (!canvasReady || editingStudy || guideOpen || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
     const clipboard = event.clipboardData;
     if (!clipboard) return;
     const files = Array.from(clipboard.files).filter((file) => file.type.startsWith('image/'));
@@ -758,7 +760,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   function handleKeyDown(event: KeyboardEvent) {
     const target = event.target as Element | null;
-    if (!canvasReady || editingStudy || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+    if (editingStudy || guideOpen || event.defaultPrevented || event.altKey || event.isComposing) return;
+    if (handleQuickGuideShortcut(event, () => { setSpacePressed(false); setGuideOpen(true); })) return;
+    if (!canvasReady) return;
+    const key = event.key.toLowerCase();
+    const zoomKey = key === '0' || key === '+' || key === '=' || key === '-';
+    if ((event.metaKey || event.ctrlKey) && !zoomKey) return;
     if (event.key === 'Escape') {
       if (target?.closest?.('[data-canvas-note] input, [data-canvas-note] textarea, [data-canvas-group] input')) {
         (target as HTMLElement).blur();
@@ -767,7 +774,6 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       return;
     }
     if (target?.closest?.('input, textarea, select') || (target as HTMLElement | null)?.isContentEditable) return;
-    const key = event.key.toLowerCase();
     if (key === 'i' && !event.repeat && (!target?.closest?.('[role="dialog"][data-floating-ui]') ||
         target?.closest?.('.canvas-reference-menu'))) {
       event.preventDefault();
@@ -1265,6 +1271,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         </div>
 
         <div className="flex min-w-0 items-center justify-end gap-px sm:gap-0.5">
+          <QuickGuideButton className={sideControl} onClick={() => setGuideOpen(true)} />
           <CanvasTooltip label={t('stage.docsHint')} shortcut="D"><button type="button" onClick={() => setDocDrawerOpen((value) => !value)} aria-pressed={docDrawerOpen}
             aria-label={t('stage.docsOpenTitle')}
             className={`${sideControl} lg:w-auto lg:px-1.5`}>
@@ -1518,6 +1525,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <CanvasTooltip label={t('app.close')} side="top"><button type="button" className={topControl} aria-label={t('app.close')} onClick={() => setImageImportFailed(false)}><X aria-hidden="true" className="size-3.5" /></button></CanvasTooltip>
         </div>}
       </main>
+      {guideOpen && <QuickGuideModal onClose={() => setGuideOpen(false)} />}
       {editingStudy && <StudyModal mode="edit" manifest={manifest} onClose={() => setEditingStudy(false)}
         onComplete={(notice, updatedManifest) => {
           setEditingStudy(false);

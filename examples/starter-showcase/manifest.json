@@ -1,0 +1,22 @@
+{
+  "slug": "starter-showcase",
+  "kind": "study",
+  "title": "Pulse — Minimal Focus App",
+  "subtitle": "A teardown of a quiet focus timer, from the first session to the weekly review.",
+  "category": "Productivity",
+  "platform": "Web (Desktop & Mobile)",
+  "status": "reviewing",
+  "version": "v1.0",
+  "tags": ["starter", "minimal", "tokens"],
+  "updatedAt": "2026-12-19",
+  "defaultWidth": 800,
+  "defaultTheme": "light",
+  "views": [
+    { "id": "today", "label": "Today" },
+    { "id": "analytics", "label": "Analytics" }
+  ],
+  "tokens": [
+    { "key": "radius", "label": "Panel radius", "min": 4, "max": 32, "step": 2, "defaultValue": 18, "unit": "px" },
+    { "key": "density", "label": "Panel padding", "min": 12, "max": 32, "step": 2, "defaultValue": 20, "unit": "px" }
+  ]
+}

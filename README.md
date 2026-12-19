@@ -2,19 +2,19 @@
 
 [English](./README.en.md)
 
-Craft Lab 是本地优先的活界面工作台，用来拆解外部桌面端或 Web 产品，并对自有项目做视觉与交互诊断。研究案例以文件存放，人和 AI Agent 用同一套 CLI 读取上下文、留下批注、再把结论写回。
+Craft Lab 是本地优先的 **Agent 时代设计上下文与研究工作台**，不与 Figma、pen.dev 或 Origami Studio 竞争。原型前拆解界面、对齐方案，把参考图、设计规范和批注交给 Agent 或设计工具，交付后再提取可复用的规则并诊断上线界面。
 
-工作台本体与研究数据分仓。本体可以单独构建；案例数据默认放在旁边的私有仓库，不随本体提交。
+工作台本体可独立构建，内置通用 Starter Showcase。自己的研究案例可保存在独立的私有数据仓。 [Craft Lab 官网](https://craftlab.conteman.com)
 
 ## 核心能力
 
-- **画廊**：按外部拆解 / 项目升级和状态筛选案例，并汇总待处理批注。
-- **五种舞台模式**：交互（`1`）、拆解（`2`）、批注（`3`）、对照（`4`）、调参（`5`）。快捷键 `D` 打开标注文档与设计系统，`F` 自适应画布，`⌘+` / `⌘-` / `⌘0` 缩放。
-- **同源预览**：开发服务器把运行中的产品或本地静态页挂到 `/_live/`、`/_local/`，批注可以命中 iframe 里的 DOM。
-- **文件即协议**：`manifest.json`、`callouts.json`、`annotations.json`、`tokens.json` 是案例的权威数据。开发服务器用原子写入把界面修改写回这些文件。
-- **设计系统抽屉**：`tokens.json` 里的字体、颜色、字号、圆角、间距和原则会渲染成可复制的规范表。
+- **画廊与快速指南**。按案例类型、状态和待处理批注筛选，用 `/` 搜索项目，按 `?` 查看快捷键与可复制的 Agent CLI 命令。
+- **统一的多页无限画布**。把活界面画板、参考图、便签和分组放在同一画布上，支持参考图叠加、透明度和差值混合。导入 PNG、JPEG 或 WebP 时按体积与尺寸自动进行 WebP 压缩，开发服务器按内容去重。
+- **三类批注锚点**。可定位到标本 DOM、参考图像素或画布自由坐标，并在收件箱跨页定位。开发服务器通过 `/_live/`、`/_local/` 提供同源预览，支持批注 iframe 中的 DOM。
+- **设计系统抽屉**。按 `D` 查看 `tokens.json` 的字体、色彩、字号、圆角、间距和设计原则。
+- **文件优先**。开发服务器将画布和批注写回案例文件。通过环境菜单的「另存画布文档」导出 `canvas.json`，用「打开 / 恢复画布文档」载入。
 
-静态构建不包含开发期写回 API 和同源代理。批注、改状态、对照截图和 Live 预览需要 `pnpm dev`。
+静态构建可查看打包后的标本、参考图和批注，并在浏览器本地使用画布。导入案例、写回研究目录和同源 Live 代理由 `pnpm dev` 提供。
 
 ## 双仓架构
 
@@ -45,7 +45,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-浏览器打开 `http://127.0.0.1:4330`。没有旁边的数据仓库时，画廊为空。把私有案例检出到 `../craft-lab-studies`，或设置 `CRAFT_LAB_STUDIES_DIR`，再刷新。
+打开 `http://127.0.0.1:4330`，选择「加载示例案例」打开内置示例，或选择「新建空白项目」开始自己的研究。也可通过 `pnpm study:init-demo` 导入示例。
 
 ```bash
 # 例：只使用本体里的 ./studies
@@ -63,6 +63,7 @@ CRAFT_LAB_STUDIES_DIR=./studies pnpm dev
 | `pnpm study:context` | 列出案例、类型、状态和待处理批注数 |
 | `pnpm study:context <slug> [--json]` | 导出该案例的 manifest、标注、批注、设计系统和截图路径；并展开 `references` 指向的标杆 |
 | `pnpm study:inbox [--json]` | 列出全部 `pending` 批注 |
+| `pnpm study:init-demo [--force]` | 导入内置示例。已有同名案例时跳过，显式加 `--force` 会用内置版本替换 |
 | `pnpm study:new <slug> ["标题"] [--kind=study\|upgrade] [--repo=../app] [--live-url=http://127.0.0.1:5173] [--ref=rex]` | 创建案例目录和骨架文件。`slug` 须匹配 `/^[a-z0-9][a-z0-9-]*$/` |
 | `pnpm study:resolve <slug> <annotationId> "<处理结果>"` | 把该批注标为 `resolved` 并写入处理说明 |
 | `pnpm study:audit [--json] [--prune-unused]` | 统计案例及截图体积、大文件、外部设计附件和未引用截图。默认只读，显式加 `--prune-unused` 才删除未引用截图 |
@@ -78,6 +79,7 @@ CRAFT_LAB_STUDIES_DIR=./studies pnpm dev
 src/                  工作台界面与词典（src/lib/i18n.tsx）
 scripts/              study:* CLI 与研究目录解析
 docs/                 架构、案例规范、设计系统契约
+examples/             内置的 Starter Showcase
 studies/              研究目录的最后回退位置
 ```
 
@@ -91,8 +93,8 @@ studies/              研究目录的最后回退位置
 - [贡献指南](./CONTRIBUTING.md)：本地开发与提交约定
 - [变更记录](./CHANGELOG.md)
 
-界面文案的中英词典在 `src/lib/i18n.tsx`。默认语言为 `zh-CN`，选择保存在 `localStorage` 键 `craft-lab-locale`。
+界面首次按浏览器语言选择简体中文或英文。手动切换后，选择保存在 `localStorage` 的 `craft-lab-locale` 键中。
 
 ## 许可
 
-仓库目前为私有，根目录没有 `LICENSE` 文件。未另作授权时，不要把本体或研究数据重新分发。
+工作台本体和内置示例采用 [MIT 许可证](./LICENSE)。独立研究数据遵循其各自的授权条款。

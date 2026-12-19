@@ -22,8 +22,7 @@ const zhCN = {
   'app.close': '关闭',
 
   'gallery.title': 'Craft Lab',
-  'gallery.subtitle': '外部产品拆解 · 自有项目诊断升级 · 多 Agent 协同工作台',
-  'gallery.cliHint': 'pnpm study:context <slug>',
+  'gallery.subtitle': '设计拆解、活界面对照与批注工作台',
   'gallery.pendingCount': '{count} 条待处理批注',
   'gallery.allCount': '全部 ({count})',
   'gallery.studyCount': '外部拆解 ({count})',
@@ -36,7 +35,17 @@ const zhCN = {
   'gallery.upgradeBadge': '项目升级',
   'gallery.cardMeta': '{views} 视图 · {callouts} 标注',
   'gallery.cardPending': '{count} 待处理',
-  'gallery.footer': 'Craft Lab v{version} · {commit}',
+  'gallery.newStudy': '新建项目',
+  'gallery.loadDemo': '加载示例',
+  'gallery.loadStarter': '加载示例案例',
+  'gallery.importingStarter': '正在加载示例…',
+  'gallery.importFailed': '加载示例失败。请确认工作台由 pnpm dev 启动后重试。',
+  'gallery.createBlank': '新建空白项目',
+  'gallery.onboardingTitle': '开始你的第一个研究案例',
+  'gallery.onboardingIntro': '在同一张画布上对照活界面与参考图，记录可交给 Agent 的设计决策。',
+  'gallery.onboardingStart': '加载示例或新建项目',
+  'gallery.onboardingCompare': '对照活界面与参考图，用图钉留下批注',
+  'gallery.onboardingConnect': '用 CLI 把研究上下文交给 Agent',
   'gallery.themeSystem': '工作台主题：跟随系统（{theme}）',
   'gallery.themeExplicit': '工作台主题：{theme}',
   'gallery.search': '搜索项目',
@@ -53,6 +62,24 @@ const zhCN = {
   'gallery.created': '项目已创建',
   'gallery.saved': '项目信息已保存',
   'gallery.deleted': '案例已删除',
+  'guide.title': '快速指南',
+  'guide.shortcuts': '键盘快捷键',
+  'guide.pointer': '指针',
+  'guide.hand': '抓手 / 平移',
+  'guide.annotate': '批注',
+  'guide.note': '新建便签',
+  'guide.group': '新建分组',
+  'guide.fit': '适应全部内容',
+  'guide.designSystem': '设计系统',
+  'guide.zoom': '放大 / 缩小 / 重置',
+  'guide.search': '搜索画廊',
+  'guide.toggle': '开关快速指南',
+  'guide.workflow': '工作流与 Agent CLI',
+  'guide.workflowIntro': '从案例文件读取上下文，按批注推进，再审计素材。',
+  'guide.copy': '复制 {command}',
+  'guide.copied': '已复制 {command}',
+  'guide.copyFailed': '已选中命令，可手动复制。',
+  'guide.website': 'Craft Lab 官网',
   'studyModal.create': '新建项目',
   'studyModal.edit': '编辑信息',
   'studyModal.close': '关闭弹窗',
@@ -328,9 +355,7 @@ const en: { [K in keyof typeof zhCN]: string } = {
   'app.close': 'Close',
 
   'gallery.title': 'Craft Lab',
-  'gallery.subtitle':
-    'Product teardowns, project upgrades, and a shared bench for multiple agents',
-  'gallery.cliHint': 'pnpm study:context <slug>',
+  'gallery.subtitle': 'Design teardown, live canvas & annotation workbench',
   'gallery.pendingCount': '{count} pending annotations',
   'gallery.allCount': 'All ({count})',
   'gallery.studyCount': 'Studies ({count})',
@@ -343,7 +368,17 @@ const en: { [K in keyof typeof zhCN]: string } = {
   'gallery.upgradeBadge': 'Upgrade',
   'gallery.cardMeta': '{views} views · {callouts} callouts',
   'gallery.cardPending': '{count} pending',
-  'gallery.footer': 'Craft Lab v{version} · {commit}',
+  'gallery.newStudy': 'New Study',
+  'gallery.loadDemo': 'Load Demo',
+  'gallery.loadStarter': 'Load Starter Showcase',
+  'gallery.importingStarter': 'Loading starter…',
+  'gallery.importFailed': 'Could not load the starter. Start the workbench with pnpm dev and try again.',
+  'gallery.createBlank': 'Create New Study',
+  'gallery.onboardingTitle': 'Start your first study',
+  'gallery.onboardingIntro': 'Compare a live interface with references and capture design decisions your agent can use.',
+  'gallery.onboardingStart': 'Load the starter or create a study',
+  'gallery.onboardingCompare': 'Compare live UI and reference images with pins',
+  'gallery.onboardingConnect': 'Share research context with an agent via CLI',
   'gallery.themeSystem': 'Workbench theme: System ({theme})',
   'gallery.themeExplicit': 'Workbench theme: {theme}',
   'gallery.search': 'Search projects',
@@ -360,6 +395,24 @@ const en: { [K in keyof typeof zhCN]: string } = {
   'gallery.created': 'Project created',
   'gallery.saved': 'Project information saved',
   'gallery.deleted': 'Case deleted',
+  'guide.title': 'Quick Guide',
+  'guide.shortcuts': 'Keyboard shortcuts',
+  'guide.pointer': 'Pointer',
+  'guide.hand': 'Hand pan',
+  'guide.annotate': 'Annotate',
+  'guide.note': 'Add note',
+  'guide.group': 'Add group',
+  'guide.fit': 'Fit all',
+  'guide.designSystem': 'Design system',
+  'guide.zoom': 'Zoom in / out / reset',
+  'guide.search': 'Search gallery',
+  'guide.toggle': 'Toggle Quick Guide',
+  'guide.workflow': 'Workflow & Agent CLI',
+  'guide.workflowIntro': 'Read study context, work through annotations, and audit assets.',
+  'guide.copy': 'Copy {command}',
+  'guide.copied': 'Copied {command}',
+  'guide.copyFailed': 'Command selected for manual copying.',
+  'guide.website': 'Craft Lab website',
   'studyModal.create': 'New project',
   'studyModal.edit': 'Edit information',
   'studyModal.close': 'Close dialog',
@@ -643,14 +696,14 @@ const messages: Record<Locale, { [K in MessageKey]: string }> = {
 };
 
 function readStoredLocale(): Locale {
-  if (typeof window === 'undefined') return 'zh-CN';
+  if (typeof window === 'undefined') return 'en';
   try {
     const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
     if (stored === 'zh-CN' || stored === 'en') return stored;
   } catch {
     // localStorage can throw in private browsing.
   }
-  return 'zh-CN';
+  return /^zh/i.test(window.navigator.language) ? 'zh-CN' : 'en';
 }
 
 function formatMessage(template: string, params?: MessageParams): string {
@@ -672,22 +725,26 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(readStoredLocale);
+  const [explicitLocale, setExplicitLocale] = useState(false);
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    if (!explicitLocale) return;
     try {
       window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
     } catch {
       // Ignore storage failures; the in-memory locale still applies.
     }
-  }, [locale]);
+  }, [locale, explicitLocale]);
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
+    setExplicitLocale(true);
   }, []);
 
   const toggleLocale = useCallback(() => {
     setLocaleState((current) => (current === 'zh-CN' ? 'en' : 'zh-CN'));
+    setExplicitLocale(true);
   }, []);
 
   const t = useCallback(

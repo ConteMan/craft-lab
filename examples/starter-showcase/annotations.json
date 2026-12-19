@@ -1,0 +1,39 @@
+[
+  {
+    "id": "starter-dom-timer",
+    "anchor": { "kind": "dom", "view": "today", "selector": "[data-callout=\"focus-timer\"]", "xPct": 0.2, "yPct": 0.5, "elXPct": 0.6, "elYPct": 0.36 },
+    "view": "today",
+    "selector": "[data-callout=\"focus-timer\"]",
+    "targetLabel": "Focus timer",
+    "xPct": 0.2,
+    "yPct": 0.5,
+    "tag": "adopt",
+    "note": "Keep the remaining time aligned when the controls switch from Start focus to Pause.",
+    "status": "pending",
+    "createdAt": "2026-12-19T00:00:00.000Z"
+  },
+  {
+    "id": "starter-image-peak",
+    "anchor": { "kind": "node", "nodeType": "image", "pageId": "reference-pins", "nodeId": "pulse-reference", "nodeTitle": "Analytics · Wireframe", "xPct": 0.5, "yPct": 0.67 },
+    "view": "",
+    "selector": "",
+    "xPct": 0.5,
+    "yPct": 0.67,
+    "tag": "question",
+    "note": "The darkest bar marks the selected day. Does the live chart make that state clear from its text too?",
+    "status": "pending",
+    "createdAt": "2026-12-19T00:01:00.000Z"
+  },
+  {
+    "id": "starter-canvas-gap",
+    "anchor": { "kind": "canvas", "pageId": "reference-pins", "x": 789, "y": 290 },
+    "view": "",
+    "selector": "",
+    "xPct": 0,
+    "yPct": 0,
+    "tag": "pattern",
+    "note": "Compare the reference and live chart at matching widths. This pin stays in the gap when either panel moves.",
+    "status": "pending",
+    "createdAt": "2026-12-19T00:02:00.000Z"
+  }
+]

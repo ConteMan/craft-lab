@@ -11,6 +11,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { version } from './package.json';
 import type { StudyManifest, StudyViewDef } from './src/types';
 import { sanitizeAnnotationAnchor } from './src/lib/annotations';
+import { importStarter, starterSlug } from './scripts/lib/import-starter.mjs';
 
 const ROOT_DIR = process.cwd();
 
@@ -38,6 +39,7 @@ function resolveStudiesDir(): string {
 }
 
 const STUDIES_DIR = resolveStudiesDir();
+const REAL_STUDIES_DIR = normalizePath(fsSync.existsSync(STUDIES_DIR) ? fsSync.realpathSync(STUDIES_DIR) : STUDIES_DIR);
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 const STUDIES_MODULE_ID = '\0virtual:craft-lab-studies';
 
@@ -346,6 +348,19 @@ function craftLabApiPlugin(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
         const pathname = url.pathname;
+
+        if (pathname === '/api/studies/import-starter' && req.method === 'POST') {
+          try {
+            const created = importStarter(STUDIES_DIR);
+            invalidateStudies(server, path.join(STUDIES_DIR, starterSlug, 'manifest.json'));
+            return sendJson(res, created ? 201 : 200, created
+              ? { slug: starterSlug, created }
+              : { slug: starterSlug, created, exists: true });
+          } catch (error) {
+            server.config.logger.error(`Starter import failed: ${error instanceof Error ? error.message : error}`);
+            return sendJson(res, 500, { error: 'Starter import failed', code: 'requestFailed' });
+          }
+        }
 
         // Same-origin local static folder mount: /_local/<slug>/... -> serves manifest.sourceRepo
         const localMatch = pathname.match(/^\/_local\/([^/]+)(\/.*)?$/);
@@ -756,7 +771,7 @@ function craftLabStudiesPlugin(): Plugin {
       if (id === virtualId) return STUDIES_MODULE_ID;
       if (
         importer &&
-        importer.startsWith(STUDIES_DIR) &&
+        (importer.startsWith(`${normalizePath(STUDIES_DIR)}/`) || importer.startsWith(`${REAL_STUDIES_DIR}/`)) &&
         !id.startsWith('.') &&
         !id.startsWith('/') &&
         !id.startsWith('\0')

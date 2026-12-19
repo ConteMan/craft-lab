@@ -1,5 +1,5 @@
 import { cloneElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState,
-  type ComponentPropsWithRef, type ReactElement } from 'react';
+  type HTMLAttributes, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface CanvasTooltipContent {
@@ -9,7 +9,7 @@ export interface CanvasTooltipContent {
 }
 
 interface CanvasTooltipProps extends CanvasTooltipContent {
-  children: ReactElement<ComponentPropsWithRef<'button'>>;
+  children: ReactElement<HTMLAttributes<HTMLElement>>;
 }
 
 const gap = 6;
@@ -18,7 +18,7 @@ let lastClosed = -Infinity;
 
 export function CanvasTooltip({ children, label, shortcut, side = 'bottom' }: CanvasTooltipProps) {
   const id = useId();
-  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const escapeListener = useRef<AbortController | null>(null);
@@ -36,16 +36,16 @@ export function CanvasTooltip({ children, label, shortcut, side = 'bottom' }: Ca
     setAnchor(null);
   }, [cancel]);
 
-  function show(button: HTMLButtonElement, immediate = false) {
+  function show(element: HTMLElement, immediate = false) {
     window.clearTimeout(timer.current);
-    if (button.disabled || button.getAttribute('aria-expanded') === 'true' || shown.current) return;
+    if (element.matches(':disabled') || element.getAttribute('aria-expanded') === 'true' || shown.current) return;
     const open = () => {
-      if (!button.isConnected || button.disabled || button.getAttribute('aria-expanded') === 'true') {
+      if (!element.isConnected || element.matches(':disabled') || element.getAttribute('aria-expanded') === 'true') {
         close();
         return;
       }
       shown.current = true;
-      setAnchor(button);
+      setAnchor(element);
     };
     escapeListener.current?.abort();
     escapeListener.current = new AbortController();

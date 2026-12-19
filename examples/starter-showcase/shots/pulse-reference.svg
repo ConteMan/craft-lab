@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="736" height="426" viewBox="0 0 736 426" role="img" aria-labelledby="title description">
+  <title id="title">Pulse weekly focus wireframe</title>
+  <desc id="description">Seven bars for daily focus minutes, with Thursday selected and the weekly total above the chart.</desc>
+  <path fill="#F1F3EC" d="M0 0h736v426H0z"/>
+  <g font-family="system-ui,sans-serif" fill="#192521">
+    <path d="M32 31h5l3-7 4 13 3-6h6" stroke="#245448" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="60" y="37" font-size="19" font-weight="650">Pulse</text>
+    <text x="568" y="34" font-size="12" fill="#53625A">Today</text>
+    <rect x="617" y="16" width="87" height="26" rx="13" fill="#E3EFE6"/>
+    <text x="635" y="34" font-size="12" fill="#245448">Analytics</text>
+    <path d="M32 60h672" stroke="#DCE3D8"/>
+    <text x="32" y="119" font-size="30" font-weight="650" letter-spacing="-.7">Your focus in review.</text>
+    <text x="32" y="144" font-size="14" fill="#53625A">Minutes spent in focus sessions this week.</text>
+    <rect x="32" y="168" width="672" height="217" rx="18" fill="#FCFDF8" stroke="#DCE3D8"/>
+    <text x="52" y="195" font-size="12" fill="#53625A">Week total</text>
+    <text x="52" y="225" font-size="24" font-weight="650">230 min</text>
+    <text x="684" y="224" text-anchor="end" font-size="14" fill="#53625A">Thu · 65 min</text>
+    <path d="M52 242h632" stroke="#DCE3D8"/>
+    <g fill="#E3EFE6">
+      <rect x="73" y="296" width="48" height="48" rx="6"/>
+      <rect x="163" y="274" width="48" height="70" rx="6"/>
+      <rect x="253" y="316" width="48" height="28" rx="6"/>
+      <rect x="344" y="252" width="48" height="92" rx="6" fill="#245448"/>
+      <rect x="435" y="280" width="48" height="64" rx="6"/>
+      <rect x="525" y="323" width="48" height="21" rx="6"/>
+      <rect x="615" y="340" width="48" height="4" rx="2"/>
+    </g>
+    <g font-size="12" fill="#53625A" text-anchor="middle">
+      <text x="97" y="367">Mon</text><text x="187" y="367">Tue</text><text x="277" y="367">Wed</text>
+      <text x="368" y="367" fill="#245448">Thu</text><text x="459" y="367">Fri</text>
+      <text x="549" y="367">Sat</text><text x="639" y="367">Sun</text>
+    </g>
+  </g>
+</svg>

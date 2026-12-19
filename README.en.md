@@ -2,19 +2,19 @@
 
 [简体中文](./README.md)
 
-Craft Lab is a local-first workbench for tearing down desktop and web products and for diagnosing visual and interaction changes in your own projects. Studies live as files. People and AI agents share one CLI to read context, leave annotations, and write resolutions back.
+Craft Lab is a local-first **design context and research workbench for the agent era**. It complements Figma, pen.dev, and Origami Studio. Tear down interfaces and align on a direction before prototyping, hand references and annotations to agents or design tools, then extract reusable patterns and diagnose the shipped interface.
 
-The workbench and the study data are separate repositories. The workbench builds on its own. Study data stays in a private repository beside it and is not committed with the workbench.
+The workbench builds on its own and ships with a generic Starter Showcase. You can keep your own studies in a separate private repository. [Craft Lab website](https://craftlab.conteman.com)
 
 ## Capabilities
 
-- **Gallery.** Filter studies by teardown vs. upgrade and by status, and see how many annotations are still pending.
-- **Five stage modes.** Interact (`1`), Spec (`2`), Annotate (`3`), Compare (`4`), and Bench (`5`). `D` opens callout notes and the design system, `F` fits the canvas, and `⌘+` / `⌘-` / `⌘0` zoom.
-- **Same-origin preview.** The dev server mounts a running app or a local static page at `/_live/` and `/_local/`, so annotations can hit DOM inside the iframe.
-- **Files as the protocol.** `manifest.json`, `callouts.json`, `annotations.json`, and `tokens.json` are the study record. The dev server writes UI edits back with an atomic replace.
-- **Design-system drawer.** Fonts, colors, type, radii, spacing, and principles in `tokens.json` render as a sheet you can copy from.
+- **Gallery and Quick Guide.** Filter by study kind, status, or pending annotations. Press `/` to search and `?` for shortcuts and copyable agent CLI commands.
+- **One infinite, multi-page canvas.** Arrange live artboards, reference images, notes, and groups. Overlay references with adjustable opacity or difference blending. PNG, JPEG, and WebP imports can be optimized to WebP, and the dev server deduplicates images by content.
+- **Three annotation anchors.** Pin to specimen DOM, reference image pixels, or free canvas coordinates. The inbox can locate annotations across pages. Same-origin previews at `/_live/` and `/_local/` also support DOM pins inside iframes.
+- **Design System drawer.** Press `D` to see fonts, colors, type, radii, spacing, and design principles from `tokens.json`.
+- **File-first documents.** The dev server writes canvas and annotation edits back to study files. Use Save Canvas Document and Open / Restore Canvas Document in the Environment menu to carry `canvas.json` between setups.
 
-The static build does not include the dev-server write API or the same-origin proxies. Annotations, status changes, screenshot compare, and live preview need `pnpm dev`.
+The static build displays bundled specimens, reference images, and annotations and supports local canvas interaction. Study imports, writeback to the studies directory, and same-origin live proxies run under `pnpm dev`.
 
 ## Two repositories
 
@@ -45,7 +45,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open `http://127.0.0.1:4330`. The gallery is empty until a studies directory is available. Check the private studies repo out at `../craft-lab-studies`, or set `CRAFT_LAB_STUDIES_DIR`, then reload.
+Open `http://127.0.0.1:4330` and choose **Load Starter Showcase** to explore the bundled example or **Create New Study** to start your own. You can also import the starter with `pnpm study:init-demo`.
 
 ```bash
 # Example: use only ./studies inside this repository
@@ -63,6 +63,7 @@ Run these from the workbench root. Commands that accept `--json` print JSON for 
 | `pnpm study:context` | List studies, kind, status, and pending annotation counts |
 | `pnpm study:context <slug> [--json]` | Export that study's manifest, callouts, annotations, design system, and screenshot paths, and expand studies named in `references` |
 | `pnpm study:inbox [--json]` | List every `pending` annotation |
+| `pnpm study:init-demo [--force]` | Import the bundled starter. An existing copy is skipped unless `--force` replaces it with the bundled version |
 | `pnpm study:new <slug> ["title"] [--kind=study\|upgrade] [--repo=../app] [--live-url=http://127.0.0.1:5173] [--ref=rex]` | Create the study directory and starter files. `slug` must match `/^[a-z0-9][a-z0-9-]*$/` |
 | `pnpm study:resolve <slug> <annotationId> "<resolution>"` | Mark that annotation `resolved` and store the resolution text |
 | `pnpm study:audit [--json] [--prune-unused]` | Report study and screenshot sizes, large files, external design attachments, and unreferenced shots. Read-only unless `--prune-unused` is set |
@@ -78,6 +79,7 @@ Set `VITE_ASSET_BASE_URL=https://assets.example.com` at build time to serve canv
 src/                  Workbench UI and the message catalog (src/lib/i18n.tsx)
 scripts/              study:* CLI and studies-directory resolution
 docs/                 Architecture, study spec, and design-system contract
+examples/             Bundled Starter Showcase
 studies/              Last-resort studies directory
 ```
 
@@ -91,10 +93,10 @@ Per-study files, fields, and required values are in [docs/study-spec.md](./docs/
 - [Contributing](./CONTRIBUTING.md): local development and commit conventions
 - [Changelog](./CHANGELOG.md)
 
-UI copy lives in `src/lib/i18n.tsx`. The default locale is `zh-CN`. The choice is stored in `localStorage` under `craft-lab-locale`.
+The first visit uses Simplified Chinese or English based on the browser language. A manual choice is saved in `localStorage` under `craft-lab-locale`.
 
 The documents linked above are written in Chinese.
 
 ## License
 
-The repository is private and has no `LICENSE` file. Do not redistribute the workbench or the study data unless a separate grant says you can.
+The workbench and bundled example are available under the [MIT License](./LICENSE). Separately maintained study data follows its own license terms.

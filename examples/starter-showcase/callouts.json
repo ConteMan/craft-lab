@@ -1,0 +1,42 @@
+[
+  {
+    "id": "orient-the-session",
+    "layer": "hierarchy",
+    "layerLabel": "Hierarchy",
+    "views": ["today"],
+    "selector": "[data-callout=\"today-heading\"]",
+    "title": "Orient the session",
+    "note": "A single sentence frames the next action before users choose a task or start the clock.",
+    "placement": "top"
+  },
+  {
+    "id": "stable-countdown",
+    "layer": "interaction",
+    "layerLabel": "Interaction",
+    "views": ["today"],
+    "selector": "[data-callout=\"focus-timer\"]",
+    "title": "Keep the countdown stable",
+    "note": "Monospaced, tabular digits hold their width while the start, pause, and reset controls stay in place.",
+    "placement": "left"
+  },
+  {
+    "id": "responsive-focus-list",
+    "layer": "layout",
+    "layerLabel": "Layout",
+    "views": ["today"],
+    "selector": "[data-callout=\"focus-list\"]",
+    "title": "Reflow the checklist",
+    "note": "The checklist sits beside the timer on desktop and below it on mobile. Its completion count stays in the same place in both layouts.",
+    "placement": "bottom"
+  },
+  {
+    "id": "read-the-week",
+    "layer": "interaction",
+    "layerLabel": "Interaction",
+    "views": ["analytics"],
+    "selector": "[data-callout=\"analytics-chart\"]",
+    "title": "Pair bar height with exact values",
+    "note": "Selecting a day exposes its minutes beside the weekly total. Every bar is a labeled keyboard target, including days with zero minutes.",
+    "placement": "bottom"
+  }
+]
