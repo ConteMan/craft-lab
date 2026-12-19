@@ -41,7 +41,7 @@ craft-lab                              craft-lab-studies
 
 ## 快速开始
 
-需要 Node.js 22 或更高版本。npm 正式发布后，即可从自己的项目目录运行：
+需要 Node.js 22 或更高版本。直接从 [npm](https://www.npmjs.com/package/craft-lab) 安装并在任意项目目录运行：
 
 ```bash
 npm install -g craft-lab
@@ -49,7 +49,7 @@ craft-lab init-demo
 craft-lab
 ```
 
-也可直接使用 `npx craft-lab@latest` 启动。macOS Homebrew 与 Windows Scoop 的安装及发布流程见 [packaging/README.md](./packaging/README.md)，渠道清单将在 npm 发布后更新。
+也可免全局安装直接运行 `npx craft-lab`。macOS Homebrew 与 Windows Scoop 打包清单见 [packaging/README.md](./packaging/README.md)。
 
 从源码运行时，需要 `package.json` 里 `packageManager` 指定的 pnpm：
 
@@ -74,7 +74,8 @@ CRAFT_LAB_STUDIES_DIR=./studies pnpm dev
 
 - `pnpm site:dev`：在 `http://127.0.0.1:4331` 开发官网。
 - `pnpm site:build`：将官网、更新日志和中英双语静态演示构建到 `website/dist/`。
-- `pnpm site:preview`：在 `http://127.0.0.1:4331` 预览完整产物。可将 `website/dist/` 部署到 Cloudflare Pages 或使用 `website/wrangler.jsonc` 配置 Workers Static Assets。
+- `pnpm site:preview`：在 `http://127.0.0.1:4331` 预览完整产物。
+- `pnpm site:deploy`：构建并通过 `cloudflare.config.ts` 一键部署 `website/dist/` 至 Cloudflare Workers Static Assets。
 
 ## CLI
 

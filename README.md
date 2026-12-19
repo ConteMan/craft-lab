@@ -41,7 +41,7 @@ Loading, proxy, and API behavior are specified in [docs/architecture.md](./docs/
 
 ## Quick start
 
-Use Node.js 22 or later. Once the npm package is published, run these commands from your own project directory:
+Requires Node.js 22 or later. Install from [npm](https://www.npmjs.com/package/craft-lab) and run from any project directory:
 
 ```bash
 npm install -g craft-lab
@@ -49,7 +49,7 @@ craft-lab init-demo
 craft-lab
 ```
 
-You can also launch with `npx craft-lab@latest`. See [packaging/README.md](./packaging/README.md) for Homebrew on macOS, Scoop on Windows, and the release checklist. The distribution manifests will be updated after npm publication.
+Or launch directly without installing globally via `npx craft-lab`. See [packaging/README.md](./packaging/README.md) for Homebrew on macOS and Scoop on Windows.
 
 For source development, use the pnpm version named by `packageManager` in `package.json`.
 
@@ -74,7 +74,8 @@ The [Craft Lab website](https://craftlab.conteman.com) hosts the [Live Demo](htt
 
 - `pnpm site:dev`: develop the website at `http://127.0.0.1:4331`.
 - `pnpm site:build` builds the website, changelog, and bilingual static demo into `website/dist/`.
-- `pnpm site:preview`: preview the complete output at `http://127.0.0.1:4331`. Deploy `website/dist/` to Cloudflare Pages or use `website/wrangler.jsonc` for Workers Static Assets.
+- `pnpm site:preview`: preview the complete output at `http://127.0.0.1:4331`.
+- `pnpm site:deploy`: build and deploy `website/dist/` to Cloudflare Workers Static Assets using `cloudflare.config.ts`.
 
 ## CLI
 

@@ -6,7 +6,7 @@
   "homepage": "https://craftlab.conteman.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ConteMan/craft-lab.git"
+    "url": "git+https://github.com/ConteMan/craft-lab.git"
   },
   "bugs": {
     "url": "https://github.com/ConteMan/craft-lab/issues"
@@ -22,9 +22,22 @@
   ],
   "packageManager": "pnpm@11.23.0",
   "type": "module",
-  "bin": { "craft-lab": "./bin/craft-lab.mjs" },
-  "engines": { "node": ">=22.0.0" },
-  "files": ["bin", "scripts", "src", "public", "examples", "index.html", "vite.config.ts", "tsconfig.json"],
+  "bin": {
+    "craft-lab": "bin/craft-lab.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "files": [
+    "bin",
+    "scripts",
+    "src",
+    "public",
+    "examples",
+    "index.html",
+    "vite.config.ts",
+    "tsconfig.json"
+  ],
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4330",
     "build": "tsc -b && vite build",
