@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-19
+
+### Added
+- **Canvas undo and redo / 画布撤销与反撤销**：Restore up to 50 canvas edits using the dock or keyboard shortcuts. A drag or resize is a single history step and camera movements stay independent. 通过工具栏或快捷键撤销与反撤销最近 50 次画布编辑，每次拖动或缩放节点仅记一步，保留当前视口。
+- **Guide nudging / 参考线微调**：Move the selected guide by 1 pixel with the arrow keys or 10 pixels with Shift. 选中参考线后用方向键移动 1px，按住 Shift 移动 10px，支持撤销与反撤销。
+
 ## [0.18.0] - 2026-12-19
 
 ### Added

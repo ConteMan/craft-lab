@@ -24,6 +24,7 @@ import {
   MousePointer2,
   Pencil,
   Plus,
+  Redo2,
   RotateCcw,
   Ruler,
   Scan,
@@ -31,6 +32,7 @@ import {
   Sliders,
   StickyNote,
   Sun,
+  Undo2,
   Upload,
   X,
 } from 'lucide-react';
@@ -53,6 +55,8 @@ import {
   loadLegacyLocalCanvas, loadLocalActivePage, loadLocalCameras, mergeCanvasDocumentWithCameras, parseCanvasDocument, resolveViewLiveUrl, saveLocalActivePage, saveLocalCameras, toCanvasDocument, zoomAtPoint,
   type ArtboardNode, type CanvasCamera, type CanvasDocument, type CanvasGroupNode, type CanvasGuide, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool, type StudyCanvasLayout,
 } from '../lib/canvasLayout';
+import { applyCanvasSnapshot, captureCanvasSnapshot, createCanvasHistory, pushCanvasHistory, redoCanvasHistory, undoCanvasHistory,
+  type CanvasHistory, type CanvasHistorySnapshot } from '../lib/canvasHistory';
 import { computeMoveSnap, computeResizeSnap, type Rect, type SnapLine } from '../lib/canvasSnap';
 import { ArtboardCard } from './ArtboardCard';
 import { CanvasAnnotationDraftPin, CanvasAnnotationPin, CanvasAnnotationPopover } from './CanvasAnnotationPopover';
@@ -91,14 +95,15 @@ const primaryControl = `${topControl} border border-(--cl-border) bg-(--cl-bg)/7
 const auxiliaryControl = `${topControl} size-7`;
 const menuHeading = 'px-2 pb-0.5 pt-1.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle)';
 const emptyAction = `${topControl} border border-(--cl-border) bg-(--cl-bg) px-2`;
-const textInput = 'input, textarea, select, [role="textbox"]';
+const textInput = 'input, textarea, select, [role="textbox"], [contenteditable]';
 const annotationBackgroundExclusions = '[data-artboard], [data-canvas-image], [data-canvas-note], [data-canvas-group], [data-annotation-ui], header, button, input, textarea';
 const annotationClickDistance = 5;
 const dockStorageKey = 'craft-lab:dock-position:v1';
 const rulersStorageKey = 'craft-lab:show-rulers:v1';
 
 type CanvasNodeKind = 'artboard' | 'note' | 'image' | 'group';
-type GuideDrag = { pointerId: number; guide: CanvasGuide; isNew: boolean; start: number; offset: number; moved: boolean };
+type GuideDrag = { pointerId: number; guide: CanvasGuide; isNew: boolean; start: number; offset: number; moved: boolean; beforeSnapshot: CanvasHistorySnapshot };
+type LayoutChange = (current: StudyCanvasLayout) => StudyCanvasLayout;
 type GuidePreview = { guide: CanvasGuide; x: number; y: number };
 
 function loadShowRulers() {
@@ -199,6 +204,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
 
   const [layout, setLayout] = useState(() => restoreCanvas(study,
     parseCanvasDocument(loadLocalCanvasDraft(manifest.slug), manifest) ?? study.initialCanvas));
+  const layoutRef = useRef(layout);
+  const [history, setHistory] = useState(createCanvasHistory);
+  const historyRef = useRef(history);
   const [canvasReady, setCanvasReady] = useState(false);
   const lastPages = useRef(layout.pages);
   const lastContent = useRef(JSON.stringify(toCanvasDocument(layout).pages));
@@ -233,9 +241,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const cameraUsed = useRef(Boolean(page.camera));
   const viewportRef = useRef<HTMLDivElement>(null);
   const gesturePointer = useRef<number | null>(null);
-  const nodeDrag = useRef<{ pointerId: number; x: number; y: number; delta?: { dx: number; dy: number };
+  const nodeDrag = useRef<{ pointerId: number; x: number; y: number; beforeSnapshot: CanvasHistorySnapshot; delta?: { dx: number; dy: number };
     move: (dx: number, dy: number, disabled: boolean) => void } | null>(null);
   const guideDrag = useRef<GuideDrag | null>(null);
+  const applyingDrag = useRef(false);
+  const deferredChanges = useRef<LayoutChange[]>([]);
   const panStart = useRef<{ pointerId: number; screenX: number; screenY: number; camera: CanvasCamera } | null>(null);
   const annotationPress = useRef<{ pointerId: number; x: number; y: number; screenX: number; screenY: number; image: HTMLImageElement | null; moved: boolean } | null>(null);
   const annotationPin = useRef<HTMLElement | null>(null);
@@ -269,15 +279,41 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   ), [manifest.tokens]);
   const [tokens, setTokens] = useState<Record<string, number>>(defaultTokens);
 
-  const updatePage = useCallback((change: (current: CanvasPage) => CanvasPage) => {
-    setLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === activePageId ? change(entry) : entry) }));
-  }, [activePageId]);
+  const replaceLayout = useCallback((next: StudyCanvasLayout) => {
+    layoutRef.current = next;
+    setLayout(next);
+  }, []);
+
+  const replaceHistory = useCallback((next: CanvasHistory) => {
+    if (next === historyRef.current) return;
+    historyRef.current = next;
+    setHistory(next);
+  }, []);
+
+  const recordHistory = useCallback((before: CanvasHistorySnapshot, after: CanvasHistorySnapshot) => {
+    replaceHistory(pushCanvasHistory(historyRef.current, before, after));
+  }, [replaceHistory]);
+
+  const updateLayout = useCallback((change: LayoutChange, record = true) => {
+    if (record && gesturePointer.current !== null) {
+      deferredChanges.current.push(change);
+      return;
+    }
+    const current = layoutRef.current;
+    const next = change(current);
+    if (record) recordHistory(captureCanvasSnapshot(current), captureCanvasSnapshot(next));
+    replaceLayout(next);
+  }, [recordHistory, replaceLayout]);
+
+  const updatePage = useCallback((change: (current: CanvasPage) => CanvasPage, record = !applyingDrag.current) => {
+    updateLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === activePageId ? change(entry) : entry) }), record);
+  }, [activePageId, updateLayout]);
 
   const updateCamera = useCallback((change: (current: CanvasCamera) => CanvasCamera) => {
     cameraUsed.current = true;
     followingBoard.current = null;
     followingImagePin.current = null;
-    updatePage((current) => ({ ...current, camera: change(current.camera ?? initialCamera) }));
+    updatePage((current) => ({ ...current, camera: change(current.camera ?? initialCamera) }), false);
   }, [updatePage]);
 
   const fitAll = useCallback(() => {
@@ -356,7 +392,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   function removeArtboard(id: string) {
     const index = artboards.findIndex((node) => node.id === id);
     const remaining = artboards.filter((node) => node.id !== id);
-    updatePage((current) => ({ ...current, artboards: remaining }));
+    updatePage((current) => ({ ...current, artboards: current.artboards.filter((node) => node.id !== id) }));
     setMeasuredHeights((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)));
     if (activeArtboard?.id === id) {
       const next = remaining[Math.min(index, remaining.length - 1)];
@@ -365,8 +401,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     }
   }
 
-  function switchPage(next: CanvasPage, changePages = (current: CanvasPage[]) => current) {
-    if (next.id === activePageId) return;
+  function resetPageInteraction(next: CanvasPage) {
     cameraUsed.current = Boolean(next.camera);
     followingBoard.current = null;
     followingImagePin.current = null;
@@ -394,12 +429,17 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setMeasuredHeights({});
     setMeasuredNoteHeights({});
     setMeasuredImageHeights({});
-    setLayout((current) => ({ ...current, activePageId: next.id, pages: changePages(current.pages) }));
+  }
+
+  function switchPage(next: CanvasPage, changePages = (current: CanvasPage[]) => current, record = false) {
+    if (next.id === activePageId || gesturePointer.current !== null) return;
+    resetPageInteraction(next);
+    updateLayout((current) => ({ ...current, activePageId: next.id, pages: changePages(current.pages) }), record);
   }
 
   function addPage(duplicate?: CanvasPage) {
     const next = createNextPage(pages, { duplicate, defaultNamePrefix: t('canvas.pagePrefix') });
-    switchPage(next, (current) => [...current, next]);
+    switchPage(next, (current) => [...current, next], true);
   }
 
   function removePage(id: string) {
@@ -407,10 +447,38 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     const remaining = pages.filter((entry) => entry.id !== id);
     if (id === activePageId) {
       switchPage(remaining[Math.min(pages.findIndex((entry) => entry.id === id), remaining.length - 1)],
-        (current) => current.filter((entry) => entry.id !== id));
+        (current) => current.filter((entry) => entry.id !== id), true);
     } else {
-      setLayout((current) => ({ ...current, pages: current.pages.filter((entry) => entry.id !== id) }));
+      updateLayout((current) => ({ ...current, pages: current.pages.filter((entry) => entry.id !== id) }));
     }
+  }
+
+  function restoreHistory(direction: 'undo' | 'redo') {
+    if (gesturePointer.current !== null) return;
+    const current = layoutRef.current;
+    const step = direction === 'undo' ? undoCanvasHistory : redoCanvasHistory;
+    const result = step(historyRef.current, captureCanvasSnapshot(current));
+    if (!result.snapshot) return;
+    const next = applyCanvasSnapshot(current, result.snapshot);
+    const targetPage = next.pages.find((entry) => entry.id === next.activePageId)!;
+    if (next.activePageId !== current.activePageId) {
+      resetPageInteraction(targetPage);
+    } else {
+      setSelectedGuideId((id) => targetPage.guides.some((guide) => guide.id === id) ? id : null);
+      setActiveArtboardId((id) => targetPage.artboards.some((node) => node.id === id) ? id : targetPage.artboards[0]?.id ?? null);
+      setActiveNode((selected) => selected &&
+        targetPage[`${selected.kind}s`].some((node) => node.id === selected.id) ? selected : null);
+      setFocusNoteId((id) => targetPage.notes.some((node) => node.id === id) ? id : null);
+      setSelectedAnnId(null);
+      setDraftAnchor(null);
+      setHoverCalloutId(null);
+    }
+    cameraUsed.current = Boolean(targetPage.camera);
+    followingBoard.current = null;
+    followingImagePin.current = null;
+    replaceHistory(result.history);
+    pendingDocument.current = toCanvasDocument(next);
+    replaceLayout(next);
   }
 
   function updateNote(id: string, patch: Partial<CanvasNoteNode>) {
@@ -571,6 +639,13 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (gesturePointer.current !== pointerId) return;
     gesturePointer.current = null;
     setBoardGesture(false);
+    const changes = deferredChanges.current.splice(0);
+    for (const change of changes) updateLayout(change);
+  }
+
+  function finishHistoryGesture(drag: { pointerId: number; beforeSnapshot: CanvasHistorySnapshot }) {
+    recordHistory(drag.beforeSnapshot, captureCanvasSnapshot(layoutRef.current));
+    endBoardGesture(drag.pointerId);
   }
 
   function startNodeDrag(kind: CanvasNodeKind, id: string, movingGroup?: CanvasGroupNode): StartCanvasDrag {
@@ -591,13 +666,22 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           node.x + node.width > movingGroup.x + movingGroup.width || node.y + node.height > movingGroup.y + movingGroup.height;
       }));
       const { zoom } = camera;
+      const apply = (first: number, second: number) => {
+        applyingDrag.current = true;
+        try {
+          drag.apply(first, second);
+        } finally {
+          applyingDrag.current = false;
+        }
+      };
       nodeDrag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+        beforeSnapshot: captureCanvasSnapshot(layoutRef.current),
         move: (screenDx, screenDy, disabled) => {
           const dx = screenDx / zoom;
           const dy = screenDy / zoom;
           if (drag.kind === 'move') {
             const result = computeMoveSnap({ ...rect, x: rect.x + dx, y: rect.y + dy }, targets, guides, zoom, disabled);
-            drag.apply(result.x, result.y);
+            apply(result.x, result.y);
             setSnapLines(result.lines);
             return;
           }
@@ -612,7 +696,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           const snappedWidth = aspectRatio && useBottomSnap ? snapped.height / aspectRatio : snapped.width;
           const nextWidth = right ? right(snappedWidth) : width;
           const nextHeight = aspectRatio ? nextWidth * aspectRatio : bottom ? bottom(snapped.height) : height;
-          drag.apply(nextWidth, nextHeight);
+          apply(nextWidth, nextHeight);
           setSnapLines(snapped.lines.filter((line) => line.axis === 'x'
             ? Math.abs(rect.x + nextWidth - line.position) <= 0.5
             : Math.abs(rect.y + nextHeight - line.position) <= (aspectRatio ?? 1) / 2));
@@ -632,11 +716,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function endNodeDrag(event: React.PointerEvent) {
-    if (nodeDrag.current?.pointerId !== event.pointerId) return;
+    const drag = nodeDrag.current;
+    if (drag?.pointerId !== event.pointerId) return;
     if (event.type === 'pointerup') moveNodeDrag(event);
     nodeDrag.current = null;
     setSnapLines([]);
-    endBoardGesture(event.pointerId);
+    finishHistoryGesture(drag);
   }
 
   function startGroupMove(event: Parameters<StartCanvasDrag>[0], group: CanvasGroupNode) {
@@ -676,7 +761,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     const guide = existing ?? createCanvasGuide(guides, axis, Math.round(pointerWorld));
     setSelectedGuideId(existing?.id ?? null);
     guideDrag.current = { pointerId: event.pointerId, guide, isNew: !existing, start,
-      offset: existing ? guide.position - pointerWorld : 0, moved: false };
+      offset: existing ? guide.position - pointerWorld : 0, moved: false,
+      beforeSnapshot: captureCanvasSnapshot(layoutRef.current) };
   }
 
   function previewGuide(drag: GuideDrag, point: { x: number; y: number }): GuidePreview {
@@ -693,8 +779,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (drag.moved) setGuidePreview(previewGuide(drag, point));
   }
 
-  function removeGuide(id: string) {
-    updatePage((current) => ({ ...current, guides: current.guides.filter((guide) => guide.id !== id) }));
+  function removeGuide(id: string, record = true) {
+    updatePage((current) => ({ ...current, guides: current.guides.filter((guide) => guide.id !== id) }), record);
     setSelectedGuideId(null);
   }
 
@@ -703,20 +789,23 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (drag?.pointerId !== event.pointerId) return;
     guideDrag.current = null;
     setGuidePreview(null);
-    endBoardGesture(event.pointerId);
-    if (event.type !== 'pointerup') return;
-    const point = guidePointer(event);
-    const { axis, id } = drag.guide;
-    if (!drag.moved && Math.abs(point[axis] - drag.start) < 2) return;
-    if (point.x < 0 || point.y < 0 || point.x >= viewportWidth || point.y >= viewportHeight) return;
-    const inset = showRulers ? RULER_SIZE : 0;
-    const cross = axis === 'x' ? 'y' : 'x';
-    if (point[axis] < inset && point[cross] >= inset && !drag.isNew) removeGuide(id);
-    if (point.x < inset || point.y < inset) return;
-    const { guide } = previewGuide(drag, point);
-    updatePage((current) => ({ ...current, guides: drag.isNew ? [...current.guides, guide]
-      : current.guides.map((entry) => entry.id === id ? guide : entry) }));
-    setSelectedGuideId(id);
+    try {
+      if (event.type !== 'pointerup') return;
+      const point = guidePointer(event);
+      const { axis, id } = drag.guide;
+      if (!drag.moved && Math.abs(point[axis] - drag.start) < 2) return;
+      if (point.x < 0 || point.y < 0 || point.x >= viewportWidth || point.y >= viewportHeight) return;
+      const inset = showRulers ? RULER_SIZE : 0;
+      const cross = axis === 'x' ? 'y' : 'x';
+      if (point[axis] < inset && point[cross] >= inset && !drag.isNew) removeGuide(id, false);
+      if (point.x < inset || point.y < inset) return;
+      const { guide } = previewGuide(drag, point);
+      updatePage((current) => ({ ...current, guides: drag.isNew ? [...current.guides, guide]
+        : current.guides.map((entry) => entry.id === id ? guide : entry) }), false);
+      setSelectedGuideId(id);
+    } finally {
+      finishHistoryGesture(drag);
+    }
   }
 
   function toggleRulers() {
@@ -786,7 +875,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         : centerCameraOnWorldPoint(current.camera ?? initialCamera, activeArtboard.x + activeArtboard.width / 2,
           activeArtboard.y + activeHeight / 2, viewportWidth, viewportHeight);
       return { ...current, camera: next };
-    });
+    }, false);
   }, [activeArtboard, activeHeight, viewportWidth, viewportHeight, updatePage]);
 
   useLayoutEffect(() => {
@@ -853,7 +942,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (cameraUsed.current || !viewportWidth || !viewportHeight) return;
     const next = emptyPage ? initialCamera : computeFitCamera({ minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY },
       viewportWidth, viewportHeight);
-    updatePage((current) => ({ ...current, camera: next }));
+    updatePage((current) => ({ ...current, camera: next }), false);
   }, [canvasReady, emptyPage, minX, minY, maxX, maxY, viewportWidth, viewportHeight, updatePage]);
 
   const flushCanvas = useCallback(() => {
@@ -889,11 +978,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       const active = next.pages.find((entry) => entry.id === next.activePageId)!;
       cameraUsed.current = Boolean(active.camera);
       setActiveArtboardId(active.artboards[0]?.id ?? null);
-      setLayout(next);
+      replaceHistory(createCanvasHistory());
+      replaceLayout(next);
       setCanvasReady(true);
     });
     return () => { mounted = false; };
-  }, [study]);
+  }, [study, replaceHistory, replaceLayout]);
 
   useLayoutEffect(() => {
     if (!canvasReady) return;
@@ -1010,6 +1100,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (!canvasReady) return;
     const key = event.key.toLowerCase();
     const zoomKey = key === '0' || key === '+' || key === '=' || key === '-';
+    if ((event.metaKey || event.ctrlKey) && (key === 'z' || (event.ctrlKey && key === 'y'))) {
+      if (target?.closest?.(textInput) || (target as HTMLElement | null)?.isContentEditable) return;
+      event.preventDefault();
+      restoreHistory(event.shiftKey || key === 'y' ? 'redo' : 'undo');
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && !zoomKey) return;
     if (event.key === 'Escape') {
       if (target?.closest?.('[data-canvas-note] input, [data-canvas-note] textarea, [data-canvas-group] input')) {
@@ -1020,6 +1116,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       return;
     }
     if (target?.closest?.(textInput) || (target as HTMLElement | null)?.isContentEditable) return;
+    if (gesturePointer.current !== null) return;
     if (key === 'r' && event.shiftKey && !event.repeat) {
       toggleRulers();
       event.preventDefault();
@@ -1035,6 +1132,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (selectedGuideId && !guideDrag.current && (key === 'delete' || key === 'backspace')) {
       removeGuide(selectedGuideId);
       event.preventDefault();
+      return;
+    }
+    const selectedGuide = guides.find((guide) => guide.id === selectedGuideId);
+    const direction = selectedGuide?.axis === 'x' ? ['arrowleft', 'arrowright'] : ['arrowup', 'arrowdown'];
+    if (selectedGuide && direction.includes(key)) {
+      event.preventDefault();
+      const delta = (key === direction[0] ? -1 : 1) * (event.shiftKey ? 10 : 1);
+      updatePage((current) => ({ ...current, guides: current.guides.map((guide) => guide.id === selectedGuide.id
+        ? { ...guide, position: guide.position + delta } : guide) }));
       return;
     }
     if (event.code === 'Space') {
@@ -1392,20 +1498,26 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       const restored = mergeCanvasDocumentWithCameras(document, {});
       const doc = toCanvasDocument(restored);
       const targetPage = restored.pages.find((entry) => entry.id === restored.activePageId) ?? restored.pages[0];
+      const drag = nodeDrag.current ?? guideDrag.current;
+      if (drag) {
+        nodeDrag.current = null;
+        guideDrag.current = null;
+        setSnapLines([]);
+        setGuidePreview(null);
+        finishHistoryGesture(drag);
+      }
+      if (targetPage.id !== layoutRef.current.activePageId) resetPageInteraction(targetPage);
       cameraUsed.current = false;
       followingBoard.current = null;
-      lastPages.current = restored.pages;
-      lastContent.current = JSON.stringify(doc.pages);
-      setLayout(restored);
+      followingImagePin.current = null;
+      updateLayout(() => restored);
+      pendingDocument.current = doc;
       setActiveArtboardId(targetPage.artboards[0]?.id ?? null);
       setActiveNode(null);
       setFocusNoteId(null);
       setSelectedAnnId(null);
       setSelectedGuideId(null);
-      saveLocalActivePage(manifest.slug, restored.activePageId);
-      const saved = await defaultStudyStorage.saveCanvas(manifest.slug, doc);
-      if (saved) clearLocalCanvasDraft(manifest.slug, doc);
-      else saveLocalCanvasDraft(manifest.slug, doc);
+      setDraftAnchor(null);
       showCanvasNotice('info', t('canvas.documentLoaded', { count: doc.pages.length }));
     } catch {
       showCanvasNotice('error', t('canvas.documentInvalid'));
@@ -1770,7 +1882,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           className={`absolute z-20 flex items-center gap-2 ${showRulers ? 'left-8 top-8 max-w-[calc(100%-2.75rem)]' : 'left-3 top-3 max-w-[calc(100%-1.5rem)]'}`}>
           <CanvasPageSwitcher pages={pages} activePageId={activePageId} onAdd={addPage} onRemove={removePage}
             onSelect={(id) => { const next = pages.find((entry) => entry.id === id); if (next) switchPage(next); }}
-            onRename={(id, name) => setLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === id ? { ...entry, name } : entry) }))} />
+            onRename={(id, name) => updateLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === id ? { ...entry, name } : entry) }))} />
           {activeArtboard && mode === 'spec' && calloutLayers.length > 0 && (
             <CanvasPopover panelClassName="w-52" tooltip={{ label: t('stage.layerFilter') }} trigger={
               <button type="button" aria-label={t('stage.layerFilterCurrent', { layer: currentLayer.label, count: currentLayer.count })}
@@ -1866,6 +1978,17 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           </button></CanvasTooltip>
           <CanvasTooltip label={t('stage.zoomFitHint')} shortcut="F" side="top"><button type="button" className={toolControl} onClick={fitAll} aria-label={t('stage.zoomFitTitle')}>
             <Maximize aria-hidden="true" className="size-3.5" />
+          </button></CanvasTooltip>
+          <span aria-hidden="true" className="h-3 w-px bg-(--cl-border-strong)" />
+          <CanvasTooltip label={t('canvas.undo')} shortcut="⌘Z" side="top"><button type="button" data-canvas-undo="true"
+            className={`${toolControl} disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent`}
+            disabled={!history.past.length || boardGesture} onClick={() => restoreHistory('undo')} aria-label={t('canvas.undo')} aria-keyshortcuts="Meta+Z Control+Z">
+            <Undo2 aria-hidden="true" className="size-3.5" />
+          </button></CanvasTooltip>
+          <CanvasTooltip label={t('canvas.redo')} shortcut="⌘⇧Z" side="top"><button type="button" data-canvas-redo="true"
+            className={`${toolControl} disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent`}
+            disabled={!history.future.length || boardGesture} onClick={() => restoreHistory('redo')} aria-label={t('canvas.redo')} aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z Control+Y">
+            <Redo2 aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
         </div>
         {draggingImages && <div data-canvas-image-drop className="pointer-events-none absolute inset-2 z-30 grid place-items-center rounded-(--cl-radius-panel) border-2 border-dashed border-(--cl-accent) bg-(--cl-accent-soft)/30">

@@ -15,6 +15,9 @@ const shortcuts = [
   ['guide.designSystem', 'D'],
   ['guide.zoom', '⌘ / Ctrl', '+', '−', '0'],
   ['guide.rulers', 'Shift + R'],
+  ['canvas.undo', '⌘Z', 'Ctrl+Z'],
+  ['canvas.redo', '⌘⇧Z', 'Ctrl+Shift+Z', 'Ctrl+Y'],
+  ['guide.nudgeGuide', '↑↓←→'],
   ['guide.disableSnap', 'Alt'],
   ['guide.search', '/'],
   ['guide.toggle', '?'],
@@ -104,7 +107,7 @@ export function QuickGuideModal({ onClose }: { onClose: () => void }) {
             <dl className="divide-y divide-(--cl-border)">
               {shortcuts.map(([label, ...keys]) => <div key={label} className="flex min-h-8 items-center justify-between gap-2 py-1">
                 <dt className="text-(color:--cl-text-subtle)">{t(label)}</dt>
-                <dd className="flex shrink-0 items-center gap-1">
+                <dd className="flex max-w-[62%] flex-wrap items-center justify-end gap-1">
                   {keys.map((key) => <kbd key={key} className="min-w-5 rounded border border-(--cl-border-strong) bg-(--cl-bg) px-1 py-0.5 text-center font-mono text-[10px] leading-tight">{key}</kbd>)}
                 </dd>
               </div>)}
@@ -116,10 +119,10 @@ export function QuickGuideModal({ onClose }: { onClose: () => void }) {
             <ul className="space-y-1.5">
               {commands.map((command) => <li key={command} className="flex min-w-0 items-center justify-between gap-1 rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg) py-0.5 pr-0.5 pl-2.5">
                 <code className="whitespace-nowrap font-mono text-(length:--cl-font-caption)">{command}</code>
-                <button type="button" aria-label={t('guide.copy', { command })} className={`${iconControl} size-7`}
+                <CanvasTooltip label={t('guide.copy', { command })}><button type="button" aria-label={t('guide.copy', { command })} className={`${iconControl} size-7`}
                   onClick={(event) => void copy(command, event.currentTarget.previousElementSibling)}>
                   {copyResult?.command === command && copyResult.success ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                </button>
+                </button></CanvasTooltip>
               </li>)}
             </ul>
             <p className="sr-only" role="status">{copyResult && (copyResult.success ? t('guide.copied', { command: copyResult.command }) : t('guide.copyFailed'))}</p>

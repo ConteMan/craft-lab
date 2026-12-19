@@ -13,6 +13,16 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.19.0', date: '2026-12-19',
+    summary: { en: 'Undo canvas edits and adjust guides precisely.', 'zh-CN': '撤销画布编辑，精确微调参考线。' },
+    changes: {
+      added: [
+        { en: 'Undo and redo up to 50 canvas edits from the dock or keyboard. Each drag or resize is one history step, and the current camera is preserved.', 'zh-CN': '通过工具栏或快捷键撤销与反撤销最近 50 次画布编辑，每次拖动或缩放节点仅记一步，并保留当前视口。' },
+        { en: 'Nudge a selected guide by 1px with the arrow keys or 10px with Shift, with undo and redo support.', 'zh-CN': '选中参考线后用方向键移动 1px，按住 Shift 移动 10px，支持撤销与反撤销。' },
+      ],
+    },
+  },
+  {
     version: '0.18.0', date: '2026-12-19',
     summary: { en: 'Align canvas objects with smart snapping and page guides.', 'zh-CN': '使用智能吸附与页面参考线对齐画布节点。' },
     changes: {
