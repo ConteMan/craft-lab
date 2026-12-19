@@ -206,7 +206,7 @@ export function CanvasPopover({
         <div ref={panelRef} id={id} role="dialog" aria-labelledby={`${id}-trigger`} tabIndex={-1}
           data-floating-ui="true" onKeyDown={moveFocus}
           className={`fixed z-50 max-w-[calc(100vw-1rem)] cursor-default overscroll-contain rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-1 text-(color:--cl-text) shadow-(--cl-shadow-float) outline-none ${panelClassName}`}>
-          <div ref={contentRef} className="flow-root">
+          <div ref={contentRef} className="flex flex-col gap-0.5">
             {typeof children === 'function' ? children(() => dismiss(true)) : children}
           </div>
         </div>, portalHost,

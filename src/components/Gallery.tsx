@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpRight,
+  ArrowRight,
+  Bookmark,
   Check,
   ChevronDown,
+  Layers,
   LayoutGrid,
   List,
   MessageSquare,
@@ -12,7 +14,6 @@ import {
   Plus,
   Search,
   Sun,
-  Terminal,
   X,
 } from 'lucide-react';
 import type { LoadedStudy, StudyKind } from '../types';
@@ -200,6 +201,10 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                 {version}
               </span>
             </CanvasTooltip>
+            <span aria-hidden="true" className="hidden h-3.5 w-px bg-(--cl-border) md:inline-block" />
+            <span className="hidden truncate text-(length:--cl-font-body) text-(color:--cl-text-subtle) md:inline">
+              {t('gallery.subtitle')}
+            </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -214,19 +219,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-b border-(--cl-border) pb-5">
-          <h1 className="text-(length:--cl-font-display) font-semibold tracking-tight">{t('gallery.subtitle')}</h1>
-          <div className="flex flex-wrap items-center gap-2">
-            {canLoadDemo && !firstRun && <button type="button" className={secondaryClass} disabled={loadingStarter} onClick={() => void loadStarter()}>
-              {t(loadingStarter ? 'gallery.importingStarter' : 'gallery.loadDemo')}
-            </button>}
-            <button type="button" onClick={() => setModal('create')} className={primaryClass}>
-              <Plus size={15} aria-hidden="true" />
-              {t('gallery.newStudy')}
-            </button>
-          </div>
-        </div>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
         {notice && (
           <p role="status" className="mb-4 flex items-center gap-2 text-(length:--cl-font-body) font-medium text-(color:--cl-success-text)">
             <Check size={15} aria-hidden="true" />
@@ -287,6 +280,13 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                   </CanvasTooltip>
                 )}
               </div>
+              {canLoadDemo && <button type="button" className={secondaryClass} disabled={loadingStarter} onClick={() => void loadStarter()}>
+                {t(loadingStarter ? 'gallery.importingStarter' : 'gallery.loadDemo')}
+              </button>}
+              <button type="button" onClick={() => setModal('create')} className={primaryClass}>
+                <Plus size={15} aria-hidden="true" />
+                {t('gallery.newStudy')}
+              </button>
             </div>
           </div>
 
@@ -410,14 +410,14 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                   key={manifest.slug}
                   className={`group/card relative min-w-0 border border-(--cl-border) bg-(--cl-surface-solid) transition-colors hover:border-(--cl-border-strong) ${list ? 'grid gap-1.5 rounded-(--cl-radius-window) py-2 pr-12 pl-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4' : 'flex flex-col justify-between rounded-(--cl-radius-panel) p-5 shadow-(--cl-shadow-small)'}`}
                 >
-                  <CanvasTooltip label={t('studyModal.edit')}>
+                  {list && <CanvasTooltip label={t('studyModal.edit')}>
                     <button type="button" onClick={() => setModal(study)} aria-label={t('studyModal.edit')}
-                      className={`absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 pointer-coarse:opacity-100 ${utilityClass}`}>
+                      className={`absolute top-1/2 right-2 z-10 -translate-y-1/2 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 pointer-coarse:opacity-100 ${utilityClass}`}>
                       <Pencil size={15} aria-hidden="true" />
                     </button>
-                  </CanvasTooltip>
+                  </CanvasTooltip>}
                   <div className={list ? 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1' : 'min-w-0'}>
-                    <div className={`flex flex-wrap items-center gap-2 ${list ? 'order-2' : 'mb-3 justify-between pr-7'}`}>
+                    <div className={`flex items-center gap-2 ${list ? 'order-2 flex-wrap' : 'mb-3 justify-between'}`}>
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         {status.label && (
                           <span className="inline-flex max-w-full items-center gap-1.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle)">
@@ -431,17 +431,25 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                           </span>
                         )}
                       </div>
-                      <span className="max-w-full truncate rounded-full border border-(--cl-border) px-2 py-0.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-                        {kind === 'upgrade' ? t('gallery.upgradeBadge') : manifest.category || t('studyModal.study')}
-                      </span>
+                      <div className="relative flex h-6 shrink-0 items-center justify-end">
+                        <span className={`max-w-full truncate rounded-full border border-(--cl-border) px-2 py-0.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle) ${list ? '' : 'transition-opacity group-hover/card:opacity-0 group-focus-within/card:opacity-0 pointer-coarse:hidden'}`}>
+                          {kind === 'upgrade' ? t('gallery.upgradeBadge') : t('studyModal.study')}
+                        </span>
+                        {!list && <CanvasTooltip label={t('studyModal.edit')}>
+                          <button type="button" onClick={() => setModal(study)} aria-label={t('studyModal.edit')}
+                            className={`absolute right-0 z-10 grid size-6 place-items-center rounded-(--cl-radius-control) text-(color:--cl-text-subtle) opacity-0 transition-all hover:bg-(--cl-hover) hover:text-(color:--cl-text) group-hover/card:opacity-100 group-focus-within/card:opacity-100 pointer-coarse:static pointer-coarse:opacity-100 ${focusClass}`}>
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>
+                        </CanvasTooltip>}
+                      </div>
                     </div>
 
                     <h2 className={`min-w-0 font-semibold tracking-tight text-(color:--cl-text) ${list ? 'text-(length:--cl-font-title)' : 'text-(length:--cl-font-display)'}`}>
-                      <button type="button" onClick={() => onOpenStudy(manifest.slug)} className="flex max-w-full items-start gap-2 text-left transition-colors after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] hover:text-(color:--cl-accent-text) focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-(--cl-accent)">
+                      <button type="button" onClick={() => onOpenStudy(manifest.slug)} className="inline-flex max-w-full items-center gap-1.5 text-left transition-colors after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] hover:text-(color:--cl-accent-text) focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-(--cl-accent)">
                         <span className={list ? 'truncate' : 'wrap-anywhere'}>
                           {manifest.title}
                         </span>
-                        <ArrowUpRight size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-(color:--cl-text-faint)" />
+                        <ArrowRight size={14} aria-hidden="true" className="shrink-0 -translate-x-1 text-(color:--cl-text-subtle) opacity-0 transition-all group-hover/card:translate-x-0 group-hover/card:opacity-100 group-focus-within/card:translate-x-0 group-focus-within/card:opacity-100" />
                       </button>
                     </h2>
                     {manifest.subtitle && (
@@ -463,11 +471,25 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                   </div>
 
                   <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-(length:--cl-font-caption) text-(color:--cl-text-subtle) ${list ? 'md:justify-end' : 'mt-5 border-t border-(--cl-border) pt-3'}`}>
-                    <span>{t('gallery.cardMeta', { views: manifest.views.length, callouts: callouts.length })}</span>
-                    {pending > 0 && (
-                      <span className="font-medium text-(color:--cl-danger-text)">
-                        {t('gallery.cardPending', { count: pending })}
+                    <CanvasTooltip label={t('gallery.metricViews', { count: manifest.views.length })}>
+                      <span className="relative z-10 inline-flex items-center gap-1 tabular-nums">
+                        <Layers size={13} aria-hidden="true" />
+                        {manifest.views.length}
                       </span>
+                    </CanvasTooltip>
+                    <CanvasTooltip label={t('gallery.metricCallouts', { count: callouts.length })}>
+                      <span className="relative z-10 inline-flex items-center gap-1 tabular-nums">
+                        <Bookmark size={13} aria-hidden="true" />
+                        {callouts.length}
+                      </span>
+                    </CanvasTooltip>
+                    {pending > 0 && (
+                      <CanvasTooltip label={t('gallery.metricPending', { count: pending })}>
+                        <span className="relative z-10 inline-flex items-center gap-1 font-medium text-(color:--cl-danger-text) tabular-nums">
+                          <MessageSquare size={13} aria-hidden="true" />
+                          {pending}
+                        </span>
+                      </CanvasTooltip>
                     )}
                     {manifest.updatedAt && <time className="ml-auto tabular-nums" dateTime={manifest.updatedAt}>{manifest.updatedAt}</time>}
                   </div>
