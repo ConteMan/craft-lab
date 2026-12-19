@@ -63,6 +63,8 @@ export interface CalloutItem {
   note: string;
   placement?: 'top' | 'bottom' | 'left' | 'right';
   accent?: string;
+  cardX?: number;
+  cardY?: number;
 }
 
 export type AnnotationAnchor =

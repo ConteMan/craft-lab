@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-19
+
+### Added
+- **Free callout positioning / 拆解卡自由定位** — Drag anchored cards freely with live connectors, and double-click the grip to restore automatic placement. 自由拖拽锚定拆解卡，实时更新引导线，双击把手恢复自动排布。
+- **Unified undo and redo / 全量撤销与反撤销** — Restore up to 50 canvas and callout edits, including both directions of note conversion. 支持最近 50 步画布与拆解卡编辑的撤销和反撤销，双向说明卡转换均可一步恢复。
+
+### Fixed
+- **Lazy-loaded targets / 懒加载目标定位** — Remeasure callouts when a specimen mounts, avoiding missing-target reports while it loads. 标本加载完成后及时重测拆解卡锚点，避免加载期间误报目标缺失。
+
 ## [0.20.0] - 2026-12-19
 
 ### Added

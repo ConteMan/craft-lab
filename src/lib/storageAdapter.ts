@@ -4,8 +4,9 @@ import { importCanvasImage, type ShotFile } from './canvasImageFiles';
 
 export type AnnotationPayload = Omit<AnnotationItem, 'id' | 'status' | 'resolution' | 'createdAt' | 'updatedAt'>;
 type AnnotationResponse = { annotation: AnnotationItem; annotations: AnnotationItem[] };
-export type CalloutPatch = Partial<Omit<CalloutItem, 'id'>>;
-export type CalloutPayload = Omit<CalloutItem, 'id'> & { id?: string };
+type CalloutCoordinates = { cardX?: number | null; cardY?: number | null };
+export type CalloutPatch = Partial<Omit<CalloutItem, 'id' | 'cardX' | 'cardY'>> & CalloutCoordinates;
+export type CalloutPayload = Omit<CalloutItem, 'id' | 'cardX' | 'cardY'> & CalloutCoordinates & { id?: string };
 type CalloutResponse = { callout: CalloutItem; callouts: CalloutItem[] };
 
 export interface StudyStorageAdapter {
@@ -19,6 +20,7 @@ export interface StudyStorageAdapter {
   createCallout(slug: string, payload: CalloutPayload): Promise<CalloutResponse | null>;
   updateCallout(slug: string, id: string, patch: CalloutPatch): Promise<CalloutItem[] | null>;
   deleteCallout(slug: string, id: string): Promise<CalloutItem[] | null>;
+  replaceCallouts(slug: string, callouts: CalloutItem[]): Promise<CalloutItem[] | null>;
   loadShots(slug: string, initial?: ShotFile[]): Promise<ShotFile[]>;
   uploadShot(slug: string, payload: File): Promise<{ shot: ShotFile; shots?: ShotFile[]; width: number; height: number } | null>;
   patchManifest(slug: string, patch: Partial<StudyManifest>): Promise<StudyManifest | null>;
@@ -84,6 +86,16 @@ function storeLocalCallouts(slug: string, items: CalloutItem[]) {
   return items;
 }
 
+function applyCalloutPatch(item: CalloutItem, patch: CalloutPatch): CalloutItem {
+  const { cardX, cardY, ...fields } = patch;
+  const next = { ...item, ...fields };
+  if (cardX === null) delete next.cardX;
+  else if (cardX !== undefined) next.cardX = cardX;
+  if (cardY === null) delete next.cardY;
+  else if (cardY !== undefined) next.cardY = cardY;
+  return next;
+}
+
 export const defaultStudyStorage: StudyStorageAdapter = {
   async loadCanvas(slug, initialCanvas) {
     const result = await request<{ canvas: unknown }>(studyPath(slug, 'canvas'));
@@ -128,14 +140,15 @@ export const defaultStudyStorage: StudyStorageAdapter = {
   async createCallout(slug, payload) {
     const local = localCallouts.get(slug);
     if (!local) return request<CalloutResponse>(studyPath(slug, 'callouts'), 'POST', payload);
-    const callout = { ...payload, id: payload.id ?? `callout-${crypto.randomUUID()}` };
+    const { cardX, cardY, ...fields } = payload;
+    const callout = applyCalloutPatch({ ...fields, id: payload.id ?? `callout-${crypto.randomUUID()}` }, { cardX, cardY });
     if (local.some((item) => item.id === callout.id)) return null;
     return { callout, callouts: storeLocalCallouts(slug, [...local, callout]) };
   },
   async updateCallout(slug, id, patch) {
     const local = localCallouts.get(slug);
     if (local) return local.some((item) => item.id === id)
-      ? storeLocalCallouts(slug, local.map((item) => item.id === id ? { ...item, ...patch } : item)) : null;
+      ? storeLocalCallouts(slug, local.map((item) => item.id === id ? applyCalloutPatch(item, patch) : item)) : null;
     const result = await request<{ callouts: CalloutItem[] }>(studyPath(slug, 'callouts', id), 'PATCH', patch);
     return result?.callouts ?? null;
   },
@@ -144,6 +157,11 @@ export const defaultStudyStorage: StudyStorageAdapter = {
     if (local) return local.some((item) => item.id === id)
       ? storeLocalCallouts(slug, local.filter((item) => item.id !== id)) : null;
     const result = await request<{ callouts: CalloutItem[] }>(studyPath(slug, 'callouts', id), 'DELETE');
+    return result?.callouts ?? null;
+  },
+  async replaceCallouts(slug, callouts) {
+    if (localCallouts.has(slug)) return storeLocalCallouts(slug, callouts);
+    const result = await request<{ callouts: CalloutItem[] }>(studyPath(slug, 'callouts'), 'PUT', { callouts });
     return result?.callouts ?? null;
   },
   async loadShots(slug, initial = []) {

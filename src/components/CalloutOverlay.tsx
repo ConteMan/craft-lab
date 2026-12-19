@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { RefObject } from 'react';
-import { Check, Copy, Crosshair, Pencil, Trash2, Unlink2 } from 'lucide-react';
+import type { PointerEvent, RefObject } from 'react';
+import { Check, Copy, Crosshair, GripHorizontal, Pencil, Trash2, Unlink2 } from 'lucide-react';
 import { DEFAULT_NOTE_HEIGHT, NOTE_TONES } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import type { CalloutItem } from '../types';
+import type { CalloutPatch } from '../lib/storageAdapter';
 import { noteActionClass, noteBodyClass, noteCardClass, noteFieldClass, noteSurface, noteTitleClass, noteToneColors } from './CanvasNoteCard';
 import { CanvasTooltip } from './CanvasTooltip';
 
@@ -22,7 +23,12 @@ interface PositionedCallout extends MeasuredCallout {
   sy: number;
   ex: number;
   ey: number;
+  manual?: boolean;
 }
+
+type CardPosition = { cardX: number; cardY: number };
+type DragPreview = CardPosition & { id: string };
+type CardDrag = { id: string; pointerId: number; startX: number; startY: number; origin: CardPosition; moved: boolean };
 
 interface CalloutOverlayProps {
   stageRef: RefObject<HTMLDivElement | null>;
@@ -31,7 +37,9 @@ interface CalloutOverlayProps {
   callouts: CalloutItem[];
   activeId: string | null;
   onHoverId: (id: string | null) => void;
-  onUpdateCallout: (id: string, patch: { title: string; note: string }) => Promise<boolean>;
+  onUpdateCallout: (id: string, patch: CalloutPatch) => Promise<boolean>;
+  onDragStart: (pointerId: number) => boolean;
+  onDragEnd: (pointerId: number, id: string, position?: CardPosition) => Promise<boolean>;
   onRetarget: (id: string) => void;
   onDetach: (item: CalloutItem, rect: DOMRect) => void;
   onDelete: (id: string) => void;
@@ -117,10 +125,14 @@ export function observeCanvasContent(
     };
   };
 
+  let observedSpecimen: Element | null = null;
   const observeSpecimen = () => {
-    mutationObserver.disconnect();
     const specimen = winEl.querySelector(':scope > [data-specimen-content]');
-    if (specimen) mutationObserver.observe(specimen, mutationOptions);
+    if (specimen !== observedSpecimen) {
+      mutationObserver.disconnect();
+      if (specimen) mutationObserver.observe(specimen, mutationOptions);
+      observedSpecimen = specimen;
+    }
     onScroll();
   };
   const specimenObserver = new MutationObserver(observeSpecimen);
@@ -130,7 +142,7 @@ export function observeCanvasContent(
     iframeEl.addEventListener('load', attachIframe);
     attachIframe();
   } else {
-    specimenObserver.observe(winEl, { childList: true });
+    specimenObserver.observe(winEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-specimen-content'] });
     observeSpecimen();
   }
 
@@ -143,6 +155,45 @@ export function observeCanvasContent(
     mutationObserver.disconnect();
     specimenObserver.disconnect();
   };
+}
+
+function customPosition(item: CalloutItem): CardPosition | undefined {
+  return typeof item.cardX === 'number' && Number.isFinite(item.cardX) &&
+    typeof item.cardY === 'number' && Number.isFinite(item.cardY)
+    ? { cardX: item.cardX, cardY: item.cardY } : undefined;
+}
+
+function manualConnector(position: CardPosition, height: number, box: MeasuredCallout['box']) {
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+  const { cardX, cardY } = position;
+  const right = box.left + box.width;
+  const bottom = box.top + box.height;
+  const targetX = box.left + box.width / 2;
+  const targetY = box.top + box.height / 2;
+  const centerX = cardX + CARD_WIDTH / 2;
+  const centerY = cardY + height / 2;
+  const candidates = [
+    { x: cardX, y: centerY, outward: targetX <= cardX },
+    { x: cardX + CARD_WIDTH, y: centerY, outward: targetX >= cardX + CARD_WIDTH },
+    { x: centerX, y: cardY, outward: targetY <= cardY },
+    { x: centerX, y: cardY + height, outward: targetY >= cardY + height },
+  ];
+  const nearestEdge = (x: number, y: number) => {
+    const edges = [
+      { x: box.left, y: clamp(y, box.top, bottom) },
+      { x: right, y: clamp(y, box.top, bottom) },
+      { x: clamp(x, box.left, right), y: box.top },
+      { x: clamp(x, box.left, right), y: bottom },
+    ];
+    return edges.reduce((best, edge) => Math.hypot(edge.x - x, edge.y - y) < Math.hypot(best.x - x, best.y - y) ? edge : best);
+  };
+  const outward = candidates.filter((point) => point.outward);
+  const connections = (outward.length ? outward : candidates).map((start) => {
+    const end = nearestEdge(start.x, start.y);
+    return { sx: start.x, sy: start.y, ex: end.x, ey: end.y, distance: Math.hypot(end.x - start.x, end.y - start.y) };
+  });
+  const { sx, sy, ex, ey } = connections.reduce((best, next) => next.distance < best.distance ? next : best);
+  return { sx, sy, ex, ey };
 }
 
 function resolve1D(positions: number[], minSpacing: number): number[] {
@@ -167,6 +218,8 @@ export function CalloutOverlay({
   activeId,
   onHoverId,
   onUpdateCallout,
+  onDragStart,
+  onDragEnd,
   onRetarget,
   onDetach,
   onDelete,
@@ -184,10 +237,20 @@ export function CalloutOverlay({
   const [draftNote, setDraftNote] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
+  const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
+  const drag = useRef<CardDrag | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const endDragRef = useRef(onDragEnd);
   const markerId = useId();
   const revealCard = useRef<HTMLElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => { endDragRef.current = onDragEnd; }, [onDragEnd]);
+  useEffect(() => () => {
+    if (drag.current) void endDragRef.current(drag.current.pointerId, drag.current.id);
+  }, []);
+
+  useLayoutEffect(() => {
     const stageEl = stageRef.current;
     const winEl = windowRef.current;
     if (!stageEl || !winEl) return;
@@ -277,6 +340,7 @@ export function CalloutOverlay({
         measure();
       });
     };
+    measure();
     const stopObserving = observeCanvasContent(winEl, iframeRef?.current, scheduleMeasure);
     const resizeObserver = new ResizeObserver(scheduleMeasure);
     resizeObserver.observe(stageEl);
@@ -307,13 +371,16 @@ export function CalloutOverlay({
       right: [],
     };
 
+    const result: PositionedCallout[] = [];
     for (const m of measured) {
       const placement = m.item.placement;
       const side = placement && Object.hasOwn(groups, placement) ? placement : 'bottom';
-      groups[side].push(m);
+      const position = dragPreview?.id === m.item.id ? dragPreview : customPosition(m.item);
+      if (position) {
+        result.push({ ...m, placement: side, cardX: position.cardX, cardY: position.cardY, manual: true,
+          ...manualConnector(position, cardHeights[m.item.id] ?? CARD_HEIGHT_EST, m.box) });
+      } else groups[side].push(m);
     }
-
-    const result: PositionedCallout[] = [];
 
     for (const side of ['top', 'bottom'] as const) {
       const list = groups[side].sort(
@@ -365,8 +432,63 @@ export function CalloutOverlay({
       });
     }
 
-    return result;
+    const positions = new Map(result.map((entry) => [entry.item.id, entry]));
+    return measured.map((entry) => positions.get(entry.item.id)!);
+  }, [measured, dragPreview, cardHeights]);
+
+  useLayoutEffect(() => {
+    const cards = overlayRef.current?.querySelectorAll<HTMLElement>('[data-callout-card]');
+    if (!cards?.length) return;
+    const measure = () => {
+      const heights = Object.fromEntries(Array.from(cards, (card) => [card.dataset.calloutCard!, card.offsetHeight]));
+      setCardHeights((current) => Object.keys(current).length === Object.keys(heights).length &&
+        Object.entries(heights).every(([id, height]) => current[id] === height) ? current : heights);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    cards.forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
   }, [measured]);
+
+  function startCardDrag(event: PointerEvent<HTMLElement>, item: CalloutItem) {
+    if (event.button !== 0 || busy || picking || (event.target as Element).closest('button')) return;
+    const card = event.currentTarget.closest<HTMLElement>('[data-callout-card]');
+    const stage = stageRef.current;
+    if (!card || !stage || !onDragStart(event.pointerId)) return;
+    const rect = card.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const origin = { cardX: (rect.left - stageRect.left) / zoom, cardY: (rect.top - stageRect.top) / zoom };
+    drag.current = { id: item.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin, moved: false };
+    const handle = (event.target as Element).closest<HTMLElement>('[data-callout-drag]') ?? event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+
+  function dragPosition(event: PointerEvent<HTMLElement>, current: CardDrag): CardPosition {
+    return { cardX: current.origin.cardX + (event.clientX - current.startX) / zoom,
+      cardY: current.origin.cardY + (event.clientY - current.startY) / zoom };
+  }
+
+  function moveCardDrag(event: PointerEvent<HTMLElement>) {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) >= 3) current.moved = true;
+    if (current.moved) setDragPreview({ id: current.id, ...dragPosition(event, current) });
+  }
+
+  async function finishCardDrag(event: PointerEvent<HTMLElement>) {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    drag.current = null;
+    const position = event.type === 'pointerup' && (current.moved ||
+      Math.hypot(event.clientX - current.startX, event.clientY - current.startY) >= 3) ? dragPosition(event, current) : undefined;
+    if (position) setDragPreview({ id: current.id, ...position });
+    try {
+      await onDragEnd(current.pointerId, current.id, position);
+    } finally {
+      setDragPreview(null);
+    }
+  }
 
   const handleCopy = (item: CalloutItem) => {
     const text = `**${item.title}**\n${item.note}`;
@@ -402,7 +524,7 @@ export function CalloutOverlay({
   if (positioned.length === 0) return null;
 
   return (
-    <div className={`pointer-events-none absolute inset-0 z-20 overflow-visible ${picking ? 'invisible' : ''}`}>
+    <div ref={overlayRef} className={`pointer-events-none absolute inset-0 z-20 overflow-visible ${picking ? 'invisible' : ''}`}>
       <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
         <defs>
           {positioned.map(({ item, missing }, index) => {
@@ -432,7 +554,7 @@ export function CalloutOverlay({
           })}
         </defs>
 
-        {positioned.map(({ item, placement, sx, sy, ex, ey, missing }, index) => {
+        {positioned.map(({ item, placement, sx, sy, ex, ey, missing, manual }, index) => {
           if (missing) return null;
           const color = item.accent || 'var(--cl-text-muted)';
           const isActive = activeId === item.id || editingId === item.id;
@@ -453,7 +575,7 @@ export function CalloutOverlay({
             >
               <circle cx={sx} cy={sy} r={2.5} fill={color} />
               <path
-                d={`M ${sx} ${sy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${ex} ${ey}`}
+                d={manual ? `M ${sx} ${sy} L ${ex} ${ey}` : `M ${sx} ${sy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${ex} ${ey}`}
                 fill="none"
                 stroke={color}
                 strokeWidth={isActive ? 1.75 : 1.25}
@@ -465,7 +587,7 @@ export function CalloutOverlay({
         })}
       </svg>
 
-      {positioned.map(({ item, box, placement, cardX, cardY, missing }) => {
+      {positioned.map(({ item, box, placement, cardX, cardY, missing, manual }) => {
         const color = item.accent || 'var(--cl-text-muted)';
         const isEditing = editingId === item.id;
         const isActive = activeId === item.id || isEditing;
@@ -479,7 +601,9 @@ export function CalloutOverlay({
         ];
 
         let cardStyle: React.CSSProperties = {};
-        if (placement === 'top') {
+        if (manual) {
+          cardStyle = { left: cardX, top: cardY, width: CARD_WIDTH };
+        } else if (placement === 'top') {
           cardStyle = {
             left: cardX,
             top: cardY,
@@ -591,9 +715,17 @@ export function CalloutOverlay({
                 </div>
               ) : (
                 <>
-                  <div className="flex h-6 items-center justify-between gap-1.5 px-0.5 text-(color:--cl-text-subtle)">
-                    {missing ? <span className="text-(length:--cl-font-caption)">{t('callout.targetMissing')}</span> :
-                      <span className="ml-1 size-2 rounded-full" style={{ backgroundColor: color }} />}
+                  <div className="flex h-6 touch-none cursor-grab select-none items-center justify-between gap-1.5 px-0.5 text-(color:--cl-text-subtle) active:cursor-grabbing"
+                    onPointerDown={(event) => startCardDrag(event, item)} onPointerMove={moveCardDrag}
+                    onPointerUp={finishCardDrag} onPointerCancel={finishCardDrag} onLostPointerCapture={finishCardDrag}>
+                    <div className="flex min-w-0 items-center gap-1">
+                      <CanvasTooltip label={t('callout.moveCard')}><span data-callout-drag="true" className="shrink-0"
+                        onDoubleClick={() => { if (!busy && !picking && customPosition(item)) void onUpdateCallout(item.id, { cardX: null, cardY: null }); }}>
+                        <GripHorizontal aria-hidden="true" className="size-4" />
+                      </span></CanvasTooltip>
+                      {missing ? <span className="text-(length:--cl-font-caption)">{t('callout.targetMissing')}</span> :
+                        <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />}
+                    </div>
                     <div className="flex items-center gap-0.5 opacity-45 group-hover/callout:opacity-100 group-focus-within/callout:opacity-100">
                       {actions.map(({ label, Icon, run, attrs }) => <CanvasTooltip key={label} label={label}>
                         <button type="button" className={noteActionClass} aria-label={label} {...attrs} disabled={busy || picking}

@@ -178,7 +178,29 @@ function parseCalloutFields(body: Record<string, unknown>, create: boolean) {
     if (placement !== 'top' && placement !== 'bottom' && placement !== 'left' && placement !== 'right') throw invalid('placement');
     fields.placement = placement;
   }
+  for (const key of ['cardX', 'cardY'] as const) {
+    const value = body[key];
+    if (value === undefined) continue;
+    if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) throw invalid(key);
+    fields[key] = value === null ? undefined : value;
+  }
   return fields;
+}
+
+function parseCalloutArray(raw: unknown): CalloutItem[] {
+  if (!Array.isArray(raw)) throw new StudyRequestError(400, 'invalidCallout', 'Expected a callout array');
+  const ids = new Set<string>();
+  return raw.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.id !== 'string' || !item.id.trim() || ids.has(item.id)) {
+      throw new StudyRequestError(400, 'invalidCallout', 'Invalid or duplicate callout ID');
+    }
+    ids.add(item.id);
+    parseCalloutFields(item, true);
+    const callout = { ...item };
+    if (callout.cardX === null) delete callout.cardX;
+    if (callout.cardY === null) delete callout.cardY;
+    return callout;
+  });
 }
 
 async function readCallouts(filePath: string): Promise<CalloutItem[]> {
@@ -683,7 +705,8 @@ function craftLabApiPlugin(): Plugin {
           const method = req.method;
           const create = method === 'POST' && !encodedId;
           const read = method === 'GET' && !encodedId;
-          if (!read && !create && !(encodedId && (method === 'PATCH' || method === 'DELETE'))) return next();
+          const replace = method === 'PUT' && !encodedId;
+          if (!read && !create && !replace && !(encodedId && (method === 'PATCH' || method === 'DELETE'))) return next();
           try {
             let id: string | undefined;
             try {
@@ -697,7 +720,8 @@ function craftLabApiPlugin(): Plugin {
             if (read) return sendJson(res, 200, { callouts: await readCallouts(filePath) });
 
             const body = method === 'DELETE' ? {} : await readStudyRequest(req);
-            const fields = parseCalloutFields(body, create);
+            const replacement = replace ? parseCalloutArray(body.callouts) : undefined;
+            const fields = replace ? {} : parseCalloutFields(body, create);
             if (create) {
               if (body.id !== undefined && (typeof body.id !== 'string' || !body.id.trim())) {
                 throw new StudyRequestError(400, 'invalidCallout', 'Invalid callout ID');
@@ -708,6 +732,10 @@ function craftLabApiPlugin(): Plugin {
             const mutation = previous.catch(() => {}).then(async () => {
               if (!(await statIfPresent(manifestFile))?.isFile()) {
                 throw new StudyRequestError(404, 'studyMissing', 'Study not found');
+              }
+              if (replacement) {
+                await writeJsonAtomic(filePath, replacement);
+                return sendJson(res, 200, { callouts: replacement });
               }
               const callouts = await readCallouts(filePath);
               const index = callouts.findIndex((item) => item?.id === id);

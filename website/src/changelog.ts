@@ -13,6 +13,19 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.21.0', date: '2026-12-19',
+    summary: { en: 'Position anchored notes freely and undo all note edits.', 'zh-CN': '锚定说明卡自由定位，支持全量撤销与反撤销。' },
+    changes: {
+      added: [
+        { en: 'Drag anchored notes with live connectors. Double-click the grip to restore automatic placement.', 'zh-CN': '自由拖拽锚定说明卡，引导线实时更新，双击把手恢复自动排布。' },
+        { en: 'Undo and redo up to 50 canvas and callout edits, including both directions of note conversion.', 'zh-CN': '支持最近 50 步画布与拆解卡编辑的撤销和反撤销，双向说明卡转换均可一步恢复。' },
+      ],
+      fixed: [
+        { en: 'Remeasure callouts when lazy-loaded specimens mount and avoid missing-target reports during loading.', 'zh-CN': '标本懒加载完成后及时重测拆解卡锚点，避免加载期间误报目标缺失。' },
+      ],
+    },
+  },
+  {
     version: '0.20.0', date: '2026-12-19',
     summary: { en: 'Use the same note card freely on the canvas or anchored to an element.', 'zh-CN': '同一张说明卡可自由摆放，也可锚定到画板元素。' },
     changes: {

@@ -211,7 +211,7 @@ export function ArtboardCard({
 
   const blockFrameInput = inputSuspended || mode === 'annotate' || Boolean(onPickTarget);
   const pan = { x: camera.x + node.x * zoom, y: camera.y + node.y * zoom };
-  const layoutKey = `${iframeKey}:${node.width}:${displayHeight}`;
+  const layoutKey = `${iframeKey}:${node.width}:${displayHeight}:${Boolean(Specimen)}`;
 
   function applySize(width: number, height: number) {
     onChange({ width: clampArtboardWidth(width), height: clampArtboardHeight(height), heightAuto: false, fullPageHeight: false });
@@ -360,11 +360,11 @@ export function ArtboardCard({
               className={`block size-full border-0 ${blockFrameInput ? 'pointer-events-none' : ''}`}
               tabIndex={blockFrameInput ? -1 : undefined} />
           ) : Specimen ? (
-            <div data-specimen-content={specimenProps.theme} className={`flow-root ${autoHeight ? '' : 'h-full overflow-auto'}`}>
+            <div key="specimen" data-specimen-content={specimenProps.theme} className={`flow-root ${autoHeight ? '' : 'h-full overflow-auto'}`}>
               <Specimen {...specimenProps} view={node.viewId} />
             </div>
           ) : (
-            <div className="flex size-full items-center justify-center text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
+            <div key="loading" className="flex size-full items-center justify-center text-(length:--cl-font-body) text-(color:--cl-text-subtle)">
               {t('stage.loadingSpecimen')}
             </div>
           )}
@@ -384,7 +384,7 @@ export function ArtboardCard({
           </span>
         )}
       </div>
-      {callout && <CalloutOverlay {...callout} stageRef={stageRef} windowRef={windowRef}
+      {callout && (liveUrl || Specimen) && <CalloutOverlay {...callout} stageRef={stageRef} windowRef={windowRef}
         iframeRef={liveUrl ? iframeRef : undefined} zoom={zoom} layoutKey={layoutKey} />}
     </div>
   );

@@ -338,9 +338,10 @@ const zhCN = {
   'callout.detach': '解除锚定',
   'callout.delete': '删除说明卡',
   'callout.targetMissing': '找不到目标元素',
+  'callout.moveCard': '拖动说明卡 · 双击恢复自动排布',
   'callout.notesLayer': '说明卡',
   'callout.writeFailed': '说明卡保存失败，请重试。',
-  'callout.conversionPending': '说明卡正在转换，请稍后再打开画布。',
+  'callout.conversionPending': '说明卡正在同步，请稍后再打开画布。',
   'callout.titleField': '标注标题',
   'callout.noteField': '标注内容',
 
@@ -700,9 +701,10 @@ const en: { [K in keyof typeof zhCN]: string } = {
   'callout.detach': 'Detach from element',
   'callout.delete': 'Delete note',
   'callout.targetMissing': 'Target element missing',
+  'callout.moveCard': 'Drag note · Double-click to reset position',
   'callout.notesLayer': 'Notes',
   'callout.writeFailed': 'Could not save the note. Try again.',
-  'callout.conversionPending': 'Wait for the note conversion to finish before opening a canvas.',
+  'callout.conversionPending': 'Wait for notes to finish syncing before opening a canvas.',
   'callout.titleField': 'Callout title',
   'callout.noteField': 'Callout note',
 

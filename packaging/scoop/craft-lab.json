@@ -1,12 +1,12 @@
 {
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "A local-first design context and research workbench for people and AI agents.",
   "homepage": "https://craftlab.conteman.com",
   "license": "MIT",
   "depends": [
     "nodejs-lts"
   ],
-  "url": "https://registry.npmjs.org/craft-lab/-/craft-lab-0.20.0.tgz",
+  "url": "https://registry.npmjs.org/craft-lab/-/craft-lab-0.21.0.tgz",
   "##": "SHA-256 pending npm publication; regenerate with --tarball.",
   "extract_dir": "package",
   "pre_install": [

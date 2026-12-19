@@ -56,7 +56,7 @@ import {
   loadLegacyLocalCanvas, loadLocalActivePage, loadLocalCameras, mergeCanvasDocumentWithCameras, parseCanvasDocument, resolveViewLiveUrl, saveLocalActivePage, saveLocalCameras, toCanvasDocument, zoomAtPoint,
   type ArtboardNode, type CanvasCamera, type CanvasDocument, type CanvasGroupNode, type CanvasGuide, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool, type StudyCanvasLayout,
 } from '../lib/canvasLayout';
-import { applyCanvasSnapshot, captureCanvasSnapshot, createCanvasHistory, pushCanvasHistory, redoCanvasHistory, undoCanvasHistory,
+import { applyCanvasSnapshot, captureCanvasSnapshot, createCanvasHistory, pushCanvasHistory, redoCanvasHistory, snapshotsEqual, undoCanvasHistory,
   type CanvasHistory, type CanvasHistorySnapshot } from '../lib/canvasHistory';
 import { computeMoveSnap, computeResizeSnap, type Rect, type SnapLine } from '../lib/canvasSnap';
 import { ArtboardCard } from './ArtboardCard';
@@ -190,6 +190,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const [hoverCalloutId, setHoverCalloutId] = useState<string | null>(null);
 
   const [callouts, setCallouts] = useState<CalloutItem[]>(study.callouts);
+  const calloutsRef = useRef(callouts);
   const [calloutsReady, setCalloutsReady] = useState(false);
   const [calloutPickState, setCalloutPickState] = useState<CalloutPickState | null>(null);
   const [calloutBusy, setCalloutBusy] = useState(false);
@@ -294,6 +295,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setLayout(next);
   }, []);
 
+  const replaceCallouts = useCallback((next: CalloutItem[]) => {
+    calloutsRef.current = next;
+    setCallouts(next);
+  }, []);
+
   const replaceHistory = useCallback((next: CanvasHistory) => {
     if (next === historyRef.current) return;
     historyRef.current = next;
@@ -305,13 +311,13 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }, [replaceHistory]);
 
   const updateLayout = useCallback((change: LayoutChange, record = true) => {
-    if (record && gesturePointer.current !== null) {
+    if (record && (gesturePointer.current !== null || convertingNote.current)) {
       deferredChanges.current.push(change);
       return;
     }
     const current = layoutRef.current;
     const next = change(current);
-    if (record) recordHistory(captureCanvasSnapshot(current), captureCanvasSnapshot(next));
+    if (record) recordHistory(captureCanvasSnapshot(current, calloutsRef.current), captureCanvasSnapshot(next, calloutsRef.current));
     replaceLayout(next);
   }, [recordHistory, replaceLayout]);
 
@@ -444,7 +450,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function switchPage(next: CanvasPage, changePages = (current: CanvasPage[]) => current, record = false) {
-    if (next.id === activePageId || gesturePointer.current !== null) return;
+    if (next.id === activePageId || gesturePointer.current !== null || convertingNote.current) return;
     resetPageInteraction(next);
     updateLayout((current) => ({ ...current, activePageId: next.id, pages: changePages(current.pages) }), record);
   }
@@ -466,13 +472,30 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function restoreHistory(direction: 'undo' | 'redo') {
-    if (gesturePointer.current !== null || convertingNote.current) return;
-    const current = layoutRef.current;
+    if (!canvasReady || !calloutsReady || gesturePointer.current !== null || calloutWriting.current) return;
+    const current = captureCanvasSnapshot(layoutRef.current, calloutsRef.current);
     const step = direction === 'undo' ? undoCanvasHistory : redoCanvasHistory;
-    const result = step(historyRef.current, captureCanvasSnapshot(current));
-    if (!result.snapshot) return;
-    const next = applyCanvasSnapshot(current, result.snapshot);
+    const result = step(historyRef.current, current);
+    const snapshot = result.snapshot;
+    if (!snapshot) return;
+    if (!snapshotsEqual(current.callouts, snapshot.callouts)) {
+      void withCalloutWrite(async () => {
+        const items = await defaultStudyStorage.replaceCallouts(manifest.slug, snapshot.callouts);
+        if (!items) return false;
+        replaceCallouts(items);
+        applyHistory(snapshot, result.history);
+        return true;
+      }, true);
+    } else applyHistory(snapshot, result.history);
+  }
+
+  function applyHistory(snapshot: CanvasHistorySnapshot, nextHistory: CanvasHistory) {
+    const current = layoutRef.current;
+    const pagesChanged = !snapshotsEqual(toCanvasDocument(current).pages, snapshot.pages);
+    const next = pagesChanged || current.activePageId !== snapshot.activePageId ? applyCanvasSnapshot(current, snapshot) : current;
     const targetPage = next.pages.find((entry) => entry.id === next.activePageId)!;
+    setCalloutPickState(null);
+    setCalloutReveal(undefined);
     if (next.activePageId !== current.activePageId) {
       resetPageInteraction(targetPage);
     } else {
@@ -488,8 +511,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     cameraUsed.current = Boolean(targetPage.camera);
     followingBoard.current = null;
     followingImagePin.current = null;
-    replaceHistory(result.history);
-    pendingDocument.current = toCanvasDocument(next);
+    replaceHistory(nextHistory);
+    if (pagesChanged) pendingDocument.current = toCanvasDocument(next);
     replaceLayout(next);
   }
 
@@ -638,7 +661,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function startBoardGesture(pointerId: number) {
-    if (gesturePointer.current !== null || panStart.current || convertingNote.current) return false;
+    if (gesturePointer.current !== null || panStart.current || calloutWriting.current || !calloutsReady) return false;
     cameraUsed.current = true;
     followingBoard.current = null;
     followingImagePin.current = null;
@@ -656,7 +679,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function finishHistoryGesture(drag: { pointerId: number; beforeSnapshot: CanvasHistorySnapshot }) {
-    recordHistory(drag.beforeSnapshot, captureCanvasSnapshot(layoutRef.current));
+    recordHistory(drag.beforeSnapshot, captureCanvasSnapshot(layoutRef.current, calloutsRef.current));
     endBoardGesture(drag.pointerId);
   }
 
@@ -687,7 +710,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         }
       };
       nodeDrag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
-        beforeSnapshot: captureCanvasSnapshot(layoutRef.current),
+        beforeSnapshot: captureCanvasSnapshot(layoutRef.current, calloutsRef.current),
         move: (screenDx, screenDy, disabled) => {
           const dx = screenDx / zoom;
           const dy = screenDy / zoom;
@@ -774,7 +797,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setSelectedGuideId(existing?.id ?? null);
     guideDrag.current = { pointerId: event.pointerId, guide, isNew: !existing, start,
       offset: existing ? guide.position - pointerWorld : 0, moved: false,
-      beforeSnapshot: captureCanvasSnapshot(layoutRef.current) };
+      beforeSnapshot: captureCanvasSnapshot(layoutRef.current, calloutsRef.current) };
   }
 
   function previewGuide(drag: GuideDrag, point: { x: number; y: number }): GuidePreview {
@@ -1051,14 +1074,17 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     });
     void defaultStudyStorage.loadCallouts(slug, study.callouts).then((items) => {
       if (!mounted) return;
-      setCallouts(items);
+      const currentHistory = historyRef.current;
+      const hydrate = (snapshot: CanvasHistorySnapshot) => ({ ...snapshot, callouts: structuredClone(items) });
+      replaceHistory({ past: currentHistory.past.map(hydrate), future: currentHistory.future.map(hydrate) });
+      replaceCallouts(items);
       setCalloutsReady(true);
     });
     void defaultStudyStorage.loadShots(slug, study.initialShots).then((items) => {
       if (mounted) setShots((current) => Array.from(new Map([...items, ...current].map((entry) => [entry.url, entry])).values()));
     });
     return () => { mounted = false; };
-  }, [study]);
+  }, [study, replaceCallouts, replaceHistory]);
 
   const handleWheel = useCallback((event: WheelEvent, frame?: HTMLIFrameElement) => {
     const element = viewportRef.current;
@@ -1342,28 +1368,47 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     await defaultStudyStorage.patchManifest(manifest.slug, { status: next });
   };
 
-  async function writeCallouts(write: () => Promise<CalloutItem[] | null>, conversion = false) {
-    if (!calloutsReady || calloutWriting.current || (conversion && gesturePointer.current !== null)) return false;
+  async function withCalloutWrite(write: () => Promise<boolean>, blockLayout = false) {
+    if (!canvasReady || !calloutsReady || calloutWriting.current || gesturePointer.current !== null) return false;
     calloutWriting.current = true;
-    convertingNote.current = conversion;
+    convertingNote.current = blockLayout;
     setCalloutBusy(true);
     try {
-      const items = await write();
-      if (items) {
-        setCallouts(items);
-        return true;
-      }
+      if (await write()) return true;
+      showCanvasNotice('error', t('callout.writeFailed'));
+      return false;
+    } catch {
       showCanvasNotice('error', t('callout.writeFailed'));
       return false;
     } finally {
       calloutWriting.current = false;
       convertingNote.current = false;
       setCalloutBusy(false);
+      const changes = deferredChanges.current.splice(0);
+      for (const change of changes) updateLayout(change);
     }
+  }
+
+  function writeCallouts(write: () => Promise<CalloutItem[] | null>, convert?: () => void) {
+    return withCalloutWrite(async () => {
+      const items = await write();
+      if (!items) return false;
+      const before = captureCanvasSnapshot(layoutRef.current, calloutsRef.current);
+      convert?.();
+      replaceCallouts(items);
+      recordHistory(before, captureCanvasSnapshot(layoutRef.current, items));
+      return true;
+    }, Boolean(convert));
   }
 
   function handleUpdateCallout(id: string, patch: CalloutPatch) {
     return writeCallouts(() => defaultStudyStorage.updateCallout(manifest.slug, id, patch));
+  }
+
+  function finishCalloutDrag(pointerId: number, id: string, patch?: CalloutPatch) {
+    if (gesturePointer.current !== pointerId) return Promise.resolve(false);
+    endBoardGesture(pointerId);
+    return patch ? handleUpdateCallout(id, patch) : Promise.resolve(true);
   }
 
   function beginCalloutPick(intent: CalloutPickState) {
@@ -1380,7 +1425,6 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function changeConvertedNotes(change: (current: CanvasPage) => CanvasPage) {
-    replaceHistory(createCanvasHistory());
     updateLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === page.id ? change(entry) : entry) }), false);
     pendingDocument.current = toCanvasDocument(layoutRef.current);
     flushCanvas();
@@ -1414,10 +1458,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         accent: note ? noteToneColors[note.tone ?? 'neutral'] : undefined,
       });
       if (!result) return null;
-      if (note) changeConvertedNotes((current) => ({ ...current, notes: current.notes.filter((entry) => entry.id !== note.id) }));
       reveal(result.callout.id, intent.kind === 'create');
       return result.callouts;
-    }, Boolean(note));
+    }, note ? () => changeConvertedNotes((current) => ({ ...current, notes: current.notes.filter((entry) => entry.id !== note.id) })) : undefined);
   }
 
   function detachCallout(item: CalloutItem, rect: DOMRect) {
@@ -1427,6 +1470,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     void writeCallouts(async () => {
       const items = await defaultStudyStorage.deleteCallout(manifest.slug, item.id);
       if (!items) return null;
+      setHoverCalloutId((id) => id === item.id ? null : id);
+      return items;
+    }, () => {
       let newNote: CanvasNoteNode | undefined;
       changeConvertedNotes((current) => {
         newNote = { ...createNextNote(current.notes, current.artboards), ...position,
@@ -1434,9 +1480,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         return { ...current, notes: [...current.notes, newNote] };
       });
       if (newNote && layoutRef.current.activePageId === page.id) setActiveNode({ kind: 'note', id: newNote.id });
-      setHoverCalloutId((id) => id === item.id ? null : id);
-      return items;
-    }, true);
+    });
   }
 
   function revealCallout(rect: DOMRect) {
@@ -1917,6 +1961,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               callout={mode === 'spec' && node.id === activeArtboard?.id ? {
                 callouts: visibleCallouts, activeId: hoverCalloutId, onHoverId: setHoverCalloutId,
                 onUpdateCallout: handleUpdateCallout,
+                onDragStart: startBoardGesture, onDragEnd: finishCalloutDrag,
                 onRetarget: (calloutId) => beginCalloutPick({ kind: 'retarget-callout', calloutId }),
                 onDetach: detachCallout,
                 onDelete: (id) => void writeCallouts(async () => {
@@ -2158,12 +2203,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           <span aria-hidden="true" className="h-3 w-px bg-(--cl-border-strong)" />
           <CanvasTooltip label={t('canvas.undo')} shortcut="⌘Z" side="top"><button type="button" data-canvas-undo="true"
             className={`${toolControl} disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent`}
-            disabled={!history.past.length || boardGesture} onClick={() => restoreHistory('undo')} aria-label={t('canvas.undo')} aria-keyshortcuts="Meta+Z Control+Z">
+            disabled={!history.past.length || boardGesture || calloutBusy || !calloutsReady} onClick={() => restoreHistory('undo')} aria-label={t('canvas.undo')} aria-keyshortcuts="Meta+Z Control+Z">
             <Undo2 aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
           <CanvasTooltip label={t('canvas.redo')} shortcut="⌘⇧Z" side="top"><button type="button" data-canvas-redo="true"
             className={`${toolControl} disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent`}
-            disabled={!history.future.length || boardGesture} onClick={() => restoreHistory('redo')} aria-label={t('canvas.redo')} aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z Control+Y">
+            disabled={!history.future.length || boardGesture || calloutBusy || !calloutsReady} onClick={() => restoreHistory('redo')} aria-label={t('canvas.redo')} aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z Control+Y">
             <Redo2 aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
         </div>
