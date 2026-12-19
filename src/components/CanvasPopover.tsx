@@ -5,8 +5,8 @@ import {
 import { createPortal } from 'react-dom';
 import { CanvasTooltip, type CanvasTooltipContent } from './CanvasTooltip';
 
-export const menuItemClass = 'flex w-full items-center justify-between gap-2 rounded-(--cl-radius-control) px-2 py-1.5 text-left text-(length:--cl-font-body) hover:bg-(--cl-hover) focus-visible:bg-(--cl-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--cl-accent) aria-pressed:bg-(--cl-accent-soft) aria-pressed:text-(color:--cl-accent-text)';
-export const canvasPillClass = 'inline-flex min-w-0 items-center gap-1 rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg)/70 px-1.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text) aria-expanded:bg-(--cl-hover)';
+export const menuItemClass = 'flex w-full items-center justify-between gap-2 rounded-(--cl-radius-control) px-2 py-1.5 text-left text-(length:--cl-font-body) transition-colors hover:bg-(--cl-hover) active:bg-(--cl-pressed) focus-visible:bg-(--cl-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--cl-accent) aria-pressed:bg-(--cl-hover) aria-pressed:text-(color:--cl-text)';
+export const canvasPillClass = 'inline-flex min-w-0 items-center gap-1 rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg)/70 px-1.5 text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text) active:bg-(--cl-pressed) aria-expanded:bg-(--cl-hover)';
 
 interface CanvasPopoverProps {
   open?: boolean;

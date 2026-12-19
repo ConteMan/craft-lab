@@ -73,13 +73,13 @@ function Header({ isChangelog }: { isChangelog: boolean }) {
           <span>Craft Lab</span><span className="version">v{__CRAFT_LAB_VERSION__}</span>
         </a>
         <nav className="header-nav flex" aria-label={text.nav.main}>
-          <a className="hidden md:inline" href="/#workflow">{text.nav.workflow}</a>
-          <a className="hidden md:inline" href="/#capabilities">{text.nav.capabilities}</a>
-          <a className="hidden md:inline" href="/#quickstart">{text.nav.quickstart}</a>
-          <a href="/changelog" aria-current={isChangelog ? 'page' : undefined}>{text.nav.changelog}</a>
+          <a className="cl-link cl-link-quiet hidden md:inline" href="/#workflow">{text.nav.workflow}</a>
+          <a className="cl-link cl-link-quiet hidden md:inline" href="/#capabilities">{text.nav.capabilities}</a>
+          <a className="cl-link cl-link-quiet hidden md:inline" href="/#quickstart">{text.nav.quickstart}</a>
+          <a className="cl-link cl-link-quiet" href="/changelog" aria-current={isChangelog ? 'page' : undefined}>{text.nav.changelog}</a>
         </nav>
         <div className="header-actions">
-          <a className="header-demo hidden sm:inline" href={demoUrl}>{text.nav.demo}</a>
+          <a className="cl-link cl-link-quiet header-demo hidden sm:inline" href={demoUrl}>{text.nav.demo}</a>
           <ThemeToggle />
           <LocaleToggle />
           <CanvasTooltip label={text.nav.github}>
@@ -98,7 +98,7 @@ function Hero() {
   return (
     <section className={`${container} hero`}>
       <div className="hero-intro">
-        <p className="meta-pill"><span className="status-dot" />{text.hero.meta}</p>
+        <p className="hero-meta">{text.hero.meta}</p>
         <h1>{text.hero.heading}</h1>
         <p className="hero-subtitle">{text.hero.subtitle}</p>
         <div className="hero-actions">
@@ -106,17 +106,8 @@ function Hero() {
           <a href="#quickstart" className="button button-secondary">{text.nav.quickstart}</a>
         </div>
       </div>
-      <div className="hero-backdrop">
-        <div className="browser-frame screenshot-frame">
-          <div className="browser-bar" aria-hidden="true">
-            <div className="browser-dots"><i /><i /><i /></div>
-            <span>craftlab.conteman.com/demo/</span>
-            <span />
-          </div>
-          <div className="screenshot-crop">
-            <img className="hero-shot" src="/media/hero-canvas.webp" alt={text.hero.imageAlt} width={1920} height={1143} fetchPriority="high" />
-          </div>
-        </div>
+      <div className="hero-preview screenshot-frame">
+        <img src="/media/hero-canvas.webp" alt={text.hero.imageAlt} width={1920} height={1143} fetchPriority="high" />
       </div>
     </section>
   );
@@ -277,7 +268,7 @@ function QuickStart() {
     <p className="portable-cli">{text.quickstart.portableBefore} <code>craft-lab</code> {text.quickstart.portableBetween} <code>node bin/craft-lab.mjs</code>{text.quickstart.portableAfter}</p>
     <div className="quickstart-callout">
       <span>{text.quickstart.callout}</span>
-      <a href={demoUrl}>{text.quickstart.openDemo}<ArrowRight size={16} aria-hidden="true" /></a>
+      <a className="cl-link" href={demoUrl}><span>{text.quickstart.openDemo}</span><ArrowRight size={16} aria-hidden="true" /></a>
     </div>
   </section>;
 }
@@ -288,12 +279,12 @@ function Footer({ isChangelog }: { isChangelog: boolean }) {
     <div className={`${container} footer-inner`}>
       <a href={isChangelog ? '/' : '#top'} className="footer-brand"><BrandLogo size={20} /><span>Craft Lab</span></a>
       <nav className="footer-links" aria-label="Craft Lab">
-        <a href={`${githubUrl}/blob/main/LICENSE`}>{text.license}</a>
-        <a href={githubUrl}>GitHub</a>
-        <a href={demoUrl}>{text.nav.demo}</a>
-        <a href="/changelog" aria-current={isChangelog ? 'page' : undefined}>{text.nav.changelog}</a>
+        <a className="cl-link cl-link-quiet" href={`${githubUrl}/blob/main/LICENSE`}>{text.license}</a>
+        <a className="cl-link cl-link-quiet" href={githubUrl}>GitHub</a>
+        <a className="cl-link cl-link-quiet" href={demoUrl}>{text.nav.demo}</a>
+        <a className="cl-link cl-link-quiet" href="/changelog" aria-current={isChangelog ? 'page' : undefined}>{text.nav.changelog}</a>
       </nav>
-      <a href="https://craftlab.conteman.com" className="footer-domain">craftlab.conteman.com <ArrowDownRight size={13} aria-hidden="true" /></a>
+      <a href="https://craftlab.conteman.com" className="cl-link cl-link-quiet footer-domain"><span>craftlab.conteman.com</span><ArrowDownRight size={13} aria-hidden="true" /></a>
     </div>
   </footer>;
 }

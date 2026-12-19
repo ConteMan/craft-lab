@@ -36,7 +36,7 @@ const LAYOUT_KEY = 'craft-lab-gallery-layout';
 const NOTICE_KEY = 'craft-lab-gallery-notice';
 const focusClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--cl-accent)';
 const controlClass = `rounded-(--cl-radius-control) border border-(--cl-border-strong) bg-(--cl-surface-solid) text-(length:--cl-font-body) text-(color:--cl-text) ${focusClass}`;
-const utilityClass = `grid size-8 shrink-0 place-items-center rounded-(--cl-radius-control) text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text) ${focusClass}`;
+const utilityClass = `grid size-8 shrink-0 place-items-center rounded-(--cl-radius-control) text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text) active:bg-(--cl-pressed) ${focusClass}`;
 const primaryClass = `inline-flex min-h-9 items-center justify-center gap-1.5 rounded-(--cl-radius-control) bg-(--cl-inverse) px-3 text-(length:--cl-font-body) font-medium text-(color:--cl-inverse-text) transition-opacity hover:opacity-90 disabled:opacity-55 ${focusClass}`;
 const secondaryClass = `inline-flex min-h-9 items-center justify-center gap-1.5 px-3 font-medium hover:bg-(--cl-hover) disabled:opacity-55 ${controlClass}`;
 const sortOptions = { recent: 'gallery.sortRecent', pending: 'gallery.sortPending', name: 'gallery.sortName' } as const;
@@ -224,7 +224,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
   const canLoadDemo = !studies.some(({ manifest }) => manifest.slug === 'starter-showcase');
   const loadingStarter = importState === 'loading';
   const version = `v${__CRAFT_LAB_VERSION__}`;
-  const versionClass = `inline-flex items-center gap-1 rounded-full border border-(--cl-border) px-1.5 py-0.5 font-mono text-[10px] leading-none text-(color:--cl-text-subtle) ${focusClass}`;
+  const versionClass = `inline-flex items-center gap-1 rounded-(--cl-radius-control) px-1 py-1 font-mono text-[10px] leading-none text-(color:--cl-text-muted) ${focusClass}`;
 
   return (
     <div className="flex min-h-screen flex-col bg-(--cl-bg) text-(color:--cl-text)">
@@ -285,7 +285,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
         {importState === 'error' && <p role="alert" className="mb-4 text-(length:--cl-font-body) text-(color:--cl-danger-text)">{t('gallery.importFailed')}</p>}
         {!firstRun && <div className="mb-5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-1 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-1 shadow-(--cl-shadow-small)">
+            <div className="flex items-center gap-0.5 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-0.5">
               {[
                 { id: 'all' as const, label: t('gallery.allCount', { count: studies.length }) },
                 { id: 'study' as const, label: t('gallery.studyCount', { count: studyCount }) },
@@ -301,8 +301,8 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                   }}
                   className={`min-h-7 rounded-(--cl-radius-control) px-2 py-1 text-(length:--cl-font-body) font-medium transition-colors sm:px-3 ${focusClass} ${
                     filterKind === tab.id
-                      ? 'bg-(--cl-inverse) text-(color:--cl-inverse-text) shadow-(--cl-shadow-small)'
-                      : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
+                      ? 'bg-(--cl-pressed) text-(color:--cl-text)'
+                      : 'text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)'
                   }`}
                 >
                   {tab.label}
@@ -372,7 +372,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                         onClick={() => setFilterStatus(filterStatus === status ? null : status)}
                         className={`inline-flex max-w-full items-center gap-1.5 rounded-(--cl-radius-control) border px-2.5 py-1 text-(length:--cl-font-body) font-medium transition-colors ${focusClass} ${
                           filterStatus === status
-                            ? meta.badge
+                            ? 'border-(--cl-border-strong) bg-(--cl-hover) text-(color:--cl-text)'
                             : 'border-transparent text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)'
                         }`}
                       >
@@ -463,7 +463,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
               return (
                 <article
                   key={manifest.slug}
-                  className={`group/card relative min-w-0 border border-(--cl-border) bg-(--cl-surface-solid) transition-colors hover:border-(--cl-border-strong) ${list ? 'grid gap-1.5 rounded-(--cl-radius-window) py-2 pr-12 pl-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4' : 'flex flex-col justify-between rounded-(--cl-radius-panel) p-5 shadow-(--cl-shadow-small)'}`}
+                  className={`group/card relative min-w-0 border border-(--cl-border) bg-(--cl-surface-solid) transition-colors hover:border-(--cl-border-strong) ${list ? 'grid gap-1.5 rounded-(--cl-radius-window) py-2 pr-12 pl-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4' : 'flex flex-col justify-between rounded-(--cl-radius-panel) p-5'}`}
                 >
                   {list && <CanvasTooltip label={t('studyModal.edit')}>
                     <button type="button" onClick={() => setModal(study)} aria-label={t('studyModal.edit')}
@@ -487,7 +487,7 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                         )}
                       </div>
                       <div className="relative flex h-6 shrink-0 items-center justify-end">
-                        <span className={`max-w-full truncate rounded-full border border-(--cl-border) px-2 py-0.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle) ${list ? '' : 'transition-opacity group-hover/card:opacity-0 group-focus-within/card:opacity-0 pointer-coarse:hidden'}`}>
+                        <span className={`max-w-full truncate text-(length:--cl-font-caption) text-(color:--cl-text-muted) ${list ? '' : 'transition-opacity group-hover/card:opacity-0 group-focus-within/card:opacity-0 pointer-coarse:hidden'}`}>
                           {kind === 'upgrade' ? t('gallery.upgradeBadge') : t('studyModal.study')}
                         </span>
                         {!list && <CanvasTooltip label={t('studyModal.edit')}>
@@ -500,8 +500,8 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                     </div>
 
                     <h2 className={`min-w-0 font-semibold tracking-tight text-(color:--cl-text) ${list ? 'text-(length:--cl-font-title)' : 'text-(length:--cl-font-display)'}`}>
-                      <button type="button" onClick={() => onOpenStudy(manifest.slug)} className="inline-flex max-w-full items-center gap-1.5 text-left transition-colors after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] hover:text-(color:--cl-accent-text) focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-(--cl-accent)">
-                        <span className={list ? 'truncate' : 'wrap-anywhere'}>
+                      <button type="button" onClick={() => onOpenStudy(manifest.slug)} className="inline-flex max-w-full items-center gap-1.5 text-left after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-(--cl-accent)">
+                        <span className={`decoration-1 underline-offset-4 decoration-(--cl-border-strong) group-hover/card:underline group-focus-within/card:underline ${list ? 'truncate' : 'wrap-anywhere'}`}>
                           {manifest.title}
                         </span>
                         <ArrowRight size={14} aria-hidden="true" className="shrink-0 -translate-x-1 text-(color:--cl-text-subtle) opacity-0 transition-all group-hover/card:translate-x-0 group-hover/card:opacity-100 group-focus-within/card:translate-x-0 group-focus-within/card:opacity-100" />
@@ -513,11 +513,11 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
                       </p>
                     )}
 
-                    {!list && Boolean(manifest.tags?.length) && <div className="mt-3 flex flex-wrap gap-1.5">
+                    {!list && Boolean(manifest.tags?.length) && <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1">
                       {manifest.tags.slice(0, 3).map((tag) => (
                         <span
                           key={tag}
-                          className="max-w-full truncate rounded-full bg-(--cl-bg) px-2 py-0.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)"
+                          className="max-w-full truncate text-(length:--cl-font-caption) text-(color:--cl-text-muted) not-first:before:mr-2 not-first:before:text-(color:--cl-border-strong) not-first:before:content-['/']"
                         >
                           {tag}
                         </span>

@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent, RefObject } from 'react';
 import { Check, Copy, Crosshair, GripHorizontal, Pencil, Trash2, Unlink2 } from 'lucide-react';
-import { DEFAULT_NOTE_HEIGHT, NOTE_TONES } from '../lib/canvasLayout';
+import { DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH, NOTE_TONES } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import type { CalloutItem } from '../types';
 import type { CalloutPatch } from '../lib/storageAdapter';
-import { noteActionClass, noteBodyClass, noteCardClass, noteFieldClass, noteSurface, noteTitleClass, noteToneColors } from './CanvasNoteCard';
+import { NoteTonePicker, noteActionClass, noteBodyClass, noteCardClass, noteFieldClass, noteSurface, noteTitleClass, noteToneColors } from './CanvasNoteCard';
 import { CanvasTooltip } from './CanvasTooltip';
 
 interface MeasuredCallout {
@@ -51,7 +51,7 @@ interface CalloutOverlayProps {
   layoutKey?: string | number;
 }
 
-const CARD_WIDTH = 244;
+const CARD_WIDTH = DEFAULT_NOTE_WIDTH;
 const HORIZ_GAP = 18;
 const CARD_HEIGHT_EST = 108;
 const VERT_GAP = 16;
@@ -196,10 +196,11 @@ function manualConnector(position: CardPosition, height: number, box: MeasuredCa
   return { sx, sy, ex, ey };
 }
 
-function resolve1D(positions: number[], minSpacing: number): number[] {
+function resolve1D(positions: number[], sizes: number[], gap: number): number[] {
   if (positions.length <= 1) return [...positions];
   const out = [...positions];
   for (let i = 1; i < out.length; i++) {
+    const minSpacing = (sizes[i - 1] + sizes[i]) / 2 + gap;
     if (out[i] - out[i - 1] < minSpacing) {
       out[i] = out[i - 1] + minSpacing;
     }
@@ -387,7 +388,7 @@ export function CalloutOverlay({
         (a, b) => a.box.left + a.box.width / 2 - (b.box.left + b.box.width / 2)
       );
       const desiredXs = list.map((m) => m.box.left + m.box.width / 2);
-      const resolvedXs = resolve1D(desiredXs, CARD_WIDTH + HORIZ_GAP);
+      const resolvedXs = resolve1D(desiredXs, list.map(() => CARD_WIDTH), HORIZ_GAP);
 
       list.forEach((m, i) => {
         const cx = resolvedXs[i];
@@ -412,7 +413,7 @@ export function CalloutOverlay({
         (a, b) => a.box.top + a.box.height / 2 - (b.box.top + b.box.height / 2)
       );
       const desiredYs = list.map((m) => m.box.top + Math.min(m.box.height * 0.4, 72));
-      const resolvedYs = resolve1D(desiredYs, CARD_HEIGHT_EST + VERT_GAP);
+      const resolvedYs = resolve1D(desiredYs, list.map(({ item }) => cardHeights[item.id] ?? CARD_HEIGHT_EST), VERT_GAP);
 
       list.forEach((m, i) => {
         const cy = resolvedYs[i];
@@ -589,6 +590,8 @@ export function CalloutOverlay({
 
       {positioned.map(({ item, box, placement, cardX, cardY, missing, manual }) => {
         const color = item.accent || 'var(--cl-text-muted)';
+        const tone = calloutTone(item);
+        const selectedTone = color === noteToneColors[tone] ? tone : undefined;
         const isEditing = editingId === item.id;
         const isActive = activeId === item.id || isEditing;
         const dimmed = (activeId !== null || editingId !== null) && !isActive;
@@ -655,21 +658,46 @@ export function CalloutOverlay({
             <article
               ref={reveal?.id === item.id ? revealCard : undefined}
               data-callout-card={item.id}
+              data-tone={selectedTone}
               data-floating-ui="true"
               onMouseEnter={() => onHoverId(item.id)}
               onMouseLeave={() => {
                 if (!isEditing) onHoverId(null);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className={`group/callout pointer-events-auto ${noteCardClass} text-left transition-opacity duration-150 ${isActive ? 'border-(--cl-accent)' : 'border-(--cl-border-strong)'}`}
+              className={`group/callout pointer-events-auto ${noteCardClass} border-(--cl-border-strong) text-left transition-opacity duration-150`}
               style={{
                 ...cardStyle,
                 minHeight: DEFAULT_NOTE_HEIGHT,
-                backgroundColor: noteSurface(calloutTone(item)),
+                backgroundColor: noteSurface(selectedTone, color),
+                borderColor: isActive ? color : undefined,
                 opacity: dimmed ? 0.25 : 1,
                 zIndex: isEditing ? 50 : isActive ? 30 : 20,
               }}
             >
+              <div className="flex h-6 touch-none cursor-grab select-none items-center justify-between gap-1 px-0.5 text-(color:--cl-text-subtle) active:cursor-grabbing"
+                onPointerDown={(event) => { if (!isEditing) startCardDrag(event, item); }} onPointerMove={moveCardDrag}
+                onPointerUp={finishCardDrag} onPointerCancel={finishCardDrag} onLostPointerCapture={finishCardDrag}>
+                <CanvasTooltip label={t('callout.moveCard')}><span data-callout-drag="true" className="shrink-0"
+                  onDoubleClick={() => { if (!busy && !picking && !isEditing && customPosition(item)) void onUpdateCallout(item.id, { cardX: null, cardY: null }); }}>
+                  <GripHorizontal aria-hidden="true" className="size-4" />
+                </span></CanvasTooltip>
+                <NoteTonePicker tone={selectedTone} disabled={busy || picking} onChange={(next) => {
+                  if (next !== selectedTone) void onUpdateCallout(item.id, { accent: noteToneColors[next] });
+                }} />
+                <div className={`flex items-center gap-0.5 transition-opacity ${isEditing ? 'invisible' : 'opacity-70 group-hover/callout:opacity-100 group-focus-within/callout:opacity-100 pointer-coarse:opacity-100'}`}>
+                  {actions.map(({ label, Icon, run, attrs }) => <CanvasTooltip key={label} label={label}>
+                    <button type="button" className={noteActionClass} aria-label={label} {...attrs} disabled={busy || picking || isEditing}
+                      onClick={(event) => {
+                        const card = event.currentTarget.closest<HTMLElement>('[data-callout-card]');
+                        if (card) run(card);
+                      }}>
+                      <Icon aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </CanvasTooltip>)}
+                </div>
+              </div>
+              {missing && <p className="px-1.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{t('callout.targetMissing')}</p>}
               {isEditing ? (
                 <div className="space-y-1.5">
                   <input
@@ -715,29 +743,6 @@ export function CalloutOverlay({
                 </div>
               ) : (
                 <>
-                  <div className="flex h-6 touch-none cursor-grab select-none items-center justify-between gap-1.5 px-0.5 text-(color:--cl-text-subtle) active:cursor-grabbing"
-                    onPointerDown={(event) => startCardDrag(event, item)} onPointerMove={moveCardDrag}
-                    onPointerUp={finishCardDrag} onPointerCancel={finishCardDrag} onLostPointerCapture={finishCardDrag}>
-                    <div className="flex min-w-0 items-center gap-1">
-                      <CanvasTooltip label={t('callout.moveCard')}><span data-callout-drag="true" className="shrink-0"
-                        onDoubleClick={() => { if (!busy && !picking && customPosition(item)) void onUpdateCallout(item.id, { cardX: null, cardY: null }); }}>
-                        <GripHorizontal aria-hidden="true" className="size-4" />
-                      </span></CanvasTooltip>
-                      {missing ? <span className="text-(length:--cl-font-caption)">{t('callout.targetMissing')}</span> :
-                        <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />}
-                    </div>
-                    <div className="flex items-center gap-0.5 opacity-45 group-hover/callout:opacity-100 group-focus-within/callout:opacity-100">
-                      {actions.map(({ label, Icon, run, attrs }) => <CanvasTooltip key={label} label={label}>
-                        <button type="button" className={noteActionClass} aria-label={label} {...attrs} disabled={busy || picking}
-                          onClick={(event) => {
-                            const card = event.currentTarget.closest<HTMLElement>('[data-callout-card]');
-                            if (card) run(card);
-                          }}>
-                          <Icon aria-hidden="true" className="size-3.5" />
-                        </button>
-                      </CanvasTooltip>)}
-                    </div>
-                  </div>
                   <h3 className={`${noteTitleClass} select-text [overflow-wrap:anywhere]`}>{item.title}</h3>
                   <p className={`${noteBodyClass} select-text whitespace-pre-wrap [overflow-wrap:anywhere]`}>{item.note}</p>
                 </>

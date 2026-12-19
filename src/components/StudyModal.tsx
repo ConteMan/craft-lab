@@ -3,6 +3,7 @@ import { LoaderCircle, Trash2, X } from 'lucide-react';
 import { useI18n, type MessageKey } from '../lib/i18n';
 import type { StudyKind, StudyManifest } from '../types';
 import { SelectField } from './SelectField';
+import { CanvasTooltip } from './CanvasTooltip';
 
 export type StudyNotice = 'gallery.created' | 'gallery.saved' | 'gallery.deleted';
 
@@ -168,9 +169,9 @@ export function StudyModal({ mode, manifest, onClose, onComplete }: StudyModalPr
           <h2 id={headingId} className="text-(length:--cl-font-display) font-semibold tracking-tight">
             {t(editing ? 'studyModal.edit' : 'studyModal.create')}
           </h2>
-          <button type="button" onClick={close} disabled={Boolean(operation)} aria-label={t('studyModal.close')} className={`${buttonClass} size-9 px-0 text-(color:--cl-text-subtle) hover:bg-(--cl-hover)`}>
+          <CanvasTooltip label={t('studyModal.close')}><button type="button" onClick={close} disabled={Boolean(operation)} aria-label={t('studyModal.close')} className={`${buttonClass} size-9 px-0 text-(color:--cl-text-subtle) hover:bg-(--cl-hover)`}>
             <X size={16} aria-hidden="true" />
-          </button>
+          </button></CanvasTooltip>
         </div>
 
         <fieldset disabled={Boolean(operation) || confirmDelete} className="grid gap-3 disabled:opacity-60 sm:grid-cols-2">

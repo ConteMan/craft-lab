@@ -16,8 +16,8 @@ export function ChangelogPage({ githubUrl }: { githubUrl: string }) {
             <header className="release-heading">
               <h2 className="release-version" id={`v${version}`}>v{version}</h2>
               <time dateTime={date}>{dateFormatter.format(new Date(date))}</time>
-              <a className="release-link" href={`${githubUrl}/releases/tag/v${version}`} aria-label={`${text.changelog.release} v${version}`}>
-                {text.changelog.release}<ArrowUpRight size={14} aria-hidden="true" />
+              <a className="cl-link release-link" href={`${githubUrl}/releases/tag/v${version}`} aria-label={`${text.changelog.release} v${version}`}>
+                <span>{text.changelog.release}</span><ArrowUpRight size={14} aria-hidden="true" />
               </a>
             </header>
             <p className="release-summary">{summary[locale]}</p>

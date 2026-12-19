@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-19
+
+### Added
+- **Four note tones / 说明卡四色切换** — Anchored and free notes share a tone picker; anchored notes update the surface and connectors together, with persistence and undo/redo in the workbench and static demo. 锚定拆解卡与自由说明卡共用四色控件，卡片微染色与引导线同步更新，支持持久保存及工作台和静态试玩的撤销反撤销。
+
+### Changed
+- **Shared visual language / 统一视觉语言** — Refine the light and dark palettes, links, surface hierarchy, typography and controls across the website and workbench. 官网与工作台统一浅深色板、链接、表面层级、排版与控件反馈，精简装饰。
+
+### Fixed
+- **Callout spacing and dialog tooltips / 拆解卡间距与弹窗提示** — Use measured card heights for side placement and keep tooltip portals inside dialogs. 同侧拆解卡使用实测高度排布，弹窗内提示正常显示。
+
 ## [0.21.0] - 2026-12-19
 
 ### Added

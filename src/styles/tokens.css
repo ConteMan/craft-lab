@@ -1,38 +1,39 @@
 [data-craft-lab-shell] {
   color-scheme: light;
-  --cl-bg: light-dark(#f5f5f7, #0e1013);
-  --cl-surface: light-dark(rgb(255 255 255 / 0.94), rgb(24 24 27 / 0.94));
-  --cl-surface-solid: light-dark(#ffffff, #18181b);
-  --cl-canvas: light-dark(#f1f2f4, #0e1013);
-  --cl-canvas-dot: light-dark(rgb(24 24 27 / 0.085), rgb(255 255 255 / 0.075));
+  --cl-bg: light-dark(#f6f7f5, #161918);
+  --cl-surface: light-dark(rgb(255 255 255 / 0.97), rgb(35 39 37 / 0.97));
+  --cl-surface-solid: light-dark(#ffffff, #232725);
+  --cl-canvas: light-dark(#eef0ed, #191d1b);
+  --cl-canvas-dot: light-dark(rgb(34 45 40 / 0.12), rgb(221 232 226 / 0.10));
   --cl-canvas-dot-size: 20px;
-  --cl-border: light-dark(rgb(24 24 27 / 0.10), rgb(255 255 255 / 0.10));
-  --cl-border-strong: light-dark(rgb(24 24 27 / 0.16), rgb(255 255 255 / 0.16));
-  --cl-text: light-dark(#18181b, #f4f4f5);
-  --cl-text-muted: light-dark(#71717a, #a1a1aa);
-  --cl-text-faint: light-dark(#71717a, #a1a1aa);
-  --cl-text-subtle: light-dark(#64646e, #b4b4be);
-  --cl-hover: light-dark(rgb(24 24 27 / 0.06), rgb(255 255 255 / 0.08));
-  --cl-inverse: light-dark(#18181b, #ffffff);
-  --cl-inverse-text: light-dark(#ffffff, #09090b);
-  --cl-accent: light-dark(#6366f1, #818cf8);
-  --cl-accent-soft: light-dark(rgb(99 102 241 / 0.15), rgb(129 140 248 / 0.15));
-  --cl-accent-text: light-dark(#4338ca, #a5b4fc);
-  --cl-danger: #f43f5e;
-  --cl-danger-text: light-dark(#9f1239, #fda4af);
-  --cl-success: #10b981;
-  --cl-success-text: light-dark(#065f46, #6ee7b7);
-  --cl-warning: #f59e0b;
-  --cl-warning-text: light-dark(#854d0e, #fcd34d);
-  --cl-info: light-dark(#0ea5e9, #38bdf8);
-  --cl-info-text: light-dark(#075985, #7dd3fc);
-  --cl-shadow-small: 0 1px 3px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.35));
-  --cl-shadow-float: 0 4px 14px -4px rgb(0 0 0 / 0.08);
+  --cl-border: light-dark(#dde1dc, #363d39);
+  --cl-border-strong: light-dark(#c6cdc7, #505a54);
+  --cl-text: light-dark(#202723, #eaece8);
+  --cl-text-muted: light-dark(#626e66, #a0ada5);
+  --cl-text-faint: var(--cl-text-muted);
+  --cl-text-subtle: light-dark(#526159, #b8c2bb);
+  --cl-hover: light-dark(rgb(32 39 35 / 0.055), rgb(234 236 232 / 0.075));
+  --cl-pressed: light-dark(rgb(32 39 35 / 0.10), rgb(234 236 232 / 0.13));
+  --cl-inverse: light-dark(#242d28, #e2e8e1);
+  --cl-inverse-text: light-dark(#ffffff, #202723);
+  --cl-accent: light-dark(#52778b, #8eafc2);
+  --cl-accent-soft: light-dark(#e6edf0, #303e45);
+  --cl-accent-text: light-dark(#35596e, #b1cbd9);
+  --cl-danger: light-dark(#b85a53, #df928a);
+  --cl-danger-text: light-dark(#973f38, #efb1a8);
+  --cl-success: light-dark(#478565, #83b69a);
+  --cl-success-text: light-dark(#326348, #a5d1b4);
+  --cl-warning: light-dark(#aa773e, #d1a76d);
+  --cl-warning-text: light-dark(#895820, #e5bd8b);
+  --cl-info: light-dark(#567d8f, #8cb4c1);
+  --cl-info-text: light-dark(#3c6172, #a3c9d5);
+  --cl-shadow-small: 0 1px 2px light-dark(rgb(32 39 35 / 0.055), rgb(0 0 0 / 0.22));
+  --cl-shadow-float: 0 2px 5px light-dark(rgb(32 39 35 / 0.045), rgb(0 0 0 / 0.18)), 0 10px 28px -12px light-dark(rgb(32 39 35 / 0.20), rgb(0 0 0 / 0.5));
   --cl-shadow-callout: 0 10px 26px -6px;
-  --cl-shadow-window: 0 24px 64px -16px rgb(15 23 42 / 0.18);
-  --cl-radius-control: 8px;
-  --cl-radius-panel: 16px;
-  --cl-radius-window: 12px;
+  --cl-shadow-window: 0 22px 54px -18px light-dark(rgb(32 39 35 / 0.23), rgb(0 0 0 / 0.65));
+  --cl-radius-control: 5px;
+  --cl-radius-panel: 10px;
+  --cl-radius-window: 8px;
   --cl-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Hiragino Sans GB", sans-serif;
   --cl-font-caption: 11px;
   --cl-font-body: 12.5px;
@@ -41,15 +42,11 @@
 
   &[data-shell-theme="dark"] {
     color-scheme: dark;
-    --cl-shadow-float: 0 10px 26px -6px rgb(0 0 0 / 0.45);
-    --cl-shadow-window: 0 28px 80px -16px rgb(0 0 0 / 0.75);
   }
 
   @media (prefers-color-scheme: dark) {
     &:not([data-shell-theme="light"], [data-shell-theme="dark"]) {
       color-scheme: dark;
-      --cl-shadow-float: 0 10px 26px -6px rgb(0 0 0 / 0.45);
-      --cl-shadow-window: 0 28px 80px -16px rgb(0 0 0 / 0.75);
     }
   }
 
@@ -72,6 +69,7 @@
   --cl-text-faint: initial;
   --cl-text-subtle: initial;
   --cl-hover: initial;
+  --cl-pressed: initial;
   --cl-inverse: initial;
   --cl-inverse-text: initial;
   --cl-accent: initial;
@@ -112,4 +110,32 @@
 
 [data-craft-lab-shell] iframe[data-live-specimen] {
   background-color: Canvas;
+}
+
+@layer base {
+  [data-craft-lab-shell] :where(button, a, [tabindex]):not(:is([data-specimen-content], [data-specimen-content] *, [data-live-specimen])):focus-visible {
+    outline: 2px solid var(--cl-accent);
+    outline-offset: 2px;
+  }
+}
+
+[data-craft-lab-shell] .cl-link:not([data-specimen-content] *) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 0.24em;
+  transition: color 140ms ease, text-decoration-color 140ms ease;
+}
+
+[data-craft-lab-shell] .cl-link-quiet:not([data-specimen-content] *) {
+  text-decoration-color: transparent;
+}
+
+[data-craft-lab-shell] .cl-link:not([data-specimen-content] *):is(:hover, :focus-visible, [aria-current="page"]) {
+  color: var(--cl-text);
+  text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-craft-lab-shell] .cl-link { transition: none; }
 }

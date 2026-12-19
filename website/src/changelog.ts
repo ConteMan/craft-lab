@@ -13,6 +13,21 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.22.0', date: '2026-12-19',
+    summary: { en: 'Four note tones and a refined visual language across the website and workbench.', 'zh-CN': '说明卡四色统一，官网与工作台视觉细节全面精修。' },
+    changes: {
+      added: [
+        { en: 'Use the same four tone controls for free and anchored notes. Change the card surface, connectors and highlight together, with persistence and undo/redo in the workbench and demo.', 'zh-CN': '自由与锚定说明卡共用四色控件，卡片表面、引导线与高亮同步变化，工作台及试玩均支持持久保存和撤销反撤销。' },
+      ],
+      changed: [
+        { en: 'Share a restrained light and dark palette, link styling, typography and control feedback across both surfaces.', 'zh-CN': '官网与工作台统一克制的浅深色板、链接、排版和控件反馈，精简装饰。' },
+      ],
+      fixed: [
+        { en: 'Space side callouts using their measured heights and keep tooltips visible inside dialogs.', 'zh-CN': '同侧拆解卡按实测高度排布，弹窗内提示正常显示。' },
+      ],
+    },
+  },
+  {
     version: '0.21.0', date: '2026-12-19',
     summary: { en: 'Position anchored notes freely and undo all note edits.', 'zh-CN': '锚定说明卡自由定位，支持全量撤销与反撤销。' },
     changes: {

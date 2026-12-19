@@ -53,7 +53,7 @@ export function BrandLogo({ size = 24, className, mono = false }: BrandLogoProps
         cx="43.5"
         cy="20.5"
         r="6"
-        fill={mono ? 'currentColor' : 'var(--cl-accent, #2563EB)'}
+        fill={mono ? 'currentColor' : 'var(--cl-accent, #52778b)'}
       />
     </svg>
   );

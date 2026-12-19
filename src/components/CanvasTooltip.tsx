@@ -86,7 +86,7 @@ export function CanvasTooltip({ children, label, shortcut, side = 'bottom' }: Ca
   }, [anchor, close, side]);
 
   const props = children.props;
-  const host = anchor?.closest('[data-craft-lab-shell]');
+  const host = anchor?.closest('dialog') ?? anchor?.closest('[data-craft-lab-shell]');
   return <>
     {cloneElement(children, {
       'aria-describedby': anchor ? [props['aria-describedby'], id].filter(Boolean).join(' ') : props['aria-describedby'],

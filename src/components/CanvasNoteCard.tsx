@@ -32,14 +32,28 @@ interface CanvasNoteCardProps {
   onRemove: () => void;
 }
 
-export const noteActionClass = 'grid size-6 place-items-center rounded-(--cl-radius-control) hover:bg-(--cl-hover) disabled:opacity-40';
+export const noteActionClass = 'grid size-6 shrink-0 place-items-center rounded-(--cl-radius-control) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text) active:bg-(--cl-pressed) disabled:opacity-40';
 export const noteFieldClass = 'block w-full min-w-0 rounded-(--cl-radius-control) bg-transparent px-1.5 outline-none focus:bg-(--cl-hover) focus-visible:ring-1 focus-visible:ring-(--cl-accent) placeholder:text-(color:--cl-text-muted)';
 export const noteCardClass = 'absolute rounded-(--cl-radius-window) border p-2 text-(color:--cl-text) shadow-(--cl-shadow-small)';
 export const noteTitleClass = 'mt-1 px-1.5 py-0.5 text-(length:--cl-font-title) font-semibold';
 export const noteBodyClass = 'mt-0.5 px-1.5 text-(length:--cl-font-body) leading-relaxed';
 
-export function noteSurface(tone: NoteTone) {
-  return tone === 'neutral' ? 'var(--cl-surface-solid)' : `color-mix(in srgb, ${noteToneColors[tone]} 9%, var(--cl-surface-solid))`;
+export function noteSurface(tone: NoteTone | undefined, color = noteToneColors[tone ?? 'neutral']) {
+  return tone === 'neutral' ? 'var(--cl-surface-solid)' : `color-mix(in srgb, ${color} 8%, var(--cl-surface-solid))`;
+}
+
+export function NoteTonePicker({ tone, onChange, disabled }: { tone: NoteTone | undefined; onChange: (tone: NoteTone) => void; disabled?: boolean }) {
+  const { t } = useI18n();
+  return <div className="flex shrink-0 items-center gap-0.5">
+    {NOTE_TONES.map((option) => {
+      const label = t(`canvas.tone.${option}`);
+      return <CanvasTooltip key={option} label={label}><button type="button" className={noteActionClass} aria-label={label}
+        data-note-tone={option} aria-pressed={tone === option} disabled={disabled} onClick={() => onChange(option)}>
+        <span className="size-2 rounded-full" style={{ backgroundColor: noteToneColors[option],
+          outline: tone === option ? `1px solid ${noteToneColors[option]}` : undefined, outlineOffset: 2 }} />
+      </button></CanvasTooltip>;
+    })}
+  </div>;
 }
 
 export function CanvasNoteCard({ node, zoom, active, autoFocus, onActivate, onChange, onMeasure, onDrag, onAttach, attachDisabled, onDuplicate, onRemove }: CanvasNoteCardProps) {
@@ -74,25 +88,18 @@ export function CanvasNoteCard({ node, zoom, active, autoFocus, onActivate, onCh
 
   return (
     <article ref={cardRef} data-canvas-note={node.id} data-tone={tone} onPointerDown={onActivate} onFocus={onActivate}
-      className={`group/note ${noteCardClass} ${active ? 'z-30 border-(--cl-accent)' : 'z-20 border-(--cl-border-strong)'}`}
+      className={`group/note ${noteCardClass} ${active ? 'z-30' : 'z-20 border-(--cl-border-strong)'}`}
       style={{ left: node.x, top: node.y, width: node.width, minHeight: DEFAULT_NOTE_HEIGHT,
-        backgroundColor: noteSurface(tone) }}>
-      <div data-canvas-note-grip className="flex h-6 touch-none cursor-grab select-none items-center justify-between px-0.5 text-(color:--cl-text-subtle) active:cursor-grabbing"
+        backgroundColor: noteSurface(tone), borderColor: active ? noteToneColors[tone] : undefined }}>
+      <div data-canvas-note-grip className="flex min-h-6 flex-wrap touch-none cursor-grab select-none items-center justify-between text-(color:--cl-text-subtle) active:cursor-grabbing"
         onPointerDown={(event) => {
           if ((event.target as Element).closest('button')) return;
           onDrag(event, { ...node, height: cardRef.current?.offsetHeight ?? DEFAULT_NOTE_HEIGHT },
             { kind: 'move', apply: (x, y) => onChange({ x, y }) });
         }}>
-        <span title={t('canvas.moveNote')}><GripHorizontal aria-hidden="true" className="size-4" /></span>
-        <div className={`flex items-center gap-0.5 ${active ? '' : 'opacity-40 group-hover/note:opacity-100 group-focus-within/note:opacity-100'}`}>
-          {NOTE_TONES.map((option) => {
-            const label = t(`canvas.tone.${option}`);
-            return <CanvasTooltip key={option} label={label}><button type="button" className={noteActionClass} aria-label={label} aria-pressed={tone === option}
-              onClick={() => onChange({ tone: option })}>
-              <span className="size-2 rounded-full" style={{ backgroundColor: noteToneColors[option],
-                outline: tone === option ? `1px solid ${noteToneColors[option]}` : undefined, outlineOffset: 2 }} />
-            </button></CanvasTooltip>;
-          })}
+        <CanvasTooltip label={t('canvas.moveNote')}><span><GripHorizontal aria-hidden="true" className="size-4" /></span></CanvasTooltip>
+        <NoteTonePicker tone={tone} onChange={(next) => { if (next !== tone) onChange({ tone: next }); }} />
+        <div className={`flex items-center gap-0.5 transition-opacity ${active ? '' : 'opacity-70 group-hover/note:opacity-100 group-focus-within/note:opacity-100 pointer-coarse:opacity-100'}`}>
           <CanvasTooltip label={t('canvas.attachNote')}><button type="button" className={noteActionClass} aria-label={t('canvas.attachNote')}
             data-note-attach="true" disabled={attachDisabled} onClick={onAttach}>
             <Crosshair aria-hidden="true" className="size-3.5" />

@@ -91,7 +91,7 @@ const modeTools = [
   { id: 'spec', label: 'stage.specTool', hint: 'stage.specHint', shortcut: 'S', Icon: Layers },
   { id: 'bench', label: 'stage.benchTool', hint: 'stage.benchTitle', shortcut: 'B', Icon: Sliders },
 ] as const;
-const topControl = 'inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-(--cl-radius-control) text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text) aria-pressed:bg-(--cl-accent-soft) aria-pressed:text-(color:--cl-accent-text) aria-expanded:bg-(--cl-hover)';
+const topControl = 'inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-(--cl-radius-control) text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text) active:bg-(--cl-pressed) aria-pressed:bg-(--cl-accent-soft) aria-pressed:text-(color:--cl-accent-text) aria-expanded:bg-(--cl-hover)';
 const toolControl = `${topControl} w-6 max-[479px]:w-5 max-[359px]:w-[17px] sm:w-7`;
 const sideControl = `${topControl} w-6 max-[479px]:w-5 max-[379px]:w-[18px] max-[359px]:w-4 sm:w-7`;
 const primaryControl = `${topControl} border border-(--cl-border) bg-(--cl-bg)/70 px-1.5 font-medium aria-pressed:border-(--cl-accent)`;
@@ -860,7 +860,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       className={`absolute z-10 touch-none focus-visible:outline-none ${preview || isPanning || handActive ? 'pointer-events-none' : ''}
         ${vertical ? 'inset-y-0 w-[7px] cursor-ew-resize' : 'inset-x-0 h-[7px] cursor-ns-resize'}`}
       style={vertical ? { left: screen - 3 } : { top: screen - 3 }}>
-      <span className={`pointer-events-none absolute bg-[#06B6D4] ${selected ? 'opacity-100 shadow-[0_0_0_1px_#06b6d43d]' : 'opacity-75'}
+      <span className={`pointer-events-none absolute bg-(--cl-info) ${selected ? 'opacity-100 ring-1 ring-(--cl-info)/25' : 'opacity-75'}
         ${vertical ? 'inset-y-0 left-[3px] w-px' : 'inset-x-0 top-[3px] h-px'}`} />
     </button>;
   }
@@ -2045,7 +2045,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
             if (end <= start) return null;
             return <div key={`${line.axis}:${line.position}`} data-snap-line={line.axis} aria-hidden="true"
               className="pointer-events-none absolute z-50" style={{
-                backgroundColor: line.kind === 'guide' ? 'var(--cl-accent)' : '#F43F5E',
+                backgroundColor: line.kind === 'guide' ? 'var(--cl-info)' : 'var(--cl-danger)',
                 ...(vertical ? { left: position, top: start, width: hairline, height: end - start }
                   : { left: start, top: position, height: hairline, width: end - start }),
               }} />;
@@ -2245,7 +2245,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       {mode === 'bench' && (
         <div
           data-floating-ui="true"
-          className="fixed right-4 top-22 z-30 max-h-[calc(100dvh-6.5rem)] w-68 max-w-[calc(100vw-2rem)] overflow-auto rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface) p-3.5 shadow-(--cl-shadow-float) backdrop-blur-xl"
+          className="fixed right-4 top-22 z-30 max-h-[calc(100dvh-6.5rem)] w-68 max-w-[calc(100vw-2rem)] overflow-auto rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) p-3.5 shadow-(--cl-shadow-float)"
         >
           <div className="mb-3 flex items-center justify-between">
             <span className="text-(length:--cl-font-body) font-semibold">{t('stage.benchTitle')}</span>
@@ -2301,7 +2301,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       {drawerOpen && (
         <aside
           data-floating-ui="true"
-          className="fixed bottom-41 right-4 top-22 z-35 flex w-80 max-w-[calc(100vw-2rem)] flex-col rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface) shadow-(--cl-shadow-float) backdrop-blur-xl"
+          className="fixed bottom-41 right-4 top-22 z-35 flex w-80 max-w-[calc(100vw-2rem)] flex-col rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) shadow-(--cl-shadow-float)"
         >
           <div className="flex items-center justify-between border-b border-(--cl-border) px-4 py-3">
             <div>

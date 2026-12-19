@@ -100,7 +100,7 @@ export function SpecDocDrawer({
   return (
     <aside
       data-floating-ui="true"
-      className="fixed bottom-24 left-5 top-16 z-35 flex w-[400px] max-w-[calc(100vw-40px)] flex-col rounded-(--cl-radius-panel) border shadow-(--cl-shadow-float) backdrop-blur-xl border-(--cl-border) bg-(--cl-surface)"
+      className="fixed bottom-24 left-5 top-16 z-35 flex w-[400px] max-w-[calc(100vw-40px)] flex-col rounded-(--cl-radius-panel) border shadow-(--cl-shadow-float) border-(--cl-border) bg-(--cl-surface-solid)"
     >
       {/* Header + Tabs */}
       <div className="flex items-center justify-between border-b border-(--cl-border) px-4 py-3">
@@ -112,7 +112,7 @@ export function SpecDocDrawer({
             onClick={() => setTab('callouts')}
             className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
               tab === 'callouts'
-                ? 'bg-(--cl-inverse) text-(color:--cl-inverse-text) shadow-(--cl-shadow-small)'
+                ? 'bg-(--cl-surface-solid) text-(color:--cl-text) shadow-(--cl-shadow-small)'
                 : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
             }`}
           >
@@ -124,7 +124,7 @@ export function SpecDocDrawer({
             onClick={() => setTab('system')}
             className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
               tab === 'system'
-                ? 'bg-(--cl-inverse) text-(color:--cl-inverse-text) shadow-(--cl-shadow-small)'
+                ? 'bg-(--cl-surface-solid) text-(color:--cl-text) shadow-(--cl-shadow-small)'
                 : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'
             }`}
           >
@@ -194,7 +194,7 @@ export function SpecDocDrawer({
 
                   {group.items.map((item) => {
                     const isEditing = editingId === item.id;
-                    const color = item.accent || 'var(--cl-danger)';
+                    const color = item.accent || 'var(--cl-text-muted)';
 
                     return (
                       <div
