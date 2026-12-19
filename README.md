@@ -54,6 +54,14 @@ CRAFT_LAB_STUDIES_DIR=./studies pnpm dev
 
 提交前在仓库根目录运行 `pnpm typecheck && pnpm build`。两项都通过才算检查完成。
 
+## 官网与在线演示（Website & Live Demo）
+
+[craftlab.conteman.com](https://craftlab.conteman.com) 提供产品介绍和内置 Starter Showcase 在线演示。
+
+- `pnpm site:dev`：在 `http://127.0.0.1:4331` 开发官网。
+- `pnpm site:build`：将官网和零后端演示构建到 `website/dist/`，演示地址为 `/demo/#/study/starter-showcase`。构建只打包内置示例。
+- `pnpm site:preview`：在 `http://127.0.0.1:4331` 预览完整产物。可将 `website/dist/` 部署到 Cloudflare Pages 或使用 `website/wrangler.jsonc` 配置 Workers Static Assets。
+
 ## CLI
 
 命令从本体仓库根目录执行。加 `--json` 的命令输出可供程序读取的 JSON。

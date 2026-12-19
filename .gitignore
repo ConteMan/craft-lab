@@ -5,3 +5,5 @@ dist/
 *.log
 studies/*
 !studies/.gitkeep
+
+website/dist/

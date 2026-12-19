@@ -54,6 +54,14 @@ CRAFT_LAB_STUDIES_DIR=./studies pnpm dev
 
 Before committing, run `pnpm typecheck && pnpm build` from the repository root. Both commands have to succeed.
 
+## Website & Live Demo
+
+[craftlab.conteman.com](https://craftlab.conteman.com) presents Craft Lab and the bundled Starter Showcase live demo.
+
+- `pnpm site:dev`: develop the website at `http://127.0.0.1:4331`.
+- `pnpm site:build`: build the website and zero-backend demo into `website/dist/`, with the demo at `/demo/#/study/starter-showcase`. Only the bundled study is included.
+- `pnpm site:preview`: preview the complete output at `http://127.0.0.1:4331`. Deploy `website/dist/` to Cloudflare Pages or use `website/wrangler.jsonc` for Workers Static Assets.
+
 ## CLI
 
 Run these from the workbench root. Commands that accept `--json` print JSON for other programs.

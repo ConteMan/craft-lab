@@ -39,8 +39,9 @@ export function isStoredCanvasImage(url: string) {
 
 export function resolveStudyAssetUrl(url: string): string {
   const assetBase = (import.meta.env.VITE_ASSET_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  if (!assetBase || !url.startsWith('/study-shots/')) return url;
-  return `${assetBase}${url}`;
+  if (!url.startsWith('/study-shots/')) return url;
+  const base = assetBase || import.meta.env.BASE_URL.replace(/\/+$/, '');
+  return `${base}${url}`;
 }
 
 export function readStoredCanvasImage(url: string): Promise<string | undefined> {

@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-19
+
+### Added
+
+- 独立产品官网 `website/`，支持简体中文与英文、三态主题、真实产品截图、可切换文件预览及一键复制快速开始命令。
+- `pnpm site:build` 使用隔离的临时研究目录打包内置 Starter Showcase，在 `/demo/` 提供零后端在线演示；新增 Cloudflare 静态部署配置。
+
+### Fixed
+
+- `/study-shots/` 素材 URL 在子路径部署时遵循 Vite `BASE_URL`，保留现有 `VITE_ASSET_BASE_URL` 远程覆盖能力。
+
 ## [0.13.2] - 2026-12-19
 
 ### Changed
