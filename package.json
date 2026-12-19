@@ -1,11 +1,26 @@
 {
   "name": "craft-lab",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "description": "A local-first design context and research workbench for people and AI agents.",
   "license": "MIT",
   "homepage": "https://craftlab.conteman.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ConteMan/craft-lab.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ConteMan/craft-lab/issues"
+  },
+  "keywords": [
+    "design-system",
+    "ui-teardown",
+    "design-workbench",
+    "canvas",
+    "annotations",
+    "ai-agents",
+    "local-first"
+  ],
   "packageManager": "pnpm@11.23.0",
-  "private": true,
   "type": "module",
   "bin": { "craft-lab": "./bin/craft-lab.mjs" },
   "engines": { "node": ">=22.0.0" },

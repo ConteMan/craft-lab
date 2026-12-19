@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-19
+
+### Changed
+- **npm Public Package Metadata** / **开放 npm 公开包元信息**：移除 `"private": true`，补齐 `repository`、`bugs`、`keywords` 字段并同步 Homebrew / Scoop 打包清单，正式就绪发布 `craft-lab` 至 npm。
+
 ## [0.16.0] - 2026-12-19
 
 ### Added
