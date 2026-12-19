@@ -10,6 +10,7 @@ const shortcuts = [
   ['stage.specHint', 'S', '2'],
   ['stage.benchTitle', 'B', '4'],
   ['guide.note', 'N'],
+  ['callout.cancelPick', 'Esc'],
   ['guide.group', 'G'],
   ['guide.fit', 'F'],
   ['guide.designSystem', 'D'],
@@ -97,9 +98,9 @@ export function QuickGuideModal({ onClose }: { onClose: () => void }) {
       <div>
         <header className="flex items-center justify-between gap-4 border-b border-(--cl-border) px-5 py-3 sm:px-6">
           <h2 id={heading} className="text-(length:--cl-font-display) font-semibold tracking-tight">{t('guide.title')}</h2>
-          <button ref={closeRef} type="button" aria-label={t('app.close')} onClick={onClose} className={`${iconControl} size-8`}>
+          <CanvasTooltip label={t('app.close')}><button ref={closeRef} type="button" aria-label={t('app.close')} onClick={onClose} className={`${iconControl} size-8`}>
             <X size={16} aria-hidden="true" />
-          </button>
+          </button></CanvasTooltip>
         </header>
         <div className="grid gap-6 p-5 sm:grid-cols-[1fr_1.08fr] sm:p-6">
           <section>

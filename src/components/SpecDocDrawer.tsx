@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import type { CalloutItem, StudyDesignSystem } from '../types';
+import { CanvasTooltip } from './CanvasTooltip';
 
 interface SpecDocDrawerProps {
   open: boolean;
@@ -18,8 +19,8 @@ interface SpecDocDrawerProps {
   studyTitle: string;
   callouts: CalloutItem[];
   designSystem?: StudyDesignSystem;
-    onFocusCallout: (item: CalloutItem) => void;
-  onUpdateCallout: (id: string, patch: { title: string; note: string }) => Promise<void>;
+  onFocusCallout: (item: CalloutItem) => void;
+  onUpdateCallout: (id: string, patch: { title: string; note: string }) => Promise<boolean>;
 }
 
 export function SpecDocDrawer({
@@ -28,7 +29,7 @@ export function SpecDocDrawer({
   studyTitle,
   callouts,
   designSystem,
-    onFocusCallout,
+  onFocusCallout,
   onUpdateCallout,
 }: SpecDocDrawerProps) {
   const { t } = useI18n();
@@ -86,11 +87,11 @@ export function SpecDocDrawer({
     if (!editingId || !draftTitle.trim()) return;
     setSaving(true);
     try {
-      await onUpdateCallout(editingId, {
+      const saved = await onUpdateCallout(editingId, {
         title: draftTitle.trim(),
         note: draftNote.trim(),
       });
-      setEditingId(null);
+      if (saved) setEditingId(null);
     } finally {
       setSaving(false);
     }
@@ -132,14 +133,14 @@ export function SpecDocDrawer({
           </button>
         </div>
 
-        <button
+        <CanvasTooltip label={t('app.close')}><button
           type="button"
           onClick={onClose}
           aria-label={t('app.close')}
           className="rounded-md p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
         >
           <X className="h-4 w-4" />
-        </button>
+        </button></CanvasTooltip>
       </div>
 
       {/* Tab 1: All Callouts Document View */}
@@ -248,29 +249,29 @@ export function SpecDocDrawer({
                                 </span>
                               </div>
                               <div className="flex shrink-0 items-center gap-0.5">
-                                <button
+                                <CanvasTooltip label={t('doc.focusTitle')}><button
                                   type="button"
                                   onClick={() => onFocusCallout(item)}
                                   className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                                  title={t('doc.focusTitle')}
+                                  aria-label={t('doc.focusTitle')}
                                 >
                                   <Crosshair className="h-3.5 w-3.5" />
-                                </button>
-                                <button
+                                </button></CanvasTooltip>
+                                <CanvasTooltip label={t('doc.copyItemTitle')}><button
                                   type="button"
                                   onClick={() =>
                                     copyText(item.id, `**${item.title}**\n${item.note}`)
                                   }
                                   className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                                  title={t('doc.copyItemTitle')}
+                                  aria-label={t('doc.copyItemTitle')}
                                 >
                                   {copiedKey === item.id ? (
                                     <Check className="h-3.5 w-3.5 text-(color:--cl-success-text)" />
                                   ) : (
                                     <Copy className="h-3.5 w-3.5" />
                                   )}
-                                </button>
-                                <button
+                                </button></CanvasTooltip>
+                                <CanvasTooltip label={t('doc.editItemTitle')}><button
                                   type="button"
                                   onClick={() => {
                                     setEditingId(item.id);
@@ -278,10 +279,10 @@ export function SpecDocDrawer({
                                     setDraftNote(item.note);
                                   }}
                                   className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                                  title={t('doc.editItemTitle')}
+                                  aria-label={t('doc.editItemTitle')}
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
-                                </button>
+                                </button></CanvasTooltip>
                               </div>
                             </div>
                             <p className="select-text text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text-subtle)">

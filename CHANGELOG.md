@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-19
+
+### Added
+- **Unified note cards / 统一说明卡** — Pick an element to create an anchored note, attach a free note, or move an existing anchor. Press Esc to cancel. 点选元素即可新建锚定说明卡、锚定自由说明卡或重新指向元素，按 Esc 取消拾取。
+- **Callout editing / 拆解卡共编** — Edit or delete existing callouts and detach them into free notes on the canvas. The static demo saves changes in the browser. 既有拆解卡可编辑、删除或在原位解除锚定，静态试玩将改动保存在浏览器中。
+
 ## [0.19.1] - 2026-12-19
 
 ### Changed

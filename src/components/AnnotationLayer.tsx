@@ -2,10 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { ReactNode, RefObject } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
-import type { AnnotationItem, AnnotationTag } from '../types';
+import type { AnnotationItem, AnnotationTag, CalloutItem } from '../types';
 import { getAnnotationAnchor } from '../lib/annotations';
 import type { AnnotationPayload } from '../lib/storageAdapter';
 import { getIframeTargetClip, observeCanvasContent } from './CalloutOverlay';
+import { CanvasTooltip } from './CanvasTooltip';
 
 export const TAG_META: Record<AnnotationTag, { color: string; bg: string }> = {
   tweak: { color: 'text-(color:--cl-danger-text)', bg: 'bg-(--cl-danger)/10 border-(--cl-danger)/25' },
@@ -25,10 +26,10 @@ function findUniqueTarget(root: HTMLElement | Document, selector: string) {
 }
 
 function buildUniqueSelector(
-  el: HTMLElement,
+  el: Element,
   root: HTMLElement | Document
-): { selector: string; label: string; anchor: HTMLElement } {
-  const calloutEl = el.closest('[data-callout]') as HTMLElement | null;
+): { selector: string; label: string; anchor: Element } {
+  const calloutEl = el.closest('[data-callout]');
   if (calloutEl && root.contains(calloutEl)) {
     const key = calloutEl.getAttribute('data-callout') || '';
     const selector = `[data-callout="${CSS.escape(key)}"]`;
@@ -54,7 +55,7 @@ function buildUniqueSelector(
 
   // Walk up to build a unique CSS selector within root
   const parts: string[] = [];
-  let cur: HTMLElement | null = el;
+  let cur: Element | null = el;
   const stopNode = 'body' in root ? root.documentElement : root;
 
   while (cur && cur !== stopNode && cur.tagName !== 'HTML') {
@@ -87,6 +88,11 @@ function buildUniqueSelector(
   return { selector: parts.join(' > ') || shortDesc, label, anchor: el };
 }
 
+export interface PickedCalloutTarget {
+  selector: string;
+  placement: NonNullable<CalloutItem['placement']>;
+}
+
 interface AnnotationLayerProps {
   windowRef: RefObject<HTMLDivElement | null>;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -96,6 +102,7 @@ interface AnnotationLayerProps {
   active: boolean;
   suspended: boolean;
   showPins: boolean;
+  onPickTarget?: (target: PickedCalloutTarget) => void;
   view: string;
   zoom?: number;
   annotations: AnnotationItem[];
@@ -210,6 +217,7 @@ export function AnnotationLayer({
   active,
   suspended,
   showPins,
+  onPickTarget,
   view,
   zoom = 1,
   annotations,
@@ -359,9 +367,9 @@ export function AnnotationLayer({
 
   // Hover & click inspection in annotate mode
   useEffect(() => {
-    if (!active) {
+    if (!active) setDraft(null);
+    if (!active && !onPickTarget) {
       setHoverBox(null);
-      setDraft(null);
       return;
     }
     if (suspended) {
@@ -372,7 +380,7 @@ export function AnnotationLayer({
     const winEl = windowRef.current;
     if (!winEl) return;
 
-    const inspectAtPoint = (clientX: number, clientY: number, fallbackTarget: HTMLElement) => {
+    const inspectAtPoint = (clientX: number, clientY: number, fallbackTarget: Element) => {
       const wRect = winEl.getBoundingClientRect();
       const inv = zoom > 0 ? 1 / zoom : 1;
       const iframeEl = iframeRef?.current;
@@ -394,10 +402,13 @@ export function AnnotationLayer({
             const scaleY = iRect.height > 0 ? iframeEl.clientHeight / iRect.height : inv;
             const ix = (clientX - iRect.left) * scaleX;
             const iy = (clientY - iRect.top) * scaleY;
-            const hit = iframeDoc.elementFromPoint(ix, iy) as HTMLElement | null;
+            const hit = iframeDoc.elementFromPoint(ix, iy);
             if (hit && hit.tagName !== 'HTML') {
               const { selector, label, anchor } = buildUniqueSelector(hit, iframeDoc);
               const hRect = anchor.getBoundingClientRect();
+              const clip = onPickTarget ? getIframeTargetClip(anchor, iframeEl) : hRect;
+              const left = Math.max(hRect.left, clip.left);
+              const top = Math.max(hRect.top, clip.top);
               const offsetX = (iRect.left - wRect.left) * inv;
               const offsetY = (iRect.top - wRect.top) * inv;
               return {
@@ -408,10 +419,10 @@ export function AnnotationLayer({
                 ...getElementAnchorPoint(hRect, ix, iy),
                 scrollY: Math.round(iframeWin.scrollY),
                 box: {
-                  left: offsetX + hRect.left,
-                  top: offsetY + hRect.top,
-                  width: hRect.width,
-                  height: hRect.height,
+                  left: offsetX + left,
+                  top: offsetY + top,
+                  width: Math.min(hRect.right, clip.right) - left,
+                  height: Math.min(hRect.bottom, clip.bottom) - top,
                   label,
                 },
               };
@@ -422,7 +433,9 @@ export function AnnotationLayer({
         }
       }
 
-      const { selector, label, anchor } = buildUniqueSelector(fallbackTarget, winEl);
+      const content = winEl.querySelector<HTMLElement>(':scope > [data-specimen-content]');
+      if (onPickTarget && (iframeEl || !content || fallbackTarget === content || !content.contains(fallbackTarget))) return null;
+      const { selector, label, anchor } = buildUniqueSelector(fallbackTarget, onPickTarget && content ? content : winEl);
       const tRect = anchor.getBoundingClientRect();
       const elementPoint = iframeEl ? null : getElementAnchorPoint(tRect, clientX, clientY);
       return {
@@ -445,17 +458,21 @@ export function AnnotationLayer({
 
     const handleMove = (e: MouseEvent) => {
       if (draft) return;
-      const target = e.target as HTMLElement | null;
+      const target = e.target as Element | null;
       if (!target || !winEl.contains(target) || target.closest('[data-annotation-ui]')) {
         setHoverBox(null);
         return;
       }
       const res = inspectAtPoint(e.clientX, e.clientY, target);
-      setHoverBox(res.box);
+      setHoverBox(res?.box ?? null);
     };
 
+    const clearHover = () => setHoverBox(null);
+    const handlePointer = (event: PointerEvent) => {
+      if (onPickTarget && event.button === 0) event.stopPropagation();
+    };
     const handleClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
+      const target = e.target as Element | null;
       if (!target || !winEl.contains(target) || target.closest('[data-annotation-ui]')) {
         return;
       }
@@ -465,6 +482,21 @@ export function AnnotationLayer({
       const xPct = clamp((e.clientX - wRect.left) / wRect.width, 0, 1);
       const yPct = clamp((e.clientY - wRect.top) / wRect.height, 0, 1);
       const res = inspectAtPoint(e.clientX, e.clientY, target);
+      if (!res) return;
+      if (onPickTarget) {
+        const { box, selector } = res;
+        if (!selector || box.width <= 0 || box.height <= 0) return;
+        const edges = [
+          { placement: 'top', distance: box.top },
+          { placement: 'bottom', distance: winEl.clientHeight - box.top - box.height },
+          { placement: 'left', distance: box.left },
+          { placement: 'right', distance: winEl.clientWidth - box.left - box.width },
+        ] as const;
+        const nearest = edges.reduce((closest, edge) => edge.distance < closest.distance ? edge : closest);
+        setHoverBox(null);
+        onPickTarget({ selector, placement: nearest.placement });
+        return;
+      }
       onSelectId(null);
       setDraft({
         xPct,
@@ -486,12 +518,18 @@ export function AnnotationLayer({
     };
 
     winEl.addEventListener('mousemove', handleMove, true);
+    winEl.addEventListener('mouseleave', clearHover);
+    winEl.addEventListener('pointerdown', handlePointer, true);
+    winEl.addEventListener('pointerup', handlePointer, true);
     winEl.addEventListener('click', handleClick, true);
     return () => {
       winEl.removeEventListener('mousemove', handleMove, true);
+      winEl.removeEventListener('mouseleave', clearHover);
+      winEl.removeEventListener('pointerdown', handlePointer, true);
+      winEl.removeEventListener('pointerup', handlePointer, true);
       winEl.removeEventListener('click', handleClick, true);
     };
-  }, [active, suspended, draft, windowRef, iframeRef, onSelectId, zoom]);
+  }, [active, suspended, draft, windowRef, iframeRef, onSelectId, onPickTarget, zoom]);
 
   const handleSave = async () => {
     if (!draft || saving || !note.trim()) return;
@@ -513,7 +551,7 @@ export function AnnotationLayer({
   return (
     <div ref={layerRef} className="pointer-events-none absolute inset-0 z-30">
       {/* Hover element highlight in annotate mode */}
-      {active && hoverBox && (
+      {(active || onPickTarget) && hoverBox && (
         <div
           className="pointer-events-none absolute rounded border-[1.5px] border-(--cl-accent) bg-(--cl-accent-soft) transition-all duration-75"
           style={{
@@ -544,7 +582,7 @@ export function AnnotationLayer({
               className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2"
               style={{ left: pos.leftPx, top: pos.topPx }}
             >
-              <button
+              <CanvasTooltip label={item.note}><button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -559,10 +597,10 @@ export function AnnotationLayer({
                       ? 'scale-110 bg-(--cl-accent-text)'
                       : 'bg-(--cl-danger-text)'
                 }`}
-                title={item.note}
+                aria-label={item.note}
               >
                 {isResolved ? <Check className="h-3 w-3" /> : idx + 1}
-              </button>
+              </button></CanvasTooltip>
             </div>
           );
         })}
@@ -583,30 +621,30 @@ export function AnnotationLayer({
               {t(annotationTagKeys[selectedItem.tag] ?? annotationTagKeys.tweak)}
             </span>
             <div className="flex items-center gap-1">
-              <button
+              <CanvasTooltip label={t(selectedIsResolved ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}><button
                 type="button"
                 onClick={() => onToggleStatus(selectedItem)}
                 className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-success-text)"
-                title={t(selectedIsResolved ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}
+                aria-label={t(selectedIsResolved ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}
               >
                 <Check className="h-3.5 w-3.5" />
-              </button>
-              <button
+              </button></CanvasTooltip>
+              <CanvasTooltip label={t('annotation.deleteTitle')}><button
                 type="button"
                 onClick={() => onDelete(selectedItem.id)}
                 className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-danger-text)"
-                title={t('annotation.deleteTitle')}
+                aria-label={t('annotation.deleteTitle')}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </button>
-              <button
+              </button></CanvasTooltip>
+              <CanvasTooltip label={t('app.close')}><button
                 type="button"
                 onClick={() => onSelectId(null)}
                 aria-label={t('app.close')}
                 className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
               >
                 <X className="h-3.5 w-3.5" />
-              </button>
+              </button></CanvasTooltip>
             </div>
           </div>
           {selectedItem.targetLabel && (
@@ -651,14 +689,14 @@ export function AnnotationLayer({
             <span className="truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
               {draft.targetLabel}
             </span>
-            <button
+            <CanvasTooltip label={t('app.close')}><button
               type="button"
               onClick={() => setDraft(null)}
               aria-label={t('app.close')}
               className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
             >
               <X className="h-3.5 w-3.5" />
-            </button>
+            </button></CanvasTooltip>
           </div>
           <div className="mb-2 flex flex-wrap gap-1">
             {(Object.keys(TAG_META) as AnnotationTag[]).map((tagOption) => {

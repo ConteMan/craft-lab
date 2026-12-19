@@ -9,7 +9,7 @@ import { defineConfig, normalizePath, type Plugin, type ViteDevServer } from 'vi
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { version } from './package.json';
-import type { StudyManifest, StudyViewDef } from './src/types';
+import type { CalloutItem, StudyManifest, StudyViewDef } from './src/types';
 import { sanitizeAnnotationAnchor } from './src/lib/annotations';
 import { importStarter, starterSlug } from './scripts/lib/import-starter.mjs';
 import { checkForUpdate } from './scripts/lib/update-check.mjs';
@@ -150,6 +150,45 @@ async function statIfPresent(filePath: string) {
     return await fs.lstat(filePath);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+}
+
+async function resolveStudyDirectory(slug: string) {
+  const directory = studyDirectory(slug);
+  if ((await statIfPresent(path.join(directory, 'manifest.json')))?.isFile()) return directory;
+  const example = path.join(ROOT_DIR, 'examples', slug);
+  return (await statIfPresent(path.join(example, 'manifest.json')))?.isFile() ? example : directory;
+}
+
+function parseCalloutFields(body: Record<string, unknown>, create: boolean) {
+  const fields: Partial<Omit<CalloutItem, 'id'>> = {};
+  const invalid = (key: string) => new StudyRequestError(400, 'invalidCallout', `Invalid callout ${key}`);
+  for (const key of ['selector', 'layer', 'title', 'note', 'layerLabel', 'accent'] as const) {
+    const value = body[key];
+    if (value === undefined && (!create || !['selector', 'layer', 'title', 'note'].includes(key))) continue;
+    if (typeof value !== 'string' || (['selector', 'layer'].includes(key) && !value.trim())) throw invalid(key);
+    fields[key] = key === 'title' || key === 'note' ? value : value.trim();
+  }
+  if (body.views !== undefined) {
+    if (!Array.isArray(body.views) || body.views.some((value) => typeof value !== 'string' || !value.trim())) throw invalid('views');
+    fields.views = Array.from(new Set(body.views.map((value: string) => value.trim())));
+  }
+  const { placement } = body;
+  if (placement !== undefined) {
+    if (placement !== 'top' && placement !== 'bottom' && placement !== 'left' && placement !== 'right') throw invalid('placement');
+    fields.placement = placement;
+  }
+  return fields;
+}
+
+async function readCallouts(filePath: string): Promise<CalloutItem[]> {
+  try {
+    const callouts = JSON.parse(await fs.readFile(filePath, 'utf8'));
+    if (!Array.isArray(callouts)) throw new Error('Expected a callout array');
+    return callouts;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
   }
 }
 
@@ -535,7 +574,7 @@ function craftLabApiPlugin(): Plugin {
         const canvasMatch = pathname.match(/^\/api\/studies\/([^/]+)\/canvas$/);
         if (canvasMatch && (req.method === 'GET' || req.method === 'PUT')) {
           try {
-            const directory = studyDirectory(canvasMatch[1]);
+            const directory = await resolveStudyDirectory(canvasMatch[1]);
             if (!(await statIfPresent(directory))?.isDirectory()) {
               throw new StudyRequestError(404, 'studyMissing', 'Study directory not found');
             }
@@ -638,34 +677,61 @@ function craftLabApiPlugin(): Plugin {
           return;
         }
 
-        // Callouts GET / PATCH: /api/studies/:slug/callouts(/:id)
         const calloutMatch = pathname.match(/^\/api\/studies\/([^/]+)\/callouts(?:\/([^/]+))?$/);
         if (calloutMatch) {
-          const [, slug, id] = calloutMatch;
-          if (!isSafeSlug(slug)) return sendJson(res, 400, { error: 'Invalid slug' });
-          const filePath = path.join(STUDIES_DIR, slug, 'callouts.json');
+          const [, slug, encodedId] = calloutMatch;
+          const method = req.method;
+          const create = method === 'POST' && !encodedId;
+          const read = method === 'GET' && !encodedId;
+          if (!read && !create && !(encodedId && (method === 'PATCH' || method === 'DELETE'))) return next();
+          try {
+            let id: string | undefined;
+            try {
+              id = encodedId === undefined ? undefined : decodeURIComponent(encodedId);
+            } catch {
+              throw new StudyRequestError(400, 'invalidCallout', 'Invalid callout ID');
+            }
+            const directory = await resolveStudyDirectory(slug);
+            const manifestFile = path.join(directory, 'manifest.json');
+            const filePath = path.join(directory, 'callouts.json');
+            if (read) return sendJson(res, 200, { callouts: await readCallouts(filePath) });
 
-          if (req.method === 'GET' && !id) {
-            const callouts = await readJsonFile<unknown[]>(filePath, []);
-            return sendJson(res, 200, { callouts });
+            const body = method === 'DELETE' ? {} : await readStudyRequest(req);
+            const fields = parseCalloutFields(body, create);
+            if (create) {
+              if (body.id !== undefined && (typeof body.id !== 'string' || !body.id.trim())) {
+                throw new StudyRequestError(400, 'invalidCallout', 'Invalid callout ID');
+              }
+              id = typeof body.id === 'string' ? body.id.trim() : `callout-${randomUUID()}`;
+            }
+            const previous = studyMutations.get(directory) ?? Promise.resolve();
+            const mutation = previous.catch(() => {}).then(async () => {
+              if (!(await statIfPresent(manifestFile))?.isFile()) {
+                throw new StudyRequestError(404, 'studyMissing', 'Study not found');
+              }
+              const callouts = await readCallouts(filePath);
+              const index = callouts.findIndex((item) => item?.id === id);
+              if (create && index !== -1) throw new StudyRequestError(409, 'calloutExists', 'Callout ID already exists');
+              if (!create && index === -1) throw new StudyRequestError(404, 'calloutMissing', 'Callout not found');
+              const callout = create ? { ...fields, id } : { ...callouts[index], ...fields };
+              if (create) callouts.push(callout as CalloutItem);
+              else if (method === 'DELETE') callouts.splice(index, 1);
+              else callouts[index] = callout as CalloutItem;
+              await writeJsonAtomic(filePath, callouts);
+              sendJson(res, create ? 201 : 200, method === 'DELETE' ? { callouts } : { callout, callouts });
+            });
+            studyMutations.set(directory, mutation);
+            try {
+              await mutation;
+            } finally {
+              if (studyMutations.get(directory) === mutation) studyMutations.delete(directory);
+            }
+          } catch (error) {
+            if (error instanceof StudyRequestError) return sendJson(res, error.status, { error: error.message, code: error.code });
+            server.config.logger.error(`Callout request failed: ${error instanceof Error ? error.message : error}`);
+            return sendJson(res, 500, { error: 'Callout request failed', code: 'requestFailed' });
           }
-
-          if (req.method === 'PATCH' && id) {
-            const body = JSON.parse((await readRequestBody(req)) || '{}');
-            const callouts = await readJsonFile<Record<string, unknown>[]>(filePath, []);
-            const idx = callouts.findIndex((c) => c.id === id);
-            if (idx === -1) return sendJson(res, 404, { error: 'Not found' });
-            callouts[idx] = {
-              ...callouts[idx],
-              ...(body.title !== undefined ? { title: String(body.title).trim() } : {}),
-              ...(body.note !== undefined ? { note: String(body.note).trim() } : {}),
-              ...(body.placement !== undefined ? { placement: String(body.placement) } : {}),
-              ...(body.layer !== undefined ? { layer: String(body.layer) } : {}),
-              ...(body.layerLabel !== undefined ? { layerLabel: String(body.layerLabel) } : {}),
-            };
-            await writeJsonAtomic(filePath, callouts);
-            return sendJson(res, 200, { callout: callouts[idx], callouts });
-          }
+          return;
         }
 
         // Annotations CRUD: /api/studies/:slug/annotations(/:id)
@@ -815,7 +881,8 @@ function craftLabStudiesPlugin(): Plugin {
 
         const calloutsPath = path.join(dir, 'callouts.json');
         const hasCallouts = fsSync.existsSync(calloutsPath);
-        if (hasCallouts) imports.push(`import ${cVar} from ${JSON.stringify(normalizePath(calloutsPath))};`);
+        if (hasCallouts && build) imports.push(`import ${cVar} from ${JSON.stringify(normalizePath(calloutsPath))};`);
+        const calloutsSource = build && hasCallouts ? cVar : JSON.stringify(await readJsonFile(calloutsPath, []));
 
         const annotationsPath = path.join(dir, 'annotations.json');
         const hasAnnotations = fsSync.existsSync(annotationsPath);
@@ -844,7 +911,7 @@ function craftLabStudiesPlugin(): Plugin {
 
         items.push(`  {
     manifest: ${mVar},
-    callouts: ${hasCallouts ? cVar : '[]'},
+    callouts: ${calloutsSource},
     initialAnnotations: ${hasAnnotations ? aVar : '[]'},
     initialCanvas: ${canvasSource},
     initialShots: ${JSON.stringify(shots)},
@@ -865,7 +932,7 @@ function craftLabStudiesPlugin(): Plugin {
       const reloadStudies = (filePath: string) => {
         const [slug, entry] = path.relative(STUDIES_DIR, filePath).split(path.sep);
         if (!isSafeSlug(slug) || entry === 'shots' || entry === 'canvas.json' || filePath.endsWith('.tmp')) return;
-        if (invalidateStudies(server, filePath)) {
+        if (invalidateStudies(server, filePath) && entry !== 'callouts.json') {
           server.ws.send({ type: 'full-reload' });
         }
       };

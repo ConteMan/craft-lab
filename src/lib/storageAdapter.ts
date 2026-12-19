@@ -4,6 +4,9 @@ import { importCanvasImage, type ShotFile } from './canvasImageFiles';
 
 export type AnnotationPayload = Omit<AnnotationItem, 'id' | 'status' | 'resolution' | 'createdAt' | 'updatedAt'>;
 type AnnotationResponse = { annotation: AnnotationItem; annotations: AnnotationItem[] };
+export type CalloutPatch = Partial<Omit<CalloutItem, 'id'>>;
+export type CalloutPayload = Omit<CalloutItem, 'id'> & { id?: string };
+type CalloutResponse = { callout: CalloutItem; callouts: CalloutItem[] };
 
 export interface StudyStorageAdapter {
   loadCanvas(slug: string, initialCanvas?: unknown): Promise<unknown>;
@@ -13,7 +16,9 @@ export interface StudyStorageAdapter {
   updateAnnotation(slug: string, id: string, patch: Partial<AnnotationItem>): Promise<AnnotationResponse | null>;
   deleteAnnotation(slug: string, id: string): Promise<AnnotationItem[] | null>;
   loadCallouts(slug: string, initial?: CalloutItem[]): Promise<CalloutItem[]>;
-  updateCallout(slug: string, id: string, patch: Partial<CalloutItem>): Promise<CalloutItem[] | null>;
+  createCallout(slug: string, payload: CalloutPayload): Promise<CalloutResponse | null>;
+  updateCallout(slug: string, id: string, patch: CalloutPatch): Promise<CalloutItem[] | null>;
+  deleteCallout(slug: string, id: string): Promise<CalloutItem[] | null>;
   loadShots(slug: string, initial?: ShotFile[]): Promise<ShotFile[]>;
   uploadShot(slug: string, payload: File): Promise<{ shot: ShotFile; shots?: ShotFile[]; width: number; height: number } | null>;
   patchManifest(slug: string, patch: Partial<StudyManifest>): Promise<StudyManifest | null>;
@@ -66,6 +71,19 @@ export function clearLocalCanvasDraft(slug: string, doc: unknown) {
   }
 }
 
+const localCallouts = new Map<string, CalloutItem[]>();
+const localCalloutKey = (slug: string) => `craft-lab:callouts:v1:${slug}`;
+
+function storeLocalCallouts(slug: string, items: CalloutItem[]) {
+  localCallouts.set(slug, items);
+  try {
+    globalThis.localStorage.setItem(localCalloutKey(slug), JSON.stringify(items));
+  } catch {
+    return items;
+  }
+  return items;
+}
+
 export const defaultStudyStorage: StudyStorageAdapter = {
   async loadCanvas(slug, initialCanvas) {
     const result = await request<{ canvas: unknown }>(studyPath(slug, 'canvas'));
@@ -92,10 +110,40 @@ export const defaultStudyStorage: StudyStorageAdapter = {
   },
   async loadCallouts(slug, initial = []) {
     const result = await request<{ callouts: CalloutItem[] }>(studyPath(slug, 'callouts'));
-    return Array.isArray(result?.callouts) ? result.callouts : initial;
+    if (Array.isArray(result?.callouts)) {
+      localCallouts.delete(slug);
+      return result.callouts;
+    }
+    if (!import.meta.env.PROD) return initial;
+    let items = localCallouts.get(slug) ?? initial;
+    try {
+      const saved = JSON.parse(globalThis.localStorage.getItem(localCalloutKey(slug)) ?? 'null');
+      if (Array.isArray(saved)) items = saved;
+    } catch {
+      // Keep the in-memory list when storage is unavailable.
+    }
+    localCallouts.set(slug, items);
+    return items;
+  },
+  async createCallout(slug, payload) {
+    const local = localCallouts.get(slug);
+    if (!local) return request<CalloutResponse>(studyPath(slug, 'callouts'), 'POST', payload);
+    const callout = { ...payload, id: payload.id ?? `callout-${crypto.randomUUID()}` };
+    if (local.some((item) => item.id === callout.id)) return null;
+    return { callout, callouts: storeLocalCallouts(slug, [...local, callout]) };
   },
   async updateCallout(slug, id, patch) {
+    const local = localCallouts.get(slug);
+    if (local) return local.some((item) => item.id === id)
+      ? storeLocalCallouts(slug, local.map((item) => item.id === id ? { ...item, ...patch } : item)) : null;
     const result = await request<{ callouts: CalloutItem[] }>(studyPath(slug, 'callouts', id), 'PATCH', patch);
+    return result?.callouts ?? null;
+  },
+  async deleteCallout(slug, id) {
+    const local = localCallouts.get(slug);
+    if (local) return local.some((item) => item.id === id)
+      ? storeLocalCallouts(slug, local.filter((item) => item.id !== id)) : null;
+    const result = await request<{ callouts: CalloutItem[] }>(studyPath(slug, 'callouts', id), 'DELETE');
     return result?.callouts ?? null;
   },
   async loadShots(slug, initial = []) {

@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  Crosshair,
   Download,
   Eye,
   EyeOff,
@@ -63,7 +64,9 @@ import { CanvasAnnotationDraftPin, CanvasAnnotationPin, CanvasAnnotationPopover 
 import { CanvasGroupFrame } from './CanvasGroupFrame';
 import { CanvasImageCard } from './CanvasImageCard';
 import { CanvasMinimap } from './CanvasMinimap';
-import { CanvasNoteCard, type StartCanvasDrag } from './CanvasNoteCard';
+import { CanvasNoteCard, noteToneColors, type StartCanvasDrag } from './CanvasNoteCard';
+import { calloutTone } from './CalloutOverlay';
+import type { PickedCalloutTarget } from './AnnotationLayer';
 import { CanvasPageSwitcher } from './CanvasPageSwitcher';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
 import { CanvasRulers, RULER_SIZE } from './CanvasRulers';
@@ -74,7 +77,7 @@ import { handleQuickGuideShortcut, QuickGuideButton, QuickGuideModal } from './Q
 import { SiteHomeLink } from './SiteHomeLink';
 import { StudyModal } from './StudyModal';
 import { isImageTransfer, resolveStudyAssetUrl, type ShotFile } from '../lib/canvasImageFiles';
-import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveLocalCanvasDraft, type AnnotationPayload } from '../lib/storageAdapter';
+import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveLocalCanvasDraft, type AnnotationPayload, type CalloutPatch } from '../lib/storageAdapter';
 
 interface SpecimenStageProps {
   study: LoadedStudy;
@@ -105,6 +108,7 @@ type CanvasNodeKind = 'artboard' | 'note' | 'image' | 'group';
 type GuideDrag = { pointerId: number; guide: CanvasGuide; isNew: boolean; start: number; offset: number; moved: boolean; beforeSnapshot: CanvasHistorySnapshot };
 type LayoutChange = (current: StudyCanvasLayout) => StudyCanvasLayout;
 type GuidePreview = { guide: CanvasGuide; x: number; y: number };
+type CalloutPickState = { kind: 'create' } | { kind: 'attach-note'; noteId: string } | { kind: 'retarget-callout'; calloutId: string };
 
 function loadShowRulers() {
   try {
@@ -186,6 +190,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const [hoverCalloutId, setHoverCalloutId] = useState<string | null>(null);
 
   const [callouts, setCallouts] = useState<CalloutItem[]>(study.callouts);
+  const [calloutsReady, setCalloutsReady] = useState(false);
+  const [calloutPickState, setCalloutPickState] = useState<CalloutPickState | null>(null);
+  const [calloutBusy, setCalloutBusy] = useState(false);
+  const [calloutReveal, setCalloutReveal] = useState<{ id: string; edit: boolean; boardId: string }>();
+  const calloutWriting = useRef(false);
+  const convertingNote = useRef(false);
   const [annotations, setAnnotations] = useState<AnnotationItem[]>(study.initialAnnotations);
   const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null);
   const [draftAnchor, setDraftAnchor] = useState<CanvasAnchor | null>(null);
@@ -253,8 +263,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const followingBoard = useRef<{ id: string; viewId: string; fit?: boolean } | null>(null);
   const followingImagePin = useRef<ImageAnchor | null>(null);
   const handActive = canvasTool === 'hand' || spacePressed;
-  const annotatingCanvas = mode === 'annotate' && !handActive && !isPanning && !boardGesture;
-  const showPins = mode === 'annotate' || drawerOpen;
+  const annotatingCanvas = mode === 'annotate' && !calloutPickState && !handActive && !isPanning && !boardGesture;
+  const showPins = !calloutPickState && (mode === 'annotate' || drawerOpen);
   const pageAnnotations = useMemo(() => annotations.flatMap<CanvasAnnotation>((item, index) => {
     const anchor = getAnnotationAnchor(item);
     return anchor.kind !== 'dom' && anchor.pageId === page.id ? [{ item, anchor, number: index + 1 }] : [];
@@ -422,6 +432,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     setSelectedAnnId(null);
     setDraftAnchor(null);
     setHoverCalloutId(null);
+    setCalloutPickState(null);
+    setCalloutReveal(undefined);
     setDrawerOpen(false);
     setDocDrawerOpen(false);
     setMode((current) => current === 'bench' ? 'spec' : current);
@@ -443,7 +455,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function removePage(id: string) {
-    if (pages.length < 2) return;
+    if (pages.length < 2 || convertingNote.current) return;
     const remaining = pages.filter((entry) => entry.id !== id);
     if (id === activePageId) {
       switchPage(remaining[Math.min(pages.findIndex((entry) => entry.id === id), remaining.length - 1)],
@@ -454,7 +466,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function restoreHistory(direction: 'undo' | 'redo') {
-    if (gesturePointer.current !== null) return;
+    if (gesturePointer.current !== null || convertingNote.current) return;
     const current = layoutRef.current;
     const step = direction === 'undo' ? undoCanvasHistory : redoCanvasHistory;
     const result = step(historyRef.current, captureCanvasSnapshot(current));
@@ -626,7 +638,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function startBoardGesture(pointerId: number) {
-    if (gesturePointer.current !== null || panStart.current) return false;
+    if (gesturePointer.current !== null || panStart.current || convertingNote.current) return false;
     cameraUsed.current = true;
     followingBoard.current = null;
     followingImagePin.current = null;
@@ -1038,7 +1050,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       if (mounted) setAnnotations(items);
     });
     void defaultStudyStorage.loadCallouts(slug, study.callouts).then((items) => {
-      if (mounted) setCallouts(items);
+      if (!mounted) return;
+      setCallouts(items);
+      setCalloutsReady(true);
     });
     void defaultStudyStorage.loadShots(slug, study.initialShots).then((items) => {
       if (mounted) setShots((current) => Array.from(new Map([...items, ...current].map((entry) => [entry.url, entry])).values()));
@@ -1084,6 +1098,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   }
 
   function changeMode(next: StageMode) {
+    setCalloutPickState(null);
     if (next === 'annotate' || next === 'interact') setCanvasTool('select');
     if (next !== 'annotate') setDraftAnchor(null);
     setMode(next);
@@ -1096,6 +1111,11 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       move(delta.dx, delta.dy, true);
     }
     if (editingStudy || guideOpen || event.defaultPrevented || event.altKey || event.isComposing) return;
+    if (event.key === 'Escape' && calloutPickState) {
+      event.preventDefault();
+      setCalloutPickState(null);
+      return;
+    }
     if (handleQuickGuideShortcut(event, () => { setSpacePressed(false); setGuideOpen(true); })) return;
     if (!canvasReady) return;
     const key = event.key.toLowerCase();
@@ -1322,10 +1342,112 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     await defaultStudyStorage.patchManifest(manifest.slug, { status: next });
   };
 
-  const handleUpdateCallout = async (id: string, patch: { title: string; note: string }) => {
-    const items = await defaultStudyStorage.updateCallout(manifest.slug, id, patch);
-    if (items) setCallouts(items);
-  };
+  async function writeCallouts(write: () => Promise<CalloutItem[] | null>, conversion = false) {
+    if (!calloutsReady || calloutWriting.current || (conversion && gesturePointer.current !== null)) return false;
+    calloutWriting.current = true;
+    convertingNote.current = conversion;
+    setCalloutBusy(true);
+    try {
+      const items = await write();
+      if (items) {
+        setCallouts(items);
+        return true;
+      }
+      showCanvasNotice('error', t('callout.writeFailed'));
+      return false;
+    } finally {
+      calloutWriting.current = false;
+      convertingNote.current = false;
+      setCalloutBusy(false);
+    }
+  }
+
+  function handleUpdateCallout(id: string, patch: CalloutPatch) {
+    return writeCallouts(() => defaultStudyStorage.updateCallout(manifest.slug, id, patch));
+  }
+
+  function beginCalloutPick(intent: CalloutPickState) {
+    if (!canvasReady || !calloutsReady || !artboards.length || calloutWriting.current) return;
+    setCanvasTool('select');
+    if (document.activeElement instanceof HTMLIFrameElement) document.activeElement.blur();
+    setSpacePressed(false);
+    setDraftAnchor(null);
+    setSelectedAnnId(null);
+    setDrawerOpen(false);
+    setDocDrawerOpen(false);
+    setHoverCalloutId(null);
+    setCalloutPickState(intent);
+  }
+
+  function changeConvertedNotes(change: (current: CanvasPage) => CanvasPage) {
+    replaceHistory(createCanvasHistory());
+    updateLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === page.id ? change(entry) : entry) }), false);
+    pendingDocument.current = toCanvasDocument(layoutRef.current);
+    flushCanvas();
+  }
+
+  function pickCalloutTarget(board: ArtboardNode, target: PickedCalloutTarget) {
+    const intent = calloutPickState;
+    if (!intent || calloutWriting.current) return;
+    const note = intent.kind === 'attach-note' ? layoutRef.current.pages.find((entry) => entry.id === page.id)
+      ?.notes.find((entry) => entry.id === intent.noteId) : undefined;
+    changeMode('spec');
+    if (intent.kind === 'attach-note' && !note) return;
+    activateArtboard(board.id);
+    setActiveLayer('all');
+
+    const anchor = { ...target, views: [board.viewId] };
+    const reveal = (id: string, edit: boolean) => {
+      if (layoutRef.current.activePageId !== page.id) return;
+      setHoverCalloutId(id);
+      setCalloutReveal({ id, edit, boardId: board.id });
+    };
+    void writeCallouts(async () => {
+      if (intent.kind === 'retarget-callout') {
+        const items = await defaultStudyStorage.updateCallout(manifest.slug, intent.calloutId, anchor);
+        if (items) reveal(intent.calloutId, false);
+        return items;
+      }
+      const result = await defaultStudyStorage.createCallout(manifest.slug, {
+        ...anchor, layer: 'notes', layerLabel: t('callout.notesLayer'),
+        title: note?.title ?? t('canvas.defaultNote'), note: note?.body ?? '',
+        accent: note ? noteToneColors[note.tone ?? 'neutral'] : undefined,
+      });
+      if (!result) return null;
+      if (note) changeConvertedNotes((current) => ({ ...current, notes: current.notes.filter((entry) => entry.id !== note.id) }));
+      reveal(result.callout.id, intent.kind === 'create');
+      return result.callouts;
+    }, Boolean(note));
+  }
+
+  function detachCallout(item: CalloutItem, rect: DOMRect) {
+    const viewportRect = viewportRef.current?.getBoundingClientRect();
+    if (!viewportRect) return;
+    const position = worldPoint(rect.left - viewportRect.left, rect.top - viewportRect.top);
+    void writeCallouts(async () => {
+      const items = await defaultStudyStorage.deleteCallout(manifest.slug, item.id);
+      if (!items) return null;
+      let newNote: CanvasNoteNode | undefined;
+      changeConvertedNotes((current) => {
+        newNote = { ...createNextNote(current.notes, current.artboards), ...position,
+          title: item.title, body: item.note, tone: calloutTone(item) };
+        return { ...current, notes: [...current.notes, newNote] };
+      });
+      if (newNote && layoutRef.current.activePageId === page.id) setActiveNode({ kind: 'note', id: newNote.id });
+      setHoverCalloutId((id) => id === item.id ? null : id);
+      return items;
+    }, true);
+  }
+
+  function revealCallout(rect: DOMRect) {
+    setCalloutReveal(undefined);
+    const viewportRect = viewportRef.current?.getBoundingClientRect();
+    if (!viewportRect) return;
+    const margin = 24;
+    const dx = Math.max(viewportRect.left + margin - rect.left, Math.min(0, viewportRect.right - margin - rect.right));
+    const dy = Math.max(viewportRect.top + margin - rect.top, Math.min(0, viewportRect.bottom - margin - rect.bottom));
+    if (dx || dy) updateCamera((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
+  }
 
   const handleFocusCalloutFromDoc = (item: CalloutItem) => {
     setMode('spec');
@@ -1490,6 +1612,10 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (!file) return;
     try {
       const parsed: unknown = JSON.parse(await file.text());
+      if (convertingNote.current) {
+        showCanvasNotice('error', t('callout.conversionPending'));
+        return;
+      }
       const document = parseCanvasDocument(parsed, manifest);
       if (!document) {
         showCanvasNotice('error', t('canvas.documentInvalid'));
@@ -1730,6 +1856,17 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           event.currentTarget.value = '';
         }} />
         <div className="absolute inset-0 touch-none" aria-hidden="true" />
+        {calloutPickState && <div className="pointer-events-none absolute inset-x-2 top-5 z-40 flex justify-center">
+          <div data-callout-pick={calloutPickState.kind} data-floating-ui="true" role="status"
+            className="pointer-events-auto flex items-center gap-2 rounded-full border border-(--cl-border) bg-(--cl-surface-solid) px-3 py-1 text-(length:--cl-font-body) text-(color:--cl-text) shadow-(--cl-shadow-float)">
+            <Crosshair aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>{t('callout.pickHint')}</span>
+            <CanvasTooltip label={t('callout.cancelPick')} shortcut="Esc"><button type="button" className={toolControl}
+              aria-label={t('callout.cancelPick')} onClick={() => setCalloutPickState(null)}>
+              <X aria-hidden="true" className="size-3.5" />
+            </button></CanvasTooltip>
+          </div>
+        </div>}
         {emptyPage && <div className="pointer-events-none absolute inset-0 grid place-items-center p-4">
           <div data-canvas-empty data-floating-ui="true" className="pointer-events-auto max-w-full rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) p-3 text-center text-(length:--cl-font-body) shadow-(--cl-shadow-float)">
             <p className="mb-2 text-(color:--cl-text-subtle)">{t('canvas.emptyPage')}</p>
@@ -1743,7 +1880,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
         <div
           key={`world:${activePageId}`}
           data-canvas-world="true"
-          className="absolute left-0 top-0 origin-top-left"
+          className={`absolute left-0 top-0 origin-top-left ${calloutPickState ? '[&>[data-canvas-note]]:invisible [&>[data-canvas-image]]:invisible' : ''}`}
           style={{ transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})` }}
         >
           {groups.map((node) => <CanvasGroupFrame key={node.id} node={node} zoom={camera.zoom}
@@ -1771,6 +1908,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               canRemove={true}
               inputSuspended={handActive || isPanning || boardGesture}
               showPins={showPins}
+              onPickTarget={calloutPickState ? (target) => pickCalloutTarget(node, target) : undefined}
               annotation={{
                 viewportRef, annotations, selectedId: node.id === activeArtboard?.id ? selectedAnnId : null,
                 onSelectId: (id) => { activateArtboard(node.id); setSelectedAnnId(id); },
@@ -1779,6 +1917,15 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               callout={mode === 'spec' && node.id === activeArtboard?.id ? {
                 callouts: visibleCallouts, activeId: hoverCalloutId, onHoverId: setHoverCalloutId,
                 onUpdateCallout: handleUpdateCallout,
+                onRetarget: (calloutId) => beginCalloutPick({ kind: 'retarget-callout', calloutId }),
+                onDetach: detachCallout,
+                onDelete: (id) => void writeCallouts(async () => {
+                  const items = await defaultStudyStorage.deleteCallout(manifest.slug, id);
+                  if (items) setHoverCalloutId((current) => current === id ? null : current);
+                  return items;
+                }),
+                reveal: calloutReveal?.boardId === node.id ? calloutReveal : undefined,
+                onReveal: revealCallout, picking: Boolean(calloutPickState), busy: calloutBusy || !canvasReady || !calloutsReady,
               } : undefined}
               frameInput={{ onWheel: handleWheel, onKeyDown: handleKeyDown, onKeyUp: handleKeyUp, onMiddlePan: handleFrameMiddlePan, onPaste: handlePaste }}
               onActivate={() => activateArtboard(node.id)}
@@ -1797,6 +1944,8 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
               if (focusNoteId !== node.id) setFocusNoteId(null);
             }}
             onChange={(patch) => updateNote(node.id, patch)} onDrag={startNodeDrag('note', node.id)} onMeasure={measureNote}
+            onAttach={() => beginCalloutPick({ kind: 'attach-note', noteId: node.id })}
+            attachDisabled={!artboards.length || !calloutsReady || calloutBusy}
             onDuplicate={() => addNote(node)} onRemove={() => {
               updatePage((current) => ({ ...current, notes: current.notes.filter((entry) => entry.id !== node.id) }));
               setActiveNode(null);
@@ -1993,6 +2142,12 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           </CanvasPopover>
           <CanvasTooltip side="top" label={t('canvas.addNoteHint')} shortcut="N"><button type="button" className={toolControl} onClick={() => addNote()} aria-label={t('canvas.addNote')}>
             <StickyNote aria-hidden="true" className="size-3.5" />
+          </button></CanvasTooltip>
+          <CanvasTooltip side="top" label={t('callout.add')}><button type="button" className={`${toolControl} disabled:opacity-40`}
+            data-canvas-add-callout="true" aria-label={t('callout.add')} aria-pressed={Boolean(calloutPickState)}
+            disabled={!artboards.length || !canvasReady || !calloutsReady || calloutBusy}
+            onClick={() => calloutPickState ? setCalloutPickState(null) : beginCalloutPick({ kind: 'create' })}>
+            <Crosshair aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
           <CanvasTooltip side="top" label={t('canvas.addGroupHint')} shortcut="G"><button type="button" className={toolControl} onClick={addGroup} aria-label={t('canvas.addGroup')}>
             <Group aria-hidden="true" className="size-3.5" />

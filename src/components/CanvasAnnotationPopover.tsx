@@ -3,6 +3,7 @@ import { Check, RotateCcw, Trash2, X } from 'lucide-react';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
 import type { AnnotationItem, AnnotationTag } from '../types';
 import { computeClampedPopoverPosition, TAG_META } from './AnnotationLayer';
+import { CanvasTooltip } from './CanvasTooltip';
 
 interface PinProps {
   zoom: number;
@@ -28,13 +29,13 @@ interface CanvasAnnotationPinProps extends PinProps {
 
 export function CanvasAnnotationPin({ item, number, nodeId, selected, onSelect, zoom, position, pinRef }: CanvasAnnotationPinProps) {
   const resolved = item.status === 'resolved';
-  return <button ref={pinRef} type="button" data-annotation-ui="true"
+  return <CanvasTooltip label={item.note}><button ref={pinRef} type="button" data-annotation-ui="true"
     data-canvas-pin={nodeId ? 'image' : 'canvas'} data-annotation-id={item.id} data-pin-node-id={nodeId}
     aria-label={item.note} aria-expanded={selected} onClick={onSelect}
     className={`${pinClass} ${resolved ? 'bg-(--cl-success-text)' : selected ? 'bg-(--cl-accent-text)' : 'bg-(--cl-danger-text)'} ${selected ? 'ring-2 ring-(--cl-accent)' : ''}`}
     style={{ ...position, transform: `translate(-50%, -50%) scale(${1 / zoom})` }}>
     {resolved ? <Check aria-hidden="true" className="size-3" /> : number}
-  </button>;
+  </button></CanvasTooltip>;
 }
 
 type PopoverContent =
@@ -143,9 +144,9 @@ export function CanvasAnnotationPopover({ content, label, pinRef, viewportRef, o
 
   const detail = content.kind === 'detail' ? content.item : undefined;
   const detailMeta = detail ? TAG_META[detail.tag] ?? TAG_META.tweak : undefined;
-  const closeButton = <button type="button" className={iconButton} aria-label={t('app.close')} onClick={onClose}>
+  const closeButton = <CanvasTooltip label={t('app.close')}><button type="button" className={iconButton} aria-label={t('app.close')} onClick={onClose}>
     <X aria-hidden="true" className="size-3.5" />
-  </button>;
+  </button></CanvasTooltip>;
 
   return <div ref={panelRef} role="dialog" aria-label={label}
     data-canvas-annotation-composer={draft ? 'true' : undefined}
@@ -190,15 +191,15 @@ export function CanvasAnnotationPopover({ content, label, pinRef, viewportRef, o
           {t(annotationTagKeys[detail.tag] ?? annotationTagKeys.tweak)}
         </span>
         <div className="flex items-center gap-1">
+          <CanvasTooltip label={t(detail.status === 'resolved' ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}>
           <button type="button" className={iconButton} onClick={() => void content.onToggleStatus()}
-            title={t(detail.status === 'resolved' ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}
             aria-label={t(detail.status === 'resolved' ? 'annotation.reopenTitle' : 'annotation.resolveTitle')}>
             {detail.status === 'resolved' ? <RotateCcw aria-hidden="true" className="size-3.5" /> : <Check aria-hidden="true" className="size-3.5" />}
-          </button>
-          <button type="button" className={iconButton} onClick={() => void content.onDelete()}
-            title={t('annotation.deleteTitle')} aria-label={t('annotation.deleteTitle')}>
+          </button></CanvasTooltip>
+          <CanvasTooltip label={t('annotation.deleteTitle')}><button type="button" className={iconButton} onClick={() => void content.onDelete()}
+            aria-label={t('annotation.deleteTitle')}>
             <Trash2 aria-hidden="true" className="size-3.5" />
-          </button>
+          </button></CanvasTooltip>
           {closeButton}
         </div>
       </div>

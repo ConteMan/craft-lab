@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { Check, Copy, Pencil, X } from 'lucide-react';
+import { Check, Copy, Crosshair, Pencil, Trash2, Unlink2 } from 'lucide-react';
+import { DEFAULT_NOTE_HEIGHT, NOTE_TONES } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import type { CalloutItem } from '../types';
+import { noteActionClass, noteBodyClass, noteCardClass, noteFieldClass, noteSurface, noteTitleClass, noteToneColors } from './CanvasNoteCard';
+import { CanvasTooltip } from './CanvasTooltip';
 
 interface MeasuredCallout {
   item: CalloutItem;
   box: { left: number; top: number; width: number; height: number };
   windowRect: { left: number; top: number; right: number; bottom: number };
+  missing?: boolean;
 }
 
 interface PositionedCallout extends MeasuredCallout {
@@ -27,7 +31,14 @@ interface CalloutOverlayProps {
   callouts: CalloutItem[];
   activeId: string | null;
   onHoverId: (id: string | null) => void;
-  onUpdateCallout?: (id: string, patch: { title: string; note: string }) => Promise<void>;
+  onUpdateCallout: (id: string, patch: { title: string; note: string }) => Promise<boolean>;
+  onRetarget: (id: string) => void;
+  onDetach: (item: CalloutItem, rect: DOMRect) => void;
+  onDelete: (id: string) => void;
+  reveal?: { id: string; edit: boolean };
+  onReveal: (rect: DOMRect) => void;
+  picking: boolean;
+  busy: boolean;
   zoom?: number;
   layoutKey?: string | number;
 }
@@ -36,6 +47,10 @@ const CARD_WIDTH = 244;
 const HORIZ_GAP = 18;
 const CARD_HEIGHT_EST = 108;
 const VERT_GAP = 16;
+
+export function calloutTone(item: CalloutItem) {
+  return NOTE_TONES.find((tone) => noteToneColors[tone] === item.accent) ?? 'neutral';
+}
 
 export function getIframeTargetClip(target: Element, iframeEl: HTMLIFrameElement) {
   const clip = { left: 0, top: 0, right: iframeEl.clientWidth, bottom: iframeEl.clientHeight };
@@ -152,6 +167,13 @@ export function CalloutOverlay({
   activeId,
   onHoverId,
   onUpdateCallout,
+  onRetarget,
+  onDetach,
+  onDelete,
+  reveal,
+  onReveal,
+  picking,
+  busy,
   zoom = 1,
   layoutKey,
 }: CalloutOverlayProps) {
@@ -162,6 +184,8 @@ export function CalloutOverlay({
   const [draftNote, setDraftNote] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const markerId = useId();
+  const revealCard = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const stageEl = stageRef.current;
@@ -198,6 +222,8 @@ export function CalloutOverlay({
       }
 
       for (const item of callouts) {
+        const addMissing = () => next.push({ item, windowRect: relWin, missing: true,
+          box: { left: relWin.left, top: relWin.top, width: relWin.right - relWin.left, height: relWin.bottom - relWin.top } });
         try {
           const target = (specimenEl ?? winEl).querySelector(item.selector);
           if (target) {
@@ -216,9 +242,8 @@ export function CalloutOverlay({
             continue;
           }
 
-          if (iframeDoc && iframeEl) {
-            const iTarget = iframeDoc.querySelector(item.selector);
-            if (!iTarget) continue;
+          const iTarget = iframeDoc?.querySelector(item.selector);
+          if (iTarget && iframeEl) {
             const tRect = iTarget.getBoundingClientRect();
             const clip = getIframeTargetClip(iTarget, iframeEl);
             const left = Math.max(tRect.left, clip.left);
@@ -236,9 +261,9 @@ export function CalloutOverlay({
               },
               windowRect: relWin,
             });
-          }
+          } else addMissing();
         } catch {
-          // ignore invalid selector
+          addMissing();
         }
       }
       setMeasured(next);
@@ -283,7 +308,8 @@ export function CalloutOverlay({
     };
 
     for (const m of measured) {
-      const side = m.item.placement || 'bottom';
+      const placement = m.item.placement;
+      const side = placement && Object.hasOwn(groups, placement) ? placement : 'bottom';
       groups[side].push(m);
     }
 
@@ -349,21 +375,25 @@ export function CalloutOverlay({
     setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1400);
   };
 
-  const startEdit = (item: CalloutItem) => {
+  function startEdit(item: CalloutItem) {
     setEditingId(item.id);
     setDraftTitle(item.title);
     setDraftNote(item.note);
-  };
+  }
+
+  useLayoutEffect(() => {
+    const card = revealCard.current;
+    const item = positioned.find((entry) => entry.item.id === reveal?.id)?.item;
+    if (!card || !item || !reveal) return;
+    if (reveal.edit && editingId !== item.id) startEdit(item);
+    else onReveal(card.getBoundingClientRect());
+  }, [editingId, onReveal, positioned, reveal]);
 
   const saveEdit = async () => {
-    if (!editingId || !onUpdateCallout || !draftTitle.trim()) return;
+    if (!editingId || saving || busy) return;
     setSaving(true);
     try {
-      await onUpdateCallout(editingId, {
-        title: draftTitle.trim(),
-        note: draftNote.trim(),
-      });
-      setEditingId(null);
+      if (await onUpdateCallout(editingId, { title: draftTitle, note: draftNote })) setEditingId(null);
     } finally {
       setSaving(false);
     }
@@ -372,15 +402,16 @@ export function CalloutOverlay({
   if (positioned.length === 0) return null;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 overflow-visible">
+    <div className={`pointer-events-none absolute inset-0 z-20 overflow-visible ${picking ? 'invisible' : ''}`}>
       <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
         <defs>
-          {positioned.map(({ item }) => {
-            const color = item.accent || 'var(--cl-danger)';
+          {positioned.map(({ item, missing }, index) => {
+            if (missing) return null;
+            const color = item.accent || 'var(--cl-text-muted)';
             return (
               <marker
                 key={`arrow-${item.id}`}
-                id={`arrow-${item.id}`}
+                id={`${markerId}-${index}`}
                 viewBox="0 0 8 8"
                 refX="6"
                 refY="4"
@@ -401,8 +432,9 @@ export function CalloutOverlay({
           })}
         </defs>
 
-        {positioned.map(({ item, placement, sx, sy, ex, ey }) => {
-          const color = item.accent || 'var(--cl-danger)';
+        {positioned.map(({ item, placement, sx, sy, ex, ey, missing }, index) => {
+          if (missing) return null;
+          const color = item.accent || 'var(--cl-text-muted)';
           const isActive = activeId === item.id || editingId === item.id;
           const dimmed = (activeId !== null || editingId !== null) && !isActive;
 
@@ -426,18 +458,25 @@ export function CalloutOverlay({
                 stroke={color}
                 strokeWidth={isActive ? 1.75 : 1.25}
                 strokeDasharray="3 3"
-                markerEnd={`url(#arrow-${item.id})`}
+                markerEnd={`url(#${markerId}-${index})`}
               />
             </g>
           );
         })}
       </svg>
 
-      {positioned.map(({ item, box, placement, cardX, cardY }) => {
-        const color = item.accent || 'var(--cl-danger)';
+      {positioned.map(({ item, box, placement, cardX, cardY, missing }) => {
+        const color = item.accent || 'var(--cl-text-muted)';
         const isEditing = editingId === item.id;
         const isActive = activeId === item.id || isEditing;
         const dimmed = (activeId !== null || editingId !== null) && !isActive;
+        const actions = [
+          { label: t('callout.copyTitle'), Icon: copiedId === item.id ? Check : Copy, run: () => handleCopy(item) },
+          { label: t('callout.editTitle'), Icon: Pencil, run: () => startEdit(item) },
+          { label: t('callout.retarget'), Icon: Crosshair, run: () => onRetarget(item.id), attrs: { 'data-callout-retarget': 'true' } },
+          { label: t('callout.detach'), Icon: Unlink2, run: (card: HTMLElement) => onDetach(item, card.getBoundingClientRect()), attrs: { 'data-callout-detach': 'true' } },
+          { label: t('callout.delete'), Icon: Trash2, run: () => onDelete(item.id), attrs: { 'data-callout-delete': 'true' } },
+        ];
 
         let cardStyle: React.CSSProperties = {};
         if (placement === 'top') {
@@ -473,10 +512,10 @@ export function CalloutOverlay({
         return (
           <div key={item.id}>
             {/* Dashed highlight box around DOM target */}
-            <div
+            {!missing && <div
               onMouseEnter={() => onHoverId(item.id)}
               onMouseLeave={() => onHoverId(null)}
-              className="pointer-events-auto absolute rounded-md transition-opacity duration-150"
+              className={`${picking ? 'pointer-events-none' : 'pointer-events-auto'} absolute rounded-md transition-opacity duration-150`}
               style={{
                 left: box.left - 2,
                 top: box.top - 2,
@@ -486,24 +525,25 @@ export function CalloutOverlay({
                 backgroundColor: isActive ? `color-mix(in srgb, ${color} 7%, transparent)` : 'transparent',
                 opacity: dimmed ? 0.2 : 1,
               }}
-            />
+            />}
 
             {/* Floating spec note with copy & inline edit */}
-            <div
+            <article
+              ref={reveal?.id === item.id ? revealCard : undefined}
+              data-callout-card={item.id}
               data-floating-ui="true"
               onMouseEnter={() => onHoverId(item.id)}
               onMouseLeave={() => {
                 if (!isEditing) onHoverId(null);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className="group pointer-events-auto absolute rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface) px-3 py-2 text-left transition-opacity duration-150 backdrop-blur-md"
+              className={`group/callout pointer-events-auto ${noteCardClass} text-left transition-opacity duration-150 ${isActive ? 'border-(--cl-accent)' : 'border-(--cl-border-strong)'}`}
               style={{
                 ...cardStyle,
+                minHeight: DEFAULT_NOTE_HEIGHT,
+                backgroundColor: noteSurface(calloutTone(item)),
                 opacity: dimmed ? 0.25 : 1,
                 zIndex: isEditing ? 50 : isActive ? 30 : 20,
-                boxShadow: isActive
-                  ? `var(--cl-shadow-callout) color-mix(in srgb, ${color} 20%, transparent)`
-                  : 'var(--cl-shadow-float)',
               }}
             >
               {isEditing ? (
@@ -518,7 +558,7 @@ export function CalloutOverlay({
                       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void saveEdit();
                       else if (e.key === 'Escape') setEditingId(null);
                     }}
-                    className="w-full rounded-md border px-2 py-1 text-(length:--cl-font-body) font-semibold outline-none border-(--cl-border-strong) bg-(--cl-bg) focus:border-(--cl-accent)"
+                    className={`${noteFieldClass} ${noteTitleClass}`}
                   />
                   <textarea
                     rows={3}
@@ -529,7 +569,7 @@ export function CalloutOverlay({
                       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void saveEdit();
                       else if (e.key === 'Escape') setEditingId(null);
                     }}
-                    className="w-full resize-none rounded-md border px-2 py-1 text-(length:--cl-font-caption) leading-relaxed outline-none border-(--cl-border-strong) bg-(--cl-bg) focus:border-(--cl-accent)"
+                    className={`${noteFieldClass} ${noteBodyClass} resize-y`}
                   />
                   <div className="flex items-center justify-end gap-1">
                     <button
@@ -541,7 +581,7 @@ export function CalloutOverlay({
                     </button>
                     <button
                       type="button"
-                      disabled={saving || !draftTitle.trim()}
+                      disabled={saving || busy}
                       onClick={() => void saveEdit()}
                       className="rounded bg-(--cl-inverse) px-2 py-0.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text) hover:opacity-90 disabled:opacity-40"
                     >
@@ -551,49 +591,26 @@ export function CalloutOverlay({
                 </div>
               ) : (
                 <>
-                  <div className="mb-0.5 flex items-start justify-between gap-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: color }}
-                      />
-                      <span className="select-text text-(length:--cl-font-body) font-semibold leading-tight tracking-tight">
-                        {item.title}
-                      </span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(item)}
-                        className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                        title={t('callout.copyTitle')}
-                      >
-                        {copiedId === item.id ? (
-                          <Check className="h-3 w-3 text-(color:--cl-success-text)" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                      </button>
-                      {onUpdateCallout && (
-                        <button
-                          type="button"
-                          onClick={() => startEdit(item)}
-                          className="rounded p-0.5 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
-                          title={t('callout.editTitle')}
-                        >
-                          <Pencil className="h-3 w-3" />
+                  <div className="flex h-6 items-center justify-between gap-1.5 px-0.5 text-(color:--cl-text-subtle)">
+                    {missing ? <span className="text-(length:--cl-font-caption)">{t('callout.targetMissing')}</span> :
+                      <span className="ml-1 size-2 rounded-full" style={{ backgroundColor: color }} />}
+                    <div className="flex items-center gap-0.5 opacity-45 group-hover/callout:opacity-100 group-focus-within/callout:opacity-100">
+                      {actions.map(({ label, Icon, run, attrs }) => <CanvasTooltip key={label} label={label}>
+                        <button type="button" className={noteActionClass} aria-label={label} {...attrs} disabled={busy || picking}
+                          onClick={(event) => {
+                            const card = event.currentTarget.closest<HTMLElement>('[data-callout-card]');
+                            if (card) run(card);
+                          }}>
+                          <Icon aria-hidden="true" className="size-3.5" />
                         </button>
-                      )}
+                      </CanvasTooltip>)}
                     </div>
                   </div>
-                  <p
-                    className="select-text text-(length:--cl-font-caption) leading-[1.48] text-(color:--cl-text-subtle)"
-                  >
-                    {item.note}
-                  </p>
+                  <h3 className={`${noteTitleClass} select-text [overflow-wrap:anywhere]`}>{item.title}</h3>
+                  <p className={`${noteBodyClass} select-text whitespace-pre-wrap [overflow-wrap:anywhere]`}>{item.note}</p>
                 </>
               )}
-            </div>
+            </article>
           </div>
         );
       })}

@@ -13,6 +13,16 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.20.0', date: '2026-12-19',
+    summary: { en: 'Use the same note card freely on the canvas or anchored to an element.', 'zh-CN': '同一张说明卡可自由摆放，也可锚定到画板元素。' },
+    changes: {
+      added: [
+        { en: 'Pick an element to create an anchored note, attach a free note, or move an existing anchor. Press Esc to cancel.', 'zh-CN': '点选元素即可新建锚定说明卡、锚定自由说明卡或重新指向元素，按 Esc 取消拾取。' },
+        { en: 'Edit, detach, or delete existing callouts. The static demo saves changes in the browser.', 'zh-CN': '既有拆解卡可编辑、解除锚定或删除，静态试玩将改动保存在浏览器中。' },
+      ],
+    },
+  },
+  {
     version: '0.19.1', date: '2026-12-19',
     summary: { en: 'Live coordinate readout when selecting or nudging guides.', 'zh-CN': '选中或方向键微调参考线时实时显示精确坐标。' },
     changes: {

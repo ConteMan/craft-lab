@@ -18,7 +18,7 @@ import type { StartCanvasDrag } from './CanvasNoteCard';
 
 type AnnotationProps = Pick<ComponentProps<typeof AnnotationLayer>,
   'viewportRef' | 'annotations' | 'selectedId' | 'onSelectId' | 'onCreate' | 'onToggleStatus' | 'onDelete'>;
-type CalloutProps = Pick<ComponentProps<typeof CalloutOverlay>, 'callouts' | 'activeId' | 'onHoverId' | 'onUpdateCallout'>;
+type CalloutProps = Omit<ComponentProps<typeof CalloutOverlay>, 'stageRef' | 'windowRef' | 'iframeRef' | 'zoom' | 'layoutKey'>;
 type GestureKind = 'move' | 'width' | 'height' | 'both';
 
 export interface FrameInput {
@@ -41,6 +41,7 @@ interface ArtboardCardProps {
   inputSuspended: boolean;
   showPins: boolean;
   annotation: AnnotationProps;
+  onPickTarget?: ComponentProps<typeof AnnotationLayer>['onPickTarget'];
   callout?: CalloutProps;
   frameInput: FrameInput;
   onActivate: () => void;
@@ -101,7 +102,7 @@ const resizeHandles = [
 
 export function ArtboardCard({
   node, manifest, camera, Specimen, specimenProps, mode, active, canRemove, inputSuspended,
-  showPins, annotation, callout, frameInput, onActivate, onChange, onViewChange, onMeasure,
+  showPins, annotation, onPickTarget, callout, frameInput, onActivate, onChange, onViewChange, onMeasure,
   onDrag, onDuplicate, onRemove,
 }: ArtboardCardProps) {
   const { t } = useI18n();
@@ -208,7 +209,7 @@ export function ArtboardCard({
     if (started) setGesture(kind);
   }
 
-  const blockFrameInput = inputSuspended || mode === 'annotate';
+  const blockFrameInput = inputSuspended || mode === 'annotate' || Boolean(onPickTarget);
   const pan = { x: camera.x + node.x * zoom, y: camera.y + node.y * zoom };
   const layoutKey = `${iframeKey}:${node.width}:${displayHeight}`;
 
@@ -238,7 +239,7 @@ export function ArtboardCard({
       data-active={active}
       className={`absolute overflow-visible ${active ? 'z-10' : 'z-0'}`}
       style={{ left: node.x, top: node.y, width: node.width }}
-      onPointerDownCapture={(event) => { if (event.button === 0) onActivate(); }}
+      onPointerDownCapture={(event) => { if (event.button === 0 && !onPickTarget) onActivate(); }}
       onFocus={onActivate}
     >
       <header
@@ -368,8 +369,8 @@ export function ArtboardCard({
             </div>
           )}
           <AnnotationLayer {...annotation} key={node.viewId} windowRef={windowRef}
-            iframeRef={liveUrl ? iframeRef : undefined} iframeKey={iframeKey} active={active && mode === 'annotate'}
-            suspended={inputSuspended} showPins={showPins} view={node.viewId} zoom={zoom} pan={pan} />
+            iframeRef={liveUrl ? iframeRef : undefined} iframeKey={iframeKey} active={active && mode === 'annotate' && !onPickTarget}
+            onPickTarget={onPickTarget} suspended={inputSuspended} showPins={showPins && !onPickTarget} view={node.viewId} zoom={zoom} pan={pan} />
         </div>
         {resizeHandles.map(({ kind, label, className }) => (
           <div key={kind} data-resize-handle={kind} title={t(label)}
