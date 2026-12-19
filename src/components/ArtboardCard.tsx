@@ -249,7 +249,7 @@ export function ArtboardCard({
         className={`group/header absolute bottom-full left-0 z-40 flex touch-none select-none items-center gap-1 px-1.5 text-(length:--cl-font-caption) ${gesture === 'move' ? 'cursor-grabbing' : 'cursor-grab'}`}
         style={{ width: screenWidth, height: ARTBOARD_HEADER_HEIGHT, transform: `scale(${invZoom})`, transformOrigin: 'bottom left' }}
       >
-        {screenWidth >= 135 && <span title={t('stage.moveArtboard')} className="shrink-0 text-(color:--cl-text-faint)"><GripVertical aria-hidden="true" className="size-3.5" /></span>}
+        {screenWidth >= 135 && <CanvasTooltip label={t('stage.moveArtboard')}><span className="shrink-0 text-(color:--cl-text-faint)"><GripVertical aria-hidden="true" className="size-3.5" /></span></CanvasTooltip>}
         {screenWidth >= 260 && (liveUrl ? (favicon?.key === iframeKey
           ? <img src={favicon.url} alt="" onError={() => setFavicon(null)} draggable={false} className="size-3 shrink-0 rounded-[2px] object-contain" />
           : <Globe aria-hidden="true" className="size-3 shrink-0 text-(color:--cl-text-faint)" />)
@@ -269,7 +269,7 @@ export function ArtboardCard({
               </button>
             ))}
           </CanvasPopover>
-        ) : <span title={title} className="min-w-0 flex-1 truncate px-1 font-medium text-(color:--cl-text-subtle)">{title}</span>}
+        ) : <CanvasTooltip label={title}><span className="min-w-0 flex-1 truncate px-1 font-medium text-(color:--cl-text-subtle)">{title}</span></CanvasTooltip>}
         <CanvasPopover panelClassName="w-68 text-(length:--cl-font-caption)" tooltip={{ label: t('stage.artboardSize') }} onOpenChange={(nextOpen) => {
           if (nextOpen) setSizeDraft({ width: String(node.width), height: String(displayHeight) });
         }} trigger={
@@ -355,7 +355,7 @@ export function ArtboardCard({
           className="relative overflow-clip rounded-(--cl-radius-window)"
           style={autoHeight && Specimen ? undefined : { height: autoHeight ? node.height : displayHeight }}>
           {liveUrl ? (
-            <iframe ref={iframeRef} data-live-specimen key={iframeKey} src={url} title={title}
+            <iframe ref={iframeRef} data-live-specimen key={iframeKey} src={url} aria-label={title}
               onLoad={(event) => handleFrameLoad(event.currentTarget)}
               className={`block size-full border-0 ${blockFrameInput ? 'pointer-events-none' : ''}`}
               tabIndex={blockFrameInput ? -1 : undefined} />
@@ -373,9 +373,9 @@ export function ArtboardCard({
             onPickTarget={onPickTarget} suspended={inputSuspended} showPins={showPins && !onPickTarget} view={node.viewId} zoom={zoom} pan={pan} />
         </div>
         {resizeHandles.map(({ kind, label, className }) => (
-          <div key={kind} data-resize-handle={kind} title={t(label)}
+          <CanvasTooltip key={kind} label={t(label)}><div data-resize-handle={kind}
             className={`absolute z-35 touch-none ${className}`} style={resizeHandleStyle(kind, zoom)}
-            onPointerDown={(event) => startGesture(event, kind)} onLostPointerCapture={() => setGesture(null)} />
+            onPointerDown={(event) => startGesture(event, kind)} onLostPointerCapture={() => setGesture(null)} /></CanvasTooltip>
         ))}
         {gesture && gesture !== 'move' && (
           <span className="pointer-events-none absolute right-0 top-full z-35 whitespace-nowrap rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)"

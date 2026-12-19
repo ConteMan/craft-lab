@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   BookOpen,
   Check,
@@ -18,7 +18,9 @@ interface SpecDocDrawerProps {
   open: boolean;
   onClose: () => void;
   studyTitle: string;
-  docHref?: string;
+  reader?: ReactNode;
+  showTeardown?: boolean;
+  routeKey?: string;
   callouts: CalloutItem[];
   designSystem?: StudyDesignSystem;
   onFocusCallout: (item: CalloutItem) => void;
@@ -29,14 +31,19 @@ export function SpecDocDrawer({
   open,
   onClose,
   studyTitle,
-  docHref,
+  reader, showTeardown, routeKey,
   callouts,
   designSystem,
   onFocusCallout,
   onUpdateCallout,
 }: SpecDocDrawerProps) {
   const { t, locale } = useI18n();
-  const [tab, setTab] = useState<'callouts' | 'system'>('callouts');
+  const [tab, setTab] = useState<'teardown' | 'callouts' | 'system'>(reader ? 'teardown' : 'callouts');
+  const [previousRoute, setPreviousRoute] = useState(routeKey);
+  if (previousRoute !== routeKey) {
+    setPreviousRoute(routeKey);
+    if (showTeardown) setTab('teardown');
+  }
   const [query, setQuery] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -103,13 +110,14 @@ export function SpecDocDrawer({
   return (
     <aside
       data-floating-ui="true"
-      className="fixed bottom-24 left-5 top-16 z-35 flex w-[400px] max-w-[calc(100vw-40px)] flex-col rounded-(--cl-radius-panel) border shadow-(--cl-shadow-float) border-(--cl-border) bg-(--cl-surface-solid)"
+      className="flex min-h-0 flex-1 flex-col bg-(--cl-surface-solid)"
     >
       {/* Header + Tabs */}
       <div className="flex items-center justify-between border-b border-(--cl-border) px-4 py-3">
         <div
           className="flex items-center gap-1 rounded-(--cl-radius-control) p-0.5 text-(length:--cl-font-body) font-medium bg-(--cl-hover)"
         >
+          {reader && <button type="button" onClick={() => setTab('teardown')} className={`rounded-md px-2 py-1 ${tab === 'teardown' ? 'bg-(--cl-surface-solid) shadow-(--cl-shadow-small)' : 'text-(color:--cl-text-subtle)'}`}>{reviewCopy[locale].read}</button>}
           <button
             type="button"
             onClick={() => setTab('callouts')}
@@ -146,7 +154,7 @@ export function SpecDocDrawer({
         </button></CanvasTooltip>
       </div>
 
-      {docHref && <a href={docHref} className="border-b border-(--cl-border) px-4 py-2 text-sm underline underline-offset-3">{reviewCopy[locale].read}</a>}
+      {reader && <div hidden={tab !== 'teardown'} className="research-reader-scroll min-h-0 flex-1 overflow-auto">{reader}</div>}
       {/* Tab 1: All Callouts Document View */}
       {tab === 'callouts' && (
         <>

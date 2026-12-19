@@ -59,7 +59,8 @@ export function EvidenceViewer({ slug, snapshot, annotations, selected, writable
     {snapshot.problems.length > 0 && <p className="research-alert" role="status">{copy.integrity} · {snapshot.problems.join(' · ')}</p>}
     {imageError && <p className="research-alert" role="status">{copy.imageError}</p>}
     <div className="research-image-frame" tabIndex={actual ? 0 : undefined} aria-label={actual ? copy.actual : undefined}>
-      <div className="research-image-plane" data-actual={actual}>
+      <div className="research-image-plane" data-actual={actual}
+        style={actual ? undefined : { width: `min(${image.width}px, ${58 * image.width / image.height}dvh, 100%)` }}>
         <img src={original} alt={snapshot.title} width={image.width} height={image.height} onError={() => setImageError(true)} />
         {!imageError && pins.map(({ item, index, x, y }) => <CanvasTooltip key={item.id} label={`${copy.focusPin} ${index + 1}`}>
           <a className="research-pin grid place-items-center" style={{ left: `${x * 100}%`, top: `${y * 100}%` }}

@@ -1,6 +1,7 @@
-import { Check, ChevronDown, GripHorizontal, Palette, Scan, Tag, Trash2 } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Check, ChevronDown, GripHorizontal, Palette, Scan, Tag, Trash2 } from 'lucide-react';
 import { clampGroupHeight, clampGroupWidth, GROUP_BADGE_MAX_LENGTH, GROUP_HEADER_HEIGHT, GROUP_TONES, resizeHandleStyle,
   type CanvasGroupNode, type GroupTone, type GroupVerdict } from '../lib/canvasLayout';
+import type { PatternMember } from '../lib/research-types';
 import { useI18n } from '../lib/i18n';
 import type { StartCanvasDrag } from './CanvasNoteCard';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
@@ -12,6 +13,7 @@ export const groupToneColors: Record<GroupTone, string> = {
 
 interface CanvasGroupFrameProps {
   node: CanvasGroupNode;
+  member?: PatternMember;
   zoom: number;
   active: boolean;
   onActivate: () => void;
@@ -30,14 +32,14 @@ const handles = [
 ] as const;
 const action = 'grid size-6 shrink-0 place-items-center rounded-(--cl-radius-control) hover:bg-(--cl-hover)';
 
-export function CanvasGroupFrame({ node, zoom, active, onActivate, onChange, onDrag, onMove, onFit, onRemove }: CanvasGroupFrameProps) {
-  const { t } = useI18n();
+export function CanvasGroupFrame({ node, member, zoom, active, onActivate, onChange, onDrag, onMove, onFit, onRemove }: CanvasGroupFrameProps) {
+  const { t, locale } = useI18n();
   const tone = node.tone ?? 'neutral';
   const color = groupToneColors[tone];
   const badge = node.badge ?? '';
   const invZoom = zoom > 0 ? 1 / zoom : 1;
   const screenWidth = node.width * zoom;
-  const compactActions = screenWidth < 260;
+  const compactActions = screenWidth < (member ? 440 : 260);
   const compactBadge = screenWidth < 100;
   function verdictLabel(value: GroupVerdict) {
     return t(value ? `canvas.verdict.${value}` : 'canvas.clearBadge');
@@ -62,14 +64,18 @@ export function CanvasGroupFrame({ node, zoom, active, onActivate, onChange, onD
       <div data-canvas-group-label className="pointer-events-auto absolute bottom-full left-0 flex touch-none items-center gap-0.5 px-1 text-(color:--cl-text-subtle)"
         style={{ width: screenWidth, height: GROUP_HEADER_HEIGHT, transform: `scale(${invZoom})`, transformOrigin: 'bottom left' }} onFocus={onActivate} onPointerDown={(event) => {
           onActivate();
-          if (!(event.target as Element).closest('input, button, [data-floating-ui]')) onMove(event);
+          if (!(event.target as Element).closest('input, button, a, [data-floating-ui]')) onMove(event);
         }}>
-        <span className="grid size-5 shrink-0 cursor-grab place-items-center active:cursor-grabbing" title={t('canvas.moveGroup')}>
+        <CanvasTooltip label={t('canvas.moveGroup')}><span className="grid size-5 shrink-0 cursor-grab place-items-center active:cursor-grabbing">
           <GripHorizontal aria-hidden="true" className="size-4" />
-        </span>
-        <input value={node.title} aria-label={t('canvas.groupTitle')} placeholder={t('canvas.groupTitle')}
+        </span></CanvasTooltip>
+        <CanvasTooltip label={node.title}><input value={node.title} aria-label={t('canvas.groupTitle')} placeholder={t('canvas.groupTitle')}
           onChange={(event) => onChange({ title: event.target.value })}
-          className="min-w-0 flex-1 rounded-(--cl-radius-control) bg-transparent px-1 py-0.5 text-(length:--cl-font-body) font-semibold text-(color:--cl-text) outline-none focus:bg-(--cl-surface-solid) focus-visible:ring-1 focus-visible:ring-(--cl-accent)" />
+          className="min-w-0 flex-1 rounded-(--cl-radius-control) bg-transparent px-1 py-0.5 text-(length:--cl-font-body) font-semibold text-(color:--cl-text) outline-none focus:bg-(--cl-surface-solid) focus-visible:ring-1 focus-visible:ring-(--cl-accent)" /></CanvasTooltip>
+        {member && <>
+          <CanvasTooltip label={locale === 'en' ? 'Open case canvas' : '打开案例画布'}><a className={action} aria-label={locale === 'en' ? 'Open case canvas' : '打开案例画布'} href={`#/study/${member.slug}`}><ArrowUpRight size={15} /></a></CanvasTooltip>
+          <CanvasTooltip label={locale === 'en' ? 'Read teardown' : '阅读拆解'}><a className={action} aria-label={locale === 'en' ? 'Read teardown' : '阅读拆解'} href={member.href}><BookOpen size={14} /></a></CanvasTooltip>
+        </>}
         <CanvasPopover panelClassName="w-56" tooltip={{ label: t('canvas.groupBadge') }} trigger={
           <button type="button" aria-label={t('canvas.groupBadge')}
             className={`${canvasPillClass} h-5 shrink-0 text-(length:--cl-font-caption) ${compactBadge ? 'px-1!' : ''} ${badge === 'recommended' ? 'bg-(--cl-success)/10 text-(color:--cl-success-text)' : ''}`}
@@ -122,7 +128,7 @@ export function CanvasGroupFrame({ node, zoom, active, onActivate, onChange, onD
         </div>}
       </div>
       {handles.map(({ id, className }) => (
-        <div key={id} data-canvas-group-resize={id} title={t(`canvas.resizeGroup.${id}`)}
+        <div key={id} data-canvas-group-resize={id} aria-label={t(`canvas.resizeGroup.${id}`)}
           className={`pointer-events-auto absolute touch-none ${className}`} style={resizeHandleStyle(id, zoom)} onPointerDown={(event) => {
             onActivate();
             onDrag(event, node, { kind: 'resize', right: id === 'height' ? undefined : clampGroupWidth,

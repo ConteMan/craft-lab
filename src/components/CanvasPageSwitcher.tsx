@@ -50,7 +50,7 @@ export function CanvasPageSwitcher({ pages, activePageId, onSelect, onRename, on
             ) : (
               <button type="button" data-menu-item aria-pressed={page.id === activePageId}
                 className={`${menuItemClass} min-w-0 flex-1`} onClick={() => { close(); onSelect(page.id); }}>
-                <span className="truncate" title={page.name}>{page.name}</span>
+                <CanvasTooltip label={page.name}><span className="truncate">{page.name}</span></CanvasTooltip>
                 {page.id === activePageId && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
               </button>
             )}

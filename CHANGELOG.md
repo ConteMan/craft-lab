@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-19
+
+### Changed
+- **Native research workspace / 白板原生研究工作台** — Read teardowns, inspect case callouts and design tokens in one adjustable pane beside the live canvas. 深链直接恢复画布与可调宽阅读分屏，章节与证据可定位和原位评审。
+- **Cross-product comparison canvas / 跨产品对比白板** — Compare original captures and observations as draggable canvas nodes with an integrated insights pane. 以产品分组组织可拖拽的原始证据与观察卡，洞察对照可回链定位。
+- **Unified gallery / 统一画廊** — Find comparisons through the gallery kind filter. 模式对照融入画廊类型筛选，沿用统一卡片视觉。
+
 ## [0.23.0] - 2026-12-19
 
 ### Added

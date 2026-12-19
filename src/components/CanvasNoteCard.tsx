@@ -118,9 +118,9 @@ export function CanvasNoteCard({ node, zoom, active, autoFocus, onActivate, onCh
       <textarea ref={bodyRef} rows={2} className={`${noteFieldClass} ${noteBodyClass} resize-none overflow-hidden`}
         aria-label={t('canvas.noteBody')} placeholder={t('canvas.noteBody')} value={node.body}
         onChange={(event) => onChange({ body: event.target.value })} />
-      <div data-canvas-note-resize className="absolute inset-y-1 touch-none cursor-ew-resize" title={t('canvas.resizeNote')} style={resizeHandleStyle('width', zoom)}
+      <CanvasTooltip label={t('canvas.resizeNote')}><div data-canvas-note-resize className="absolute inset-y-1 touch-none cursor-ew-resize" style={resizeHandleStyle('width', zoom)}
         onPointerDown={(event) => onDrag(event, { ...node, height: cardRef.current?.offsetHeight ?? DEFAULT_NOTE_HEIGHT },
-          { kind: 'resize', right: clampNoteWidth, apply: (width) => onChange({ width }) })} />
+          { kind: 'resize', right: clampNoteWidth, apply: (width) => onChange({ width }) })} /></CanvasTooltip>
     </article>
   );
 }

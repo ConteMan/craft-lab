@@ -13,6 +13,17 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.24.0', date: '2026-12-19',
+    summary: { en: 'Read and compare research directly within the infinite canvas.', 'zh-CN': '拆解阅读与跨产品对照回归无限画布。' },
+    changes: {
+      changed: [
+        { en: 'Read teardowns, callouts and design tokens in an adjustable pane next to the same live canvas. Inspect original evidence and review annotations in place.', 'zh-CN': '在同一活画布旁调宽阅读拆解、拆解卡与设计规范，原位查看证据及批注。' },
+        { en: 'Compare independent products in a shared canvas with draggable evidence, observation cards and source-linked insights.', 'zh-CN': '跨产品模式采用原生画布，证据与观察卡可自由摆放，洞察面板可精准定位。' },
+        { en: 'Browse pattern comparisons alongside studies and upgrades in the gallery.', 'zh-CN': '模式对照融入画廊类型筛选及统一卡片视觉。' },
+      ],
+    },
+  },
+  {
     version: '0.23.0', date: '2026-12-19',
     summary: { en: 'Read teardowns and trace cross-product patterns back to the evidence.', 'zh-CN': '阅读拆解长文，从跨产品模式追溯到原始证据。' },
     changes: {

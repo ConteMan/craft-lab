@@ -19,7 +19,8 @@ import {
 import type { LoadedStudy, StudyKind } from '../types';
 import type { UpdateInfo } from '../../scripts/lib/update-check.mjs';
 import { useI18n } from '../lib/i18n';
-import { teardownHref } from '../lib/research-routes';
+import type { ResearchDiagnostic, ResearchPattern } from '../lib/research-types';
+import { localized, teardownHref } from '../lib/research-routes';
 import { getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
 import { BrandLogo } from './BrandLogo';
@@ -63,12 +64,15 @@ function readNotice(): StudyNotice | null {
 interface GalleryProps {
   studies: LoadedStudy[];
   documents: string[];
+  patterns: ResearchPattern[];
+  diagnostics: ResearchDiagnostic[];
+  initialKind?: 'all' | 'pattern';
   onOpenStudy: (slug: string) => void;
 }
 
-export function Gallery({ studies, documents, onOpenStudy }: GalleryProps) {
+export function Gallery({ studies, documents, patterns, diagnostics, initialKind = 'all', onOpenStudy }: GalleryProps) {
   const { t, locale } = useI18n();
-  const [filterKind, setFilterKind] = useState<'all' | StudyKind>('all');
+  const [filterKind, setFilterKind] = useState<'all' | StudyKind | 'pattern'>(initialKind);
   const [filterStatus, setFilterStatus] = useState<string | null>(null);
   const [filterPending, setFilterPending] = useState(false);
   const [query, setQuery] = useState('');
@@ -219,11 +223,15 @@ export function Gallery({ studies, documents, onOpenStudy }: GalleryProps) {
     });
   }, [projects, filterKind, filterStatus, filterPending, query, sort, locale]);
 
+  const visiblePatterns = (filterKind === 'all' || filterKind === 'pattern') && !filterStatus && !filterPending ? patterns.filter((pattern) => {
+    const searchable = [localized(pattern.title, locale), localized(pattern.question, locale), pattern.id, ...pattern.members.map((member) => member.title)].join(' ').toLocaleLowerCase(locale);
+    return query.toLocaleLowerCase(locale).trim().split(/\s+/).every((word) => searchable.includes(word));
+  }).sort((left, right) => localized(left.title, locale).localeCompare(localized(right.title, locale), locale)) : [];
   const studyCount = studies.filter((s) => (s.manifest.kind || 'study') === 'study').length;
   const upgradeCount = studies.filter((s) => s.manifest.kind === 'upgrade').length;
   const list = layout === 'list';
   const hasFilters = Boolean(query.trim()) || filterKind !== 'all' || filterStatus !== null || filterPending;
-  const firstRun = studies.length === 0 && !hasFilters;
+  const firstRun = studies.length === 0 && patterns.length === 0 && !hasFilters;
   const canLoadDemo = !studies.some(({ manifest }) => manifest.slug === 'starter-showcase');
   const loadingStarter = importState === 'loading';
   const version = `v${__CRAFT_LAB_VERSION__}`;
@@ -279,10 +287,6 @@ export function Gallery({ studies, documents, onOpenStudy }: GalleryProps) {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
-        <nav aria-label={reviewCopy[locale].patterns} className="mb-4 flex gap-2">
-          <span className={`${secondaryClass} border-transparent font-semibold`} aria-current="page">{reviewCopy[locale].gallery}</span>
-          <a href="#/patterns" className={secondaryClass}>{reviewCopy[locale].patterns}</a>
-        </nav>
         {notice && (
           <p role="status" className="mb-4 flex items-center gap-2 text-(length:--cl-font-body) font-medium text-(color:--cl-success-text)">
             <Check size={15} aria-hidden="true" />
@@ -294,9 +298,10 @@ export function Gallery({ studies, documents, onOpenStudy }: GalleryProps) {
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-0.5 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-0.5">
               {[
-                { id: 'all' as const, label: t('gallery.allCount', { count: studies.length }) },
+                { id: 'all' as const, label: t('gallery.allCount', { count: studies.length + patterns.length }) },
                 { id: 'study' as const, label: t('gallery.studyCount', { count: studyCount }) },
                 { id: 'upgrade' as const, label: t('gallery.upgradeCount', { count: upgradeCount }) },
+                { id: 'pattern' as const, label: `${locale === 'en' ? 'Patterns' : '模式对照'} (${patterns.length})` },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -305,6 +310,7 @@ export function Gallery({ studies, documents, onOpenStudy }: GalleryProps) {
                   onClick={() => {
                     setFilterKind(tab.id);
                     setFilterStatus(null);
+                    if (tab.id === 'pattern') setFilterPending(false);
                   }}
                   className={`min-h-7 rounded-(--cl-radius-control) px-2 py-1 text-(length:--cl-font-body) font-medium transition-colors sm:px-3 ${focusClass} ${
                     filterKind === tab.id
@@ -453,7 +459,7 @@ export function Gallery({ studies, documents, onOpenStudy }: GalleryProps) {
             </ol>
           </section>
         )}
-        {!firstRun && (visible.length === 0 ? (
+        {!firstRun && (visible.length + visiblePatterns.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-(--cl-radius-panel) border border-dashed border-(--cl-border-strong) bg-(--cl-surface-solid) py-20 text-center">
             <p className="text-(length:--cl-font-title) font-medium text-(color:--cl-text)">{t('gallery.emptyTitle')}</p>
             <button type="button" onClick={resetFilters} className={`${secondaryClass} mt-3`}>
@@ -462,6 +468,16 @@ export function Gallery({ studies, documents, onOpenStudy }: GalleryProps) {
           </div>
         ) : (
           <div className={list ? 'grid gap-1.5' : 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'}>
+            {visiblePatterns.map((pattern) => <article key={pattern.id}
+              className={`group/card relative min-w-0 border border-(--cl-border) bg-(--cl-surface-solid) transition-colors hover:border-(--cl-border-strong) ${list ? 'grid gap-1.5 rounded-(--cl-radius-window) py-2 px-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4' : 'flex flex-col justify-between rounded-(--cl-radius-panel) p-5'}`}>
+              <div className="min-w-0"><p className="mb-2 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{locale === 'en' ? 'Pattern comparison' : '模式对照'}</p>
+                <h2 className={`font-semibold tracking-tight ${list ? 'text-(length:--cl-font-title)' : 'text-(length:--cl-font-display)'}`}>
+                  <a href={pattern.href} className="inline-flex items-center gap-1.5 after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] hover:underline underline-offset-4"><span>{localized(pattern.title, locale)}</span><ArrowRight size={14} className="opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100" /></a>
+                </h2><p className="mt-1 line-clamp-2 text-(length:--cl-font-body) text-(color:--cl-text-subtle)">{localized(pattern.question, locale)}</p>
+              </div><div className={`text-(length:--cl-font-caption) text-(color:--cl-text-subtle) ${list ? '' : 'mt-5 border-t border-(--cl-border) pt-3'}`}>
+                {locale === 'en' ? `${pattern.productCount} products · ${pattern.dimensions.length} dimensions` : `${pattern.productCount} 个产品 · ${pattern.dimensions.length} 个维度`}
+              </div>
+            </article>)}
             {visible.map(({ study, pending }) => {
               const { manifest, callouts } = study;
               const kind = manifest.kind || 'study';
@@ -562,6 +578,10 @@ export function Gallery({ studies, documents, onOpenStudy }: GalleryProps) {
             })}
           </div>
         ))}
+        {diagnostics.length > 0 && <details className="mt-5 border-t border-(--cl-border) pt-3 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
+          <summary className="cursor-pointer">{locale === 'en' ? 'Source diagnostics' : '来源文件诊断'} ({diagnostics.length})</summary>
+          <ul className="mt-2 space-y-1">{diagnostics.map(({ path, message }, index) => <li key={`${path}:${index}`}><code>{path}</code> · {message}</li>)}</ul>
+        </details>}
       </main>
       {guideOpen && <QuickGuideModal onClose={() => setGuideOpen(false)} />}
       {modal === 'create' && <StudyModal mode="create" onClose={() => setModal(null)} onComplete={completeMutation} />}

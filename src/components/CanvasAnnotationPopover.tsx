@@ -155,7 +155,7 @@ export function CanvasAnnotationPopover({ content, label, pinRef, viewportRef, o
     className={`absolute z-40 overflow-auto overscroll-contain rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-surface-solid) p-3 text-(color:--cl-text) shadow-(--cl-shadow-float) ${draft ? 'w-72' : 'w-64'}`}>
     {draft ? <>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span title={label} className="truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{label}</span>
+        <CanvasTooltip label={label}><span className="truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{label}</span></CanvasTooltip>
         {closeButton}
       </div>
       <div className="mb-2 flex flex-wrap gap-1">
@@ -205,7 +205,7 @@ export function CanvasAnnotationPopover({ content, label, pinRef, viewportRef, o
           {closeButton}
         </div>
       </div>
-      <div title={label} className="mb-1 truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{label}</div>
+      <CanvasTooltip label={label}><div className="mb-1 truncate font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{label}</div></CanvasTooltip>
       <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-(length:--cl-font-body) leading-relaxed">{detail.note}</p>
       {detail.resolution && <div className="mt-2 rounded-md bg-(--cl-success)/10 p-2 [overflow-wrap:anywhere] text-(length:--cl-font-caption) text-(color:--cl-success-text)">
         <span className="font-medium">{t('annotation.resolutionPrefix')}</span>{detail.resolution}

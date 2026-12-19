@@ -6,7 +6,7 @@ import { annotationTagKeys, useI18n } from '../lib/i18n';
 import { evidenceUrl, teardownHref } from '../lib/research-routes';
 import { defaultStudyStorage } from '../lib/storageAdapter';
 import { EvidenceViewer } from './EvidenceViewer';
-import { ResearchHeader } from './ResearchViews';
+import { EvidenceLightbox } from './EvidenceLightbox';
 import { SelectField } from './SelectField';
 import { TeardownMarkdown } from './TeardownMarkdown';
 import { reviewCopy } from './review-copy';
@@ -14,7 +14,6 @@ import { reviewCopy } from './review-copy';
 type ReviewAnchor = Extract<AnnotationAnchor, { kind: 'document' | 'evidence' }>;
 type ReviewDraft = { anchor: ReviewAnchor; note: string; tag: AnnotationTag };
 const writable = import.meta.env.DEV;
-const narrowLayout = '(max-width: 820px)';
 
 function quoteRange(section: HTMLElement, quote: string) {
   const prose = section.querySelector('.research-prose');
@@ -42,20 +41,17 @@ function quoteRange(section: HTMLElement, quote: string) {
   return match;
 }
 
-export function TeardownReader({ study, params, comparison, alternate, canvasLinks, returnPosition, onLeaveForCanvas }: {
-  study: LoadedStudy; params: URLSearchParams; comparison?: string; alternate?: string;
+export function TeardownReader({ study, params, alternate, canvasLinks, onLocateCanvas, annotations, onAnnotationsChange }: {
+  study: LoadedStudy; params: URLSearchParams; alternate?: string; annotations: AnnotationItem[]; onAnnotationsChange: (items: AnnotationItem[]) => void;
   canvasLinks: { section: string; href: string }[];
-  returnPosition?: { scroll: number; linkIndex: number };
-  onLeaveForCanvas: (position: { scroll: number; linkIndex: number }) => void;
+  onLocateCanvas: (href: string) => void;
 }) {
   const { locale, t } = useI18n();
   const copy = reviewCopy[locale];
   const { slug, title } = study.manifest;
   const [doc, setDoc] = useState<ResearchDocument | null>();
-  const [annotations, setAnnotations] = useState(study.initialAnnotations);
   const [draft, setDraft] = useState<ReviewDraft>();
   const [selection, setSelection] = useState<{ sectionId: string; quote: string }>();
-  const [narrow, setNarrow] = useState(() => matchMedia(narrowLayout).matches);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<'updated' | 'error'>();
   const [resolution, setResolution] = useState('');
@@ -79,13 +75,6 @@ export function TeardownReader({ study, params, comparison, alternate, canvasLin
   const quote = selectedAnchor?.kind === 'document' ? selectedAnchor.quote : undefined;
 
   useEffect(() => {
-    const media = matchMedia(narrowLayout);
-    const change = () => setNarrow(media.matches);
-    media.addEventListener('change', change);
-    return () => media.removeEventListener('change', change);
-  }, []);
-
-  useEffect(() => {
     const control = new AbortController();
     const endpoint = writable ? `/api/studies/${slug}/teardown` : `${import.meta.env.BASE_URL}study-documents/${slug}.json`;
     void fetch(endpoint, { signal: control.signal }).then((response) => {
@@ -99,8 +88,8 @@ export function TeardownReader({ study, params, comparison, alternate, canvasLin
     if (writing.current) return;
     const ticket = ++revision.current;
     const items = await defaultStudyStorage.loadAnnotations(slug, study.initialAnnotations);
-    if (ticket === revision.current) setAnnotations(items);
-  }, [slug, study.initialAnnotations]);
+    if (ticket === revision.current) onAnnotationsChange(items);
+  }, [slug, study.initialAnnotations, onAnnotationsChange]);
 
   useEffect(() => {
     if (!writable) return;
@@ -137,18 +126,13 @@ export function TeardownReader({ study, params, comparison, alternate, canvasLin
       closingEvidence.current = null;
       return;
     }
-    if (returnPosition) {
-      window.scrollTo(0, returnPosition.scroll);
-      article.current?.querySelectorAll('a')[returnPosition.linkIndex]?.focus({ preventScroll: true });
-      return;
-    }
-    const target = snapshot ? `snapshot-${snapshot.id}` : section ? `section-${section.id}` : requestedId ? 'document-review' : null;
+    const target = snapshot ? null : section ? `section-${section.id}` : requestedId ? 'document-review' : null;
     const element = target && document.getElementById(target);
     if (element) {
       element.scrollIntoView({ block: 'start' });
       element.focus({ preventScroll: true });
     }
-  }, [doc, snapshot, section, requestedId, returnPosition]);
+  }, [doc, snapshot, section, requestedId]);
 
   useEffect(() => {
     const element = section && document.getElementById(`section-${section.id}`);
@@ -184,7 +168,7 @@ export function TeardownReader({ study, params, comparison, alternate, canvasLin
     setBusy(false);
     setNotice(result ? 'updated' : 'error');
     if (!result) { await refresh(); return; }
-    setAnnotations(result.annotations);
+    onAnnotationsChange(result.annotations);
     setResolution('');
     if (draft) {
       setDraft(undefined);
@@ -194,6 +178,7 @@ export function TeardownReader({ study, params, comparison, alternate, canvasLin
 
   const reviewItems = annotations.filter((item) => {
     const anchor = getAnnotationAnchor(item);
+    if (snapshot) return anchor.kind === 'evidence' && anchor.snapshotId === snapshot.id;
     return anchor.kind === 'document' || anchor.kind === 'evidence' || (anchor.kind === 'unknown' && item.id === requestedId);
   });
   const review = <aside className="research-review research-anchor" id="document-review" tabIndex={-1} aria-label={copy.review}>
@@ -237,37 +222,32 @@ export function TeardownReader({ study, params, comparison, alternate, canvasLin
 
   const inlineTarget = draft?.anchor ?? selectedAnchor;
   const inlineSection = inlineTarget?.kind === 'document' ? doc?.sections.find(({ id }) => id === inlineTarget.sectionId)?.id : undefined;
-  const inlineSnapshot = inlineTarget?.kind === 'evidence' && snapshot?.id === inlineTarget.snapshotId;
-  const inlineReview = narrow && (inlineSection || inlineSnapshot);
-  const evidence = snapshot && <>
+  const inlineSnapshot = Boolean(snapshot);
+  const inlineReview = inlineSection || inlineSnapshot;
+  const closeEvidence = () => {
+    if (draft?.anchor.kind === 'evidence') setDraft(undefined);
+    if (snapshot) closingEvidence.current = snapshot.id;
+    window.location.hash = teardownHref(slug, { section: snapshotSection?.id });
+  };
+  const evidence = snapshot && <EvidenceLightbox label={snapshot.title} onClose={closeEvidence}>
     <EvidenceViewer key={snapshot.id} slug={slug} snapshot={snapshot} annotations={annotations} selected={requestedId}
       writable={writable} draft={draft?.anchor.kind === 'evidence' && draft.anchor.snapshotId === snapshot.id ? draft.anchor : undefined}
-      supersededBy={doc?.snapshots.find((entry) => entry.supersedes === snapshot.id)} onAnnotate={begin} onClose={() => {
-        if (draft?.anchor.kind === 'evidence') setDraft(undefined);
-        closingEvidence.current = snapshot.id;
-        window.location.hash = teardownHref(slug, { section: snapshotSection?.id });
-      }} />
-    {narrow && inlineSnapshot && review}
-  </>;
+      supersededBy={doc?.snapshots.find((entry) => entry.supersedes === snapshot.id)} onAnnotate={begin} onClose={closeEvidence} />
+    {inlineSnapshot && review}
+  </EvidenceLightbox>;
 
-  return <div className="research-shell">
-    <ResearchHeader backHref={comparison ?? '#/'} backLabel={comparison ? (locale === 'en' ? 'Back to comparison' : '返回对照') : copy.gallery}
-      onLanguage={alternate ? () => { window.location.hash = teardownHref(alternate, { section: sectionId ?? undefined, snapshot: snapshotId ?? undefined }); } : undefined}>
-      <a href={`#/study/${slug}`}>{copy.canvas}</a>
-      <a href="#/patterns">{copy.patterns}</a>
-    </ResearchHeader>
-    <main className="research-page research-reader">
+  return <div className="research-page research-reader">
       <article className="research-article" ref={article} onClickCapture={(event) => {
         const link = (event.target as Element).closest('a');
         if (link?.dataset.snapshotLink) evidenceOpener.current = link;
-        if (link?.getAttribute('href')?.startsWith(`#/study/${slug}?`)) onLeaveForCanvas({
-          scroll: window.scrollY, linkIndex: Array.from(event.currentTarget.querySelectorAll('a')).indexOf(link),
-        });
+        const href = link?.getAttribute('href');
+        if (href?.startsWith(`#/study/${slug}?`)) { event.preventDefault(); onLocateCanvas(href); }
       }}>
         <header lang={study.manifest.locale}>
           <h1>{title}</h1>
           <div className="research-links">
             {writable ? <button type="button" className="research-control" onClick={() => begin({ kind: 'document' })}>{copy.annotate}</button> : <small>{copy.readonly}</small>}
+            {alternate && <a href={teardownHref(alternate, { section: sectionId ?? undefined, snapshot: snapshotId ?? undefined })}>{locale === 'en' ? '中文' : 'English'}</a>}
             {!inlineReview && <a href="#document-review" onClick={(event) => {
               event.preventDefault();
               const panel = document.getElementById('document-review');
@@ -277,7 +257,7 @@ export function TeardownReader({ study, params, comparison, alternate, canvasLin
           </div>
         </header>
         {doc && missingTarget && <p role="status" className="research-alert">{copy.missingTarget}</p>}
-        {narrow && !inlineReview && review}
+        {!inlineReview && review}
         {doc === undefined ? <p role="status">{copy.loading}</p> : !doc ? <p role="status">{copy.missingDoc}</p> : <>
           <nav className="research-toc" aria-label={copy.outline}>
             <ol>{doc.sections.map((entry) => <li key={entry.id}><a href={teardownHref(slug, { section: entry.id })}>{entry.title}</a></li>)}</ol>
@@ -296,8 +276,7 @@ export function TeardownReader({ study, params, comparison, alternate, canvasLin
               </div>
               <TeardownMarkdown slug={slug} section={entry.id} markdown={entry.markdown} lang={study.manifest.locale} />
               {canvas && <div className="research-links mt-2"><a href={canvas.href}>{locale === 'en' ? 'Locate on canvas' : '定位到画布'}</a></div>}
-              {snapshotSection?.id === entry.id && evidence}
-              {narrow && inlineSection === entry.id && review}
+              {inlineSection === entry.id && review}
             </section>;
           })}
           {doc.snapshots.length > 0 && <section className="research-archive">
@@ -307,11 +286,9 @@ export function TeardownReader({ study, params, comparison, alternate, canvasLin
               {item.preview && <img src={evidenceUrl(slug, item.id, item.preview)} alt="" loading="lazy" />}
               <span>{item.title} <small>{item.viewport.width} × {item.viewport.height}</small></span>
             </a>)}</div>
-            {!snapshotSection && evidence}
           </section>}
         </>}
       </article>
-      {!narrow && review}
-    </main>
+      {evidence}
   </div>;
 }

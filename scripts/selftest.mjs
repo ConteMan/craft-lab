@@ -22,8 +22,12 @@ const anchorUnion = types.split('export type AnnotationAnchor =')[1].split('expo
 const anchors = [...anchorUnion.matchAll(/kind: '([^']+)'/g)].map((match) => match[1]);
 assert.deepEqual(names(reviewMap).sort(), anchors.sort(), 'Anchor map drift');
 
-const routeModule = ts.transpileModule(routeCode, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { readRoute } = await import(`data:text/javascript;base64,${Buffer.from(routeModule.outputText).toString('base64')}`);
+const transpile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
+const routeUrl = moduleUrl(transpile(routeCode.replace('import.meta.env.BASE_URL', "'/'")));
+const { readRoute } = await import(routeUrl);
+const patternCode = await read('src/lib/patternCanvas.ts');
+const { buildPatternCanvas, patternGroupId, patternNoteId, patternImageId } = await import(moduleUrl(transpile(patternCode).replace("'./research-routes'", JSON.stringify(routeUrl))));
 const routeCases = {
   gallery: (route) => !route.study && !route.patterns,
   patterns: (route) => route.patterns && !route.pattern,
@@ -53,6 +57,31 @@ try {
   assert.equal(JSON.stringify(pattern), JSON.stringify(index.patterns[0]));
   assert.equal(json(examples, 'patterns').patterns[0].productCount, 2);
   assert.equal(pattern.members.length, 4);
+  for (const locale of ['en', 'zh-CN']) {
+    const canvas = buildPatternCanvas(pattern, locale, index.documents);
+    const page = canvas.study.initialCanvas.pages[0];
+    assert.equal(canvas.members.length, pattern.productCount);
+    assert.equal(new Set(canvas.members.map((member) => member.productId)).size, pattern.productCount);
+    assert.ok(canvas.members.every((member) => member.locale === locale));
+    assert.equal(page.groups.length, pattern.productCount);
+    assert.equal(page.notes.length, pattern.productCount * pattern.dimensions.length);
+    assert.equal(page.images.length, 4);
+    const ids = [...page.groups, ...page.notes, ...page.images].map(({ id }) => id);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const member of canvas.members) {
+      const group = page.groups.find(({ id }) => id === patternGroupId(member));
+      assert.ok(group);
+      for (const dimension of pattern.dimensions) assert.ok(page.notes.some(({ id }) => id === patternNoteId(member, dimension.id)));
+      for (const snapshot of index.documents[member.slug].snapshots) {
+        const id = patternImageId(member, snapshot.id);
+        const node = page.images.find((image) => image.id === id);
+        assert.ok(node && node.url.endsWith(`/${snapshot.id}/${snapshot.image.file}`));
+        assert.equal(canvas.evidence[id].slug, member.slug);
+        assert.equal(canvas.evidence[id].snapshot.image.sha256, snapshot.image.sha256);
+        assert.ok(node.x >= group.x && node.x + node.width <= group.x + group.width);
+      }
+    }
+  }
   assert.notEqual(spawnSync(process.execPath, cli(examples, 'patterns', 'missing-pattern')).status, 0);
   const { research: { teardown } } = json(examples, 'context', 'starter-showcase', '--doc');
   assert.equal(teardown.snapshots.length, 2);
@@ -77,7 +106,7 @@ try {
   run(empty, 'init-demo');
   assert.equal(json(empty, 'audit').diagnostics.length, 0);
   assert.deepEqual(json(empty, 'patterns').patterns, []);
-  console.log('Research flow map, public evidence and CLI review passed.');
+  console.log('Research flow map, native comparison canvas, public evidence and CLI review passed.');
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

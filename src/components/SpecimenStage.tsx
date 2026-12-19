@@ -73,6 +73,14 @@ import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
 import { CanvasRulers, RULER_SIZE } from './CanvasRulers';
 import { CanvasTooltip } from './CanvasTooltip';
 import { SpecDocDrawer } from './SpecDocDrawer';
+import { ResearchSplitPanel } from './ResearchSplitPanel';
+import { TeardownReader } from './TeardownReader';
+import { PatternInsights, type PatternFocus } from './PatternInsights';
+import { patternGroupId, type PatternCanvas } from '../lib/patternCanvas';
+import { readRoute, teardownHref } from '../lib/research-routes';
+import { EvidenceViewer } from './EvidenceViewer';
+import { EvidenceLightbox } from './EvidenceLightbox';
+import { getStudyBySlug } from '../lib/registry';
 import { reviewCopy } from './review-copy';
 import { BrandLogo } from './BrandLogo';
 import { handleQuickGuideShortcut, QuickGuideButton, QuickGuideModal } from './QuickGuideModal';
@@ -87,6 +95,10 @@ interface SpecimenStageProps {
   backLabel?: string;
   docHref?: string;
   canvasTarget?: CanvasTarget;
+  readerParams?: URLSearchParams;
+  readerAlternate?: string;
+  canvasLinks?: { section: string; href: string }[];
+  patternCanvas?: PatternCanvas;
 }
 
 const initialCamera: CanvasCamera = { x: 0, y: 0, zoom: 1 };
@@ -135,10 +147,10 @@ function loadDockPosition(): DockPosition | null {
 }
 
 function clampDockPosition(position: DockPosition, dock: HTMLElement): DockPosition {
-  const { clientWidth, clientHeight } = document.documentElement;
+  const { clientWidth, clientHeight } = dock.parentElement ?? document.documentElement;
   return {
     x: Math.max(12, Math.min(position.x, clientWidth - dock.offsetWidth - 12)),
-    y: Math.max(56, Math.min(position.y, clientHeight - dock.offsetHeight - 12)),
+    y: Math.max(12, Math.min(position.y, clientHeight - dock.offsetHeight - 12)),
   };
 }
 
@@ -177,7 +189,7 @@ function samePageContent(left: CanvasPage[], right: CanvasPage[]) {
   });
 }
 
-export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget }: SpecimenStageProps) {
+export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget, readerParams, readerAlternate, canvasLinks = [], patternCanvas }: SpecimenStageProps) {
   const { t, locale, setLocale } = useI18n();
   const shell = useShellTheme();
   const [manifest, setManifest] = useState(study.manifest);
@@ -208,7 +220,30 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
   const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null);
   const [draftAnchor, setDraftAnchor] = useState<CanvasAnchor | null>(null);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
-  const [docDrawerOpen, setDocDrawerOpen] = useState<boolean>(false);
+  const [docDrawerOpen, setDocDrawerOpen] = useState(Boolean(readerParams || patternCanvas));
+  const [evidenceId, setEvidenceId] = useState<string>();
+  const [evidenceAnnotations, setEvidenceAnnotations] = useState<AnnotationItem[]>([]);
+  const initialTarget = useRef(canvasTarget);
+  const lastTargetKey = useRef(canvasTarget && JSON.stringify(canvasTarget));
+  const [movingToTarget, setMovingToTarget] = useState(false);
+  const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const readerKey = readerParams?.toString();
+  useEffect(() => { if (readerParams) { setDocDrawerOpen(true); setDrawerOpen(false); } }, [readerKey, Boolean(readerParams)]);
+  const closeDocs = () => {
+    setDocDrawerOpen(false);
+    if (readerParams) window.location.hash = `#/study/${manifest.slug}`;
+  };
+  function toggleDocs() { if (docDrawerOpen) closeDocs(); else { setDrawerOpen(false); setDocDrawerOpen(true); } }
+  useEffect(() => {
+    const source = evidenceId && patternCanvas?.evidence[evidenceId];
+    if (!source) return;
+    const initial = getStudyBySlug(source.slug)?.initialAnnotations ?? [];
+    setEvidenceAnnotations(initial);
+    let mounted = true;
+    void defaultStudyStorage.loadAnnotations(source.slug, initial).then((items) => { if (mounted) setEvidenceAnnotations(items); });
+    return () => { mounted = false; };
+  }, [evidenceId, patternCanvas]);
+  useEffect(() => () => clearTimeout(focusTimer.current), []);
 
   const [shots, setShots] = useState<ShotFile[]>(study.initialShots ?? []);
   const [referenceMenuOpen, setReferenceMenuOpen] = useState(false);
@@ -448,7 +483,6 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
     setCalloutPickState(null);
     setCalloutReveal(undefined);
     setDrawerOpen(false);
-    setDocDrawerOpen(false);
     setMode((current) => current === 'bench' ? 'spec' : current);
     setReferenceMenuOpen(false);
     setMeasuredHeights({});
@@ -579,7 +613,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
   }
 
   async function importImages(files: readonly File[], drop?: { x: number; y: number }) {
-    if (!files.length) return;
+    if (patternCanvas || !files.length) return;
     cameraUsed.current = true;
     followingBoard.current = null;
     setImageImportFailed(false);
@@ -608,14 +642,14 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
   }
 
   function handleDragEnter(event: DragEvent<HTMLElement>) {
-    if (!isImageTransfer(event.dataTransfer)) return;
+    if (patternCanvas || !isImageTransfer(event.dataTransfer)) return;
     event.preventDefault();
     dragDepth.current += 1;
     setDraggingImages(true);
   }
 
   function handleDragOver(event: DragEvent<HTMLElement>) {
-    if (!dragDepth.current && !isImageTransfer(event.dataTransfer)) return;
+    if (patternCanvas || (!dragDepth.current && !isImageTransfer(event.dataTransfer))) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
   }
@@ -629,7 +663,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
     const hasImages = isImageTransfer(event.dataTransfer);
     dragDepth.current = 0;
     setDraggingImages(false);
-    if (!hasImages) return;
+    if (!hasImages || patternCanvas) return;
     event.preventDefault();
     const { left, top } = event.currentTarget.getBoundingClientRect();
     void importImages(Array.from(event.dataTransfer.files), worldPoint(event.clientX - left, event.clientY - top));
@@ -637,7 +671,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
 
   function handlePaste(event: ClipboardEvent) {
     const target = event.target as HTMLElement | null;
-    if (!canvasReady || editingStudy || guideOpen || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
+    if (patternCanvas || target?.closest?.('[data-research-panel]') || !canvasReady || editingStudy || guideOpen || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
     const clipboard = event.clipboardData;
     if (!clipboard) return;
     const files = Array.from(clipboard.files).filter((file) => file.type.startsWith('image/'));
@@ -941,6 +975,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
     clampPosition();
     const observer = new ResizeObserver(clampPosition);
     observer.observe(dock);
+    if (dock.parentElement) observer.observe(dock.parentElement);
     window.addEventListener('resize', clampPosition);
     return () => {
       observer.disconnect();
@@ -960,8 +995,9 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
   function startDockDrag(event: React.PointerEvent<HTMLButtonElement>) {
     if (event.button !== 0 || dockDrag.current || !dockRef.current) return;
     const { left, top } = dockRef.current.getBoundingClientRect();
+    const parent = viewportRef.current!.getBoundingClientRect();
     dockDrag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-      position: { x: left, y: top }, moved: false };
+      position: { x: left - parent.left, y: top - parent.top }, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -995,15 +1031,17 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
     pendingDocument.current = null;
     const slug = study.manifest.slug;
     saveLocalCanvasDraft(slug, doc);
+    if (patternCanvas) return;
     saveQueue.current = saveQueue.current.then(async () => {
       if (await defaultStudyStorage.saveCanvas(slug, doc)) clearLocalCanvasDraft(slug, doc);
     });
-  }, [study.manifest.slug]);
+  }, [study.manifest.slug, patternCanvas]);
 
   useEffect(() => {
     let mounted = true;
     const slug = study.manifest.slug;
-    const source = import.meta.env.DEV ? defaultStudyStorage.loadCanvas(slug, study.initialCanvas) : Promise.resolve(study.initialCanvas);
+    const canvasTarget = initialTarget.current;
+    const source = import.meta.env.DEV && !patternCanvas ? defaultStudyStorage.loadCanvas(slug, study.initialCanvas) : Promise.resolve(study.initialCanvas);
     void source.then((raw) => {
       if (!mounted) return;
       const document = parseCanvasDocument(raw, study.manifest);
@@ -1019,7 +1057,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
       lastContent.current = JSON.stringify(toCanvasDocument(next).pages);
       if (legacy || (draft && JSON.stringify(draft) !== JSON.stringify(document))) {
         pendingDocument.current = toCanvasDocument(next);
-      } else if (draft && document) {
+      } else if (draft && document && !patternCanvas) {
         clearLocalCanvasDraft(slug, rawDraft);
       }
       const active = next.pages.find((entry) => entry.id === next.activePageId)!;
@@ -1034,20 +1072,20 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
       setCanvasReady(true);
     });
     return () => { mounted = false; };
-  }, [study, canvasTarget, replaceHistory, replaceLayout]);
+  }, [study, patternCanvas, replaceHistory, replaceLayout]);
 
   useEffect(() => {
-    const id = canvasTarget?.calloutId;
+    const id = initialTarget.current?.calloutId;
     if (!id || !deepLinkBoard || !calloutsReady) return;
     const item = calloutsRef.current.find((entry) => entry.id === id && (!entry.views?.length || entry.views.includes(deepLinkBoard.viewId)));
     if (!item) { setDeepLinkMissing(true); return; }
     setHoverCalloutId(id);
     setCalloutReveal({ id, edit: false, boardId: deepLinkBoard.id });
-  }, [canvasTarget, calloutsReady, deepLinkBoard]);
+  }, [calloutsReady, deepLinkBoard]);
 
   useLayoutEffect(() => {
     if (!canvasReady) return;
-    if (!canvasTarget) {
+    if (!initialTarget.current) {
       if (!boardGesture && !isPanning) saveLocalCameras(manifest.slug, layout);
       saveLocalActivePage(manifest.slug, layout.activePageId);
     }
@@ -1096,6 +1134,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
   useEffect(() => {
     let mounted = true;
     const slug = study.manifest.slug;
+    if (patternCanvas) { setCalloutsReady(true); return; }
     if (import.meta.env.DEV) void defaultStudyStorage.loadAnnotations(slug, study.initialAnnotations).then((items) => {
       if (mounted) setAnnotations(items);
     });
@@ -1112,7 +1151,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
       if (mounted) setShots((current) => Array.from(new Map([...items, ...current].map((entry) => [entry.url, entry])).values()));
     });
     return () => { mounted = false; };
-  }, [study, canvasTarget, replaceCallouts, replaceHistory]);
+  }, [study, patternCanvas, replaceCallouts, replaceHistory]);
 
   const handleWheel = useCallback((event: WheelEvent, frame?: HTMLIFrameElement) => {
     const element = viewportRef.current;
@@ -1165,7 +1204,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
       const { delta, move } = nodeDrag.current;
       move(delta.dx, delta.dy, true);
     }
-    if (editingStudy || guideOpen || event.defaultPrevented || event.altKey || event.isComposing) return;
+    if (target?.closest?.('[data-research-panel]') || editingStudy || guideOpen || event.defaultPrevented || event.altKey || event.isComposing) return;
     if (event.key === 'Escape' && calloutPickState) {
       event.preventDefault();
       setCalloutPickState(null);
@@ -1197,7 +1236,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
       event.preventDefault();
       return;
     }
-    if (key === 'i' && !event.repeat && (!target?.closest?.('[role="dialog"][data-floating-ui]') ||
+    if (!patternCanvas && key === 'i' && !event.repeat && (!target?.closest?.('[role="dialog"][data-floating-ui]') ||
         target?.closest?.('.canvas-reference-menu'))) {
       event.preventDefault();
       setReferenceMenuOpen((open) => !open);
@@ -1226,9 +1265,9 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
     }
 
     const nextMode = shortcuts[key];
-    if (nextMode) {
+    if (nextMode && !patternCanvas) {
       changeMode(nextMode);
-    } else if (key === 'd' && !event.repeat) setDocDrawerOpen((open) => !open);
+    } else if (key === 'd' && !event.repeat) toggleDocs();
     else if (key === 'n' && !event.repeat) addNote();
     else if (key === 'g' && !event.repeat) addGroup();
     else if (key === 'f') fitAll();
@@ -1448,7 +1487,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
     setDraftAnchor(null);
     setSelectedAnnId(null);
     setDrawerOpen(false);
-    setDocDrawerOpen(false);
+    closeDocs();
     setHoverCalloutId(null);
     setCalloutPickState(intent);
   }
@@ -1522,7 +1561,60 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
     if (dx || dy) updateCamera((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
   }
 
+  function animateTarget() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    clearTimeout(focusTimer.current);
+    setMovingToTarget(true);
+    focusTimer.current = setTimeout(() => setMovingToTarget(false), 380);
+  }
+
+  function focusResearchTarget(target: CanvasTarget) {
+    const current = layoutRef.current;
+    const targetPage = current.pages.find((entry) => entry.id === (target.pageId || current.activePageId));
+    const node = targetPage?.artboards.find((entry) => target.artboardId ? entry.id === target.artboardId : true);
+    if (!targetPage || !node) { setDeepLinkMissing(true); return; }
+    const matchingCallout = target.calloutId && calloutsRef.current.find((item) => item.id === target.calloutId && (!item.views?.length || item.views.includes(node.viewId)));
+    setHoverCalloutId(null);
+    setCalloutReveal(undefined);
+    setDeepLinkMissing(false);
+    animateTarget();
+    if (targetPage.id !== current.activePageId) switchPage(targetPage);
+    cameraUsed.current = true;
+    setActiveArtboardId(node.id);
+    setMode('spec');
+    setActiveLayer('all');
+    followingBoard.current = { id: node.id, viewId: node.viewId, fit: true };
+    if (targetPage.id === current.activePageId) {
+      const height = measuredHeights[node.id] ?? node.height;
+      updatePage((entry) => ({ ...entry, camera: computeFitCamera(computePageBounds([node], [], [], { [node.id]: height }), viewportWidth, viewportHeight) }), false);
+    }
+    if (matchingCallout) {
+      setHoverCalloutId(matchingCallout.id);
+      setCalloutReveal({ id: matchingCallout.id, edit: false, boardId: node.id });
+    } else if (target.calloutId) setDeepLinkMissing(true);
+  }
+
+  const targetKey = canvasTarget && JSON.stringify(canvasTarget);
+  useEffect(() => {
+    if (!canvasReady || !calloutsReady || targetKey === lastTargetKey.current) return;
+    lastTargetKey.current = targetKey;
+    if (canvasTarget) focusResearchTarget(canvasTarget);
+  }, [targetKey, canvasReady, calloutsReady]);
+
+  const focusPattern: PatternFocus = (kind, id) => {
+    const group = groups.find((node) => node.id === id);
+    const note = notes.find((node) => node.id === id);
+    const image = images.find((node) => node.id === id);
+    const rect = group ?? (note && { ...note, height: measuredNoteHeights[id] ?? DEFAULT_NOTE_HEIGHT }) ?? (image && imageRect(image, measuredImageHeights));
+    if (!rect) { setDeepLinkMissing(true); return; }
+    setDeepLinkMissing(false);
+    animateTarget();
+    setActiveNode({ kind: group ? 'group' : note ? 'note' : kind, id });
+    updateCamera(() => computeFitCamera({ minX: rect.x, minY: rect.y, maxX: rect.x + rect.width, maxY: rect.y + rect.height, width: rect.width, height: rect.height }, viewportWidth, viewportHeight));
+  };
+
   const handleFocusCalloutFromDoc = (item: CalloutItem) => {
+    animateTarget();
     setMode('spec');
     const targetView = item.views?.length && !item.views.includes(view) ? item.views[0] : view;
     if (targetView) focusView(targetView);
@@ -1619,6 +1711,8 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
         activateImage(node.id);
       }
     } else {
+      setDrawerOpen(false);
+      setDocDrawerOpen(true);
       window.location.hash = `#/study/${manifest.slug}/doc?${annotationLocation(anchor, item.id)}`;
       return;
     }
@@ -1751,13 +1845,11 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
           </button></CanvasTooltip>
           <span aria-hidden="true" className="hidden text-(color:--cl-text-faint) sm:inline">/</span>
           <h1 className="min-w-0 truncate text-(length:--cl-font-body) font-semibold tracking-tight max-[359px]:sr-only">{manifest.title}</h1>
-          {docHref && <CanvasTooltip label={reviewCopy[locale].read}><a className={sideControl} href={docHref} aria-label={reviewCopy[locale].read}>
-            <BookOpen aria-hidden="true" className="size-3.5" />
-          </a></CanvasTooltip>}
+
           {manifest.version && <span className="hidden shrink-0 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-faint) lg:inline">
             {/^[vV]/.test(manifest.version) ? manifest.version : `v${manifest.version}`}
           </span>}
-          <CanvasTooltip label={t('stage.editProject')}><button type="button" className={sideControl}
+          {!patternCanvas && <><CanvasTooltip label={t('stage.editProject')}><button type="button" className={sideControl}
             onClick={() => setEditingStudy(true)} aria-label={t('stage.editProject')}>
             <Pencil aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
@@ -1809,18 +1901,18 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
               {t(pendingCount === 0 ? 'stage.progressInboxClear' : 'stage.progressInboxPending', { count: pendingCount })}
             </div>
             </>}
-          </CanvasPopover>
+          </CanvasPopover></>}
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <div data-topbar-primary="true" className="flex items-center gap-1">
-            <CanvasTooltip label={t('stage.docsHint')} shortcut="D"><button type="button" onClick={() => setDocDrawerOpen((value) => !value)} aria-pressed={docDrawerOpen}
+            <CanvasTooltip label={t('stage.docsHint')} shortcut="D"><button type="button" onClick={toggleDocs} aria-pressed={docDrawerOpen}
               aria-label={t('stage.docsOpenTitle')}
               className={primaryControl}>
               <BookOpen aria-hidden="true" className="size-3.5" />
-              <span className="hidden whitespace-nowrap text-(length:--cl-font-body) md:inline">{t('stage.docsButton')}</span>
+              <span className="hidden whitespace-nowrap text-(length:--cl-font-body) md:inline">{patternCanvas ? (locale === 'en' ? 'Insights' : '洞察') : t('stage.docsButton')}</span>
             </button></CanvasTooltip>
-            <CanvasTooltip label={t('stage.inboxPending', { count: pendingCount })}><button type="button" onClick={() => setDrawerOpen((value) => !value)} aria-pressed={drawerOpen}
+            {!patternCanvas && <CanvasTooltip label={t('stage.inboxPending', { count: pendingCount })}><button type="button" onClick={() => { if (!drawerOpen) closeDocs(); setDrawerOpen((value) => !value); }} aria-pressed={drawerOpen}
               aria-label={t('stage.inboxPending', { count: pendingCount })}
               className={`${primaryControl} relative`}>
               <Inbox aria-hidden="true" className="size-3.5" />
@@ -1829,7 +1921,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
                 ? 'bg-(--cl-accent-soft) text-(color:--cl-accent-text)' : 'bg-(--cl-bg) text-(color:--cl-text-subtle)'}`}>
                 {pendingCount > 99 ? '99+' : pendingCount}
               </span>
-            </button></CanvasTooltip>
+            </button></CanvasTooltip>}
           </div>
           <span aria-hidden="true" className="h-4 w-px bg-(--cl-border)" />
           <div data-topbar-auxiliary="true" className="flex items-center gap-px sm:gap-0.5">
@@ -1900,6 +1992,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
         </div>
       </header>
 
+      <div className="flex min-h-0 flex-1 research-stage-split">
       <main
         ref={viewportRef}
         onDragEnter={handleDragEnter}
@@ -1922,7 +2015,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
         }}
         onPointerCancel={(event) => { endAnnotationPress(event); endNodeDrag(event); endGuideDrag(event); endPan(event.pointerId); }}
         onLostPointerCapture={(event) => { endAnnotationPress(event); endNodeDrag(event); endGuideDrag(event); endPan(event.pointerId); }}
-        className={`studio-canvas relative min-h-0 flex-1 overflow-clip ${isPanning ? 'cursor-grabbing' : handActive ? 'touch-none cursor-grab' : annotatingCanvas ? 'cursor-crosshair' : ''}`}
+        className={`studio-canvas relative min-h-0 min-w-0 flex-1 overflow-clip ${isPanning ? 'cursor-grabbing' : handActive ? 'touch-none cursor-grab' : annotatingCanvas ? 'cursor-crosshair' : ''}`}
         style={{ backgroundPosition: `${camera.x}px ${camera.y}px`,
           backgroundSize: `${dotSpacing}px ${dotSpacing}px` }}
       >
@@ -1960,9 +2053,10 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
           key={`world:${activePageId}`}
           data-canvas-world="true"
           className={`absolute left-0 top-0 origin-top-left ${calloutPickState ? '[&>[data-canvas-note]]:invisible [&>[data-canvas-image]]:invisible' : ''}`}
-          style={{ transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})` }}
+          style={{ transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})`, transition: movingToTarget ? 'transform 360ms cubic-bezier(.2,.8,.2,1)' : undefined }}
         >
           {groups.map((node) => <CanvasGroupFrame key={node.id} node={node} zoom={camera.zoom}
+            member={patternCanvas?.members.find((item) => patternGroupId(item) === node.id)}
             active={activeNode?.kind === 'group' && activeNode.id === node.id}
             onActivate={() => { setActiveNode({ kind: 'group', id: node.id }); setFocusNoteId(null); }}
             onChange={(patch) => updateGroup(node.id, patch)} onDrag={startNodeDrag('group', node.id)} onMove={(event) => startGroupMove(event, node)}
@@ -2034,6 +2128,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
           {images.map((node) => <CanvasImageCard key={node.id} node={node} zoom={camera.zoom}
             active={activeNode?.kind === 'image' && activeNode.id === node.id}
             annotating={annotatingCanvas}
+            onOpen={patternCanvas?.evidence[node.id] ? () => setEvidenceId(node.id) : undefined}
             onActivate={() => activateImage(node.id)} onChange={(patch) => updateImage(node.id, patch)}
             onDrag={startNodeDrag('image', node.id)} onMeasure={measureImage}
             onAlign={activeArtboard ? () => {
@@ -2068,7 +2163,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
         {guides.map((guide) => renderGuide(guidePreview?.guide.id === guide.id ? guidePreview.guide : guide))}
         {guidePreview && guideDrag.current?.isNew && renderGuide(guidePreview.guide, true)}
         {!!snapLines.length && <div aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-[11] origin-top-left"
-          style={{ transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})` }}>
+          style={{ transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})`, transition: movingToTarget ? 'transform 360ms cubic-bezier(.2,.8,.2,1)' : undefined }}>
           {snapLines.map((line) => {
             const vertical = line.axis === 'x';
             const crossOffset = vertical ? camera.y : camera.x;
@@ -2160,7 +2255,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
           onNavigateWorld={(x, y) => updateCamera((current) => centerCameraOnWorldPoint(current, x, y, viewportWidth, viewportHeight))}
           onZoom={zoomBy} onReset={resetZoom} onFitAll={fitAll} />
         <div ref={dockRef} role="group" aria-label={t('stage.canvasTools')} data-floating-dock="true" data-floating-ui="true"
-          className="fixed z-30 flex select-none items-center gap-0.5 rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface)/95 p-1 shadow-(--cl-shadow-float) backdrop-blur-xl sm:gap-1 sm:p-1.5"
+          className="absolute z-30 flex select-none items-center gap-0.5 rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface)/95 p-1 shadow-(--cl-shadow-float) backdrop-blur-xl sm:gap-1 sm:p-1.5"
           style={dockPosition ? { left: dockPosition.x, top: dockPosition.y } : { left: '50%', bottom: 24, transform: 'translateX(-50%)' }}>
           <CanvasTooltip label={t('stage.dockDragHint')} side="top"><button type="button" data-dock-grip="true" aria-label={t('stage.dockDragHint')}
             className={`${toolControl} touch-none cursor-grab active:cursor-grabbing`}
@@ -2177,14 +2272,14 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
             aria-label={t('stage.handTool')}>
             <Hand aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
-          {modeTools.filter(({ id }) => id !== 'annotate' || import.meta.env.DEV).map(({ id, label, hint, shortcut, Icon }) => (
+          {modeTools.filter(({ id }) => !patternCanvas && (id !== 'annotate' || import.meta.env.DEV)).map(({ id, label, hint, shortcut, Icon }) => (
             <CanvasTooltip key={id} side="top" label={t(hint)} shortcut={shortcut}><button type="button" className={toolControl} onClick={() => changeMode(mode === id ? 'interact' : id)}
               aria-pressed={mode === id} aria-label={t(label)}>
               <Icon aria-hidden="true" className="size-3.5" />
             </button></CanvasTooltip>
           ))}
           <span aria-hidden="true" className="h-3 w-px bg-(--cl-border-strong)" />
-          <CanvasTooltip side="top" label={t('stage.addArtboard')}><button type="button" className={toolControl} onClick={() => addArtboard()} aria-label={t('stage.addArtboard')}>
+          {!patternCanvas && <><CanvasTooltip side="top" label={t('stage.addArtboard')}><button type="button" className={toolControl} onClick={() => addArtboard()} aria-label={t('stage.addArtboard')}>
             <Plus aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
           <CanvasPopover open={referenceMenuOpen} onOpenChange={setReferenceMenuOpen} align="center" panelClassName="canvas-reference-menu w-72"
@@ -2219,16 +2314,16 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
                 </div>
               ))}
             </>}
-          </CanvasPopover>
+          </CanvasPopover></>}
           <CanvasTooltip side="top" label={t('canvas.addNoteHint')} shortcut="N"><button type="button" className={toolControl} onClick={() => addNote()} aria-label={t('canvas.addNote')}>
             <StickyNote aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
-          <CanvasTooltip side="top" label={t('callout.add')}><button type="button" className={`${toolControl} disabled:opacity-40`}
+          {!patternCanvas && <CanvasTooltip side="top" label={t('callout.add')}><button type="button" className={`${toolControl} disabled:opacity-40`}
             data-canvas-add-callout="true" aria-label={t('callout.add')} aria-pressed={Boolean(calloutPickState)}
             disabled={!artboards.length || !canvasReady || !calloutsReady || calloutBusy}
             onClick={() => calloutPickState ? setCalloutPickState(null) : beginCalloutPick({ kind: 'create' })}>
             <Crosshair aria-hidden="true" className="size-3.5" />
-          </button></CanvasTooltip>
+          </button></CanvasTooltip>}
           <CanvasTooltip side="top" label={t('canvas.addGroupHint')} shortcut="G"><button type="button" className={toolControl} onClick={addGroup} aria-label={t('canvas.addGroup')}>
             <Group aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
@@ -2255,6 +2350,19 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
           <CanvasTooltip label={t('app.close')} side="top"><button type="button" className={topControl} aria-label={t('app.close')} onClick={() => setImageImportFailed(false)}><X aria-hidden="true" className="size-3.5" /></button></CanvasTooltip>
         </div>}
       </main>
+      {docDrawerOpen && <ResearchSplitPanel>
+        {patternCanvas ? <PatternInsights canvas={patternCanvas} onFocus={focusPattern} onClose={closeDocs} /> : <SpecDocDrawer
+          open={docDrawerOpen} onClose={closeDocs} studyTitle={manifest.title} callouts={callouts} designSystem={study.designSystem}
+          showTeardown={Boolean(readerParams)} routeKey={readerKey} onFocusCallout={handleFocusCalloutFromDoc} onUpdateCallout={handleUpdateCallout}
+          reader={docHref && <TeardownReader study={study} params={readerParams ?? new URLSearchParams()} alternate={readerAlternate} canvasLinks={canvasLinks}
+            annotations={annotations} onAnnotationsChange={setAnnotations} onLocateCanvas={(href) => { const target = readRoute(href).canvasTarget; if (target) focusResearchTarget(target); }} />} />}
+      </ResearchSplitPanel>}
+      </div>
+      {evidenceId && patternCanvas?.evidence[evidenceId] && <EvidenceLightbox label={patternCanvas.evidence[evidenceId].snapshot.title} onClose={() => setEvidenceId(undefined)}>
+        <EvidenceViewer slug={patternCanvas.evidence[evidenceId].slug} snapshot={patternCanvas.evidence[evidenceId].snapshot} annotations={evidenceAnnotations}
+          writable={false} onAnnotate={() => {}} onClose={() => setEvidenceId(undefined)} />
+        <a className="research-control" href={teardownHref(patternCanvas.evidence[evidenceId].slug, { snapshot: patternCanvas.evidence[evidenceId].snapshot.id })}>{reviewCopy[locale].review}</a>
+      </EvidenceLightbox>}
       {guideOpen && <QuickGuideModal onClose={() => setGuideOpen(false)} />}
       {editingStudy && <StudyModal mode="edit" manifest={manifest} onClose={() => setEditingStudy(false)}
         onComplete={(notice, updatedManifest) => {
@@ -2262,20 +2370,6 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget 
           if (notice === 'gallery.deleted') onBack();
           else if (updatedManifest) setManifest(updatedManifest);
         }} />}
-
-      {/* Left-side Combined Spec Doc & Design System Drawer */}
-      <div className="[&>aside]:top-22">
-        <SpecDocDrawer
-          open={docDrawerOpen}
-          onClose={() => setDocDrawerOpen(false)}
-          studyTitle={manifest.title}
-          docHref={docHref}
-          callouts={callouts}
-          designSystem={study.designSystem}
-          onFocusCallout={handleFocusCalloutFromDoc}
-          onUpdateCallout={handleUpdateCallout}
-        />
-      </div>
 
       {/* Token Bench Popover */}
       {mode === 'bench' && (

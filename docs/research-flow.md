@@ -17,11 +17,19 @@ Edit the Markdown in an external editor. Use `## Heading {#stable-id}` for a sta
 
 | Route | Example | Destination / 去向 |
 | --- | --- | --- |
-| `gallery` | `#/` | Case registry / 案例画廊 |
-| `patterns` | `#/patterns` | Pattern index / 模式列表 |
-| `pattern` | `#/patterns/stable-timer-position` | Comparison and source links / 并列对照与出处 |
+| `gallery` | `#/` | Case and pattern registry / 案例与模式画廊 |
+| `patterns` | `#/patterns` | Gallery kind filter / 画廊模式筛选 |
+| `pattern` | `#/patterns/stable-timer-position` | Shared infinite canvas + insights pane / 同源对比白板与洞察分屏 |
 | `canvas` | `#/study/starter-showcase?page=overview&board=today-desktop&callout=stable-countdown` | Session-only positioning / 会话内定位 |
-| `teardown` | `#/study/starter-showcase/doc?section=timer-states&snapshot=timer-paused-desktop` | Article and original evidence / 长文与原始证据 |
+| `teardown` | `#/study/starter-showcase/doc?section=timer-states&snapshot=timer-paused-desktop` | Live case canvas + resizable reading pane and evidence lightbox / 活画布、可调宽阅读分屏与证据灯箱 |
+
+`src/App.tsx` keeps `SpecimenStage` mounted for a case as canvas and teardown hashes change. `ResearchSplitPanel` hosts `SpecDocDrawer` (teardown, callout index and design system); `TeardownReader` focuses the current canvas from source links and opens `EvidenceLightbox` for original captures and readings.
+
+案例内路由共享同一舞台实例。拆解、标注索引和规范共用非模态阅读分屏，长文出处可原位定位画板，证据灯箱展示原图与实测读数。
+
+`PatternStage` loads source documents; `buildPatternCanvas` chooses one localized member per product and projects groups, original-image nodes and dimension notes into the same `SpecimenStage`. `PatternInsights` focuses those native nodes. Comparison drafts use a local storage key scoped by pattern, language and source content.
+
+模式按独立产品选择界面语言成员，投影为产品组、原始证据卡及维度观察卡，洞察面板聚焦对应节点。布局本地保存，依据模式、语言和来源内容隔离。
 
 | CLI | Example / 示例 |
 | --- | --- |
