@@ -8,13 +8,16 @@ import {
   Download,
   Eye,
   EyeOff,
+  GripVertical,
   Group,
   Hand,
   Image as ImageIcon,
   ImagePlus,
   Inbox,
+  Languages,
   Layers,
   MapPin,
+  Maximize,
   MessageSquarePlus,
   Monitor,
   Moon,
@@ -72,20 +75,42 @@ interface SpecimenStageProps {
 }
 
 const initialCamera: CanvasCamera = { x: 0, y: 0, zoom: 1 };
-const shortcuts: Partial<Record<string, StageMode>> = { '1': 'interact', '2': 'spec', '3': 'annotate', '4': 'bench', c: 'annotate' };
+const shortcuts: Partial<Record<string, StageMode>> = { '1': 'interact', '2': 'spec', '3': 'annotate', '4': 'bench', c: 'annotate', s: 'spec', b: 'bench' };
 const modeTools = [
   { id: 'annotate', label: 'stage.annotateTool', hint: 'stage.annotateHint', shortcut: 'C', Icon: MessageSquarePlus },
-  { id: 'spec', label: 'stage.specTool', hint: 'stage.specHint', shortcut: '2', Icon: Layers },
-  { id: 'bench', label: 'stage.benchTool', hint: 'stage.benchTitle', shortcut: '4', Icon: Sliders },
+  { id: 'spec', label: 'stage.specTool', hint: 'stage.specHint', shortcut: 'S', Icon: Layers },
+  { id: 'bench', label: 'stage.benchTool', hint: 'stage.benchTitle', shortcut: 'B', Icon: Sliders },
 ] as const;
 const topControl = 'inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-(--cl-radius-control) text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text) aria-pressed:bg-(--cl-accent-soft) aria-pressed:text-(color:--cl-accent-text) aria-expanded:bg-(--cl-hover)';
 const toolControl = `${topControl} w-6 max-[479px]:w-5 max-[359px]:w-[17px] sm:w-7`;
 const sideControl = `${topControl} w-6 max-[479px]:w-5 max-[379px]:w-[18px] max-[359px]:w-4 sm:w-7`;
+const primaryControl = `${topControl} border border-(--cl-border) bg-(--cl-bg)/70 px-1.5 font-medium aria-pressed:border-(--cl-accent)`;
+const auxiliaryControl = `${topControl} size-7`;
 const menuHeading = 'px-2 pb-0.5 pt-1.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle)';
 const emptyAction = `${topControl} border border-(--cl-border) bg-(--cl-bg) px-2`;
 const textInput = 'input, textarea, select, [role="textbox"]';
 const annotationBackgroundExclusions = '[data-artboard], [data-canvas-image], [data-canvas-note], [data-canvas-group], [data-annotation-ui], header, button, input, textarea';
 const annotationClickDistance = 5;
+const dockStorageKey = 'craft-lab:dock-position:v1';
+
+type DockPosition = { x: number; y: number };
+
+function loadDockPosition(): DockPosition | null {
+  try {
+    const position = JSON.parse(window.localStorage.getItem(dockStorageKey) ?? 'null') as DockPosition | null;
+    return position && Number.isFinite(position.x) && Number.isFinite(position.y) ? position : null;
+  } catch {
+    return null;
+  }
+}
+
+function clampDockPosition(position: DockPosition, dock: HTMLElement): DockPosition {
+  const { clientWidth, clientHeight } = document.documentElement;
+  return {
+    x: Math.max(12, Math.min(position.x, clientWidth - dock.offsetWidth - 12)),
+    y: Math.max(56, Math.min(position.y, clientHeight - dock.offsetHeight - 12)),
+  };
+}
 
 type CanvasAnchor = Exclude<AnnotationAnchor, { kind: 'dom' }>;
 type ImageAnchor = Extract<CanvasAnchor, { kind: 'node' }>;
@@ -178,6 +203,9 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
   const [activeNode, setActiveNode] = useState<{ kind: 'note' | 'group' | 'image'; id: string } | null>(null);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [dockPosition, setDockPosition] = useState(loadDockPosition);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const dockDrag = useRef<{ pointerId: number; startX: number; startY: number; position: DockPosition; moved: boolean } | null>(null);
   const [canvasTool, setCanvasTool] = useState<CanvasTool>('select');
   const [spacePressed, setSpacePressed] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
@@ -608,6 +636,56 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+
+  useLayoutEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    const clampPosition = () => setDockPosition((current) => {
+      if (!current) return current;
+      const next = clampDockPosition(current, dock);
+      return next.x === current.x && next.y === current.y ? current : next;
+    });
+    clampPosition();
+    const observer = new ResizeObserver(clampPosition);
+    observer.observe(dock);
+    window.addEventListener('resize', clampPosition);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', clampPosition);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (dockPosition) window.localStorage.setItem(dockStorageKey, JSON.stringify(dockPosition));
+      else window.localStorage.removeItem(dockStorageKey);
+    } catch {
+      return;
+    }
+  }, [dockPosition]);
+
+  function startDockDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0 || dockDrag.current || !dockRef.current) return;
+    const { left, top } = dockRef.current.getBoundingClientRect();
+    dockDrag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+      position: { x: left, y: top }, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveDockDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    const drag = dockDrag.current;
+    const dock = dockRef.current;
+    if (!dock || drag?.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.moved && dx === 0 && dy === 0) return;
+    drag.moved = true;
+    setDockPosition(clampDockPosition({ x: drag.position.x + dx, y: drag.position.y + dy }, dock));
+  }
+
+  function stopDockDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    if (dockDrag.current?.pointerId === event.pointerId) dockDrag.current = null;
+  }
 
   useLayoutEffect(() => {
     if (cameraUsed.current || !viewportWidth || !viewportHeight) return;
@@ -1074,7 +1152,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
   }, []);
 
-  const handleSaveCanvasAs = () => {
+  const handleSaveCanvasAs = async () => {
     const doc = toCanvasDocument(layout);
     const date = new Date().toISOString().slice(0, 10);
     const filename = `${manifest.slug}-canvas-${date}.json`;
@@ -1084,7 +1162,30 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       exportedAt: new Date().toISOString(),
       ...doc,
     };
-    const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
+    const contents = `${JSON.stringify(payload, null, 2)}\n`;
+    const picker = (window as Window & {
+      showSaveFilePicker?: (options?: {
+        suggestedName?: string;
+        types?: { description?: string; accept: Record<string, string[]> }[];
+      }) => Promise<{ name: string; createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }> }>;
+    }).showSaveFilePicker;
+    if (typeof picker === 'function') {
+      try {
+        const handle = await picker.call(window, {
+          suggestedName: filename,
+          types: [{ description: 'Craft Lab Canvas JSON', accept: { 'application/json': ['.json'] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(contents);
+        await writable.close();
+        showCanvasNotice('info', t('canvas.documentSaved', { filename: handle.name }));
+      } catch (error) {
+        if ((error as { name?: string })?.name === 'AbortError') return;
+        showCanvasNotice('error', t('canvas.documentSaveFailed'));
+      }
+      return;
+    }
+    const blob = new Blob([contents], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -1141,7 +1242,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
       className="relative flex h-dvh flex-col overflow-hidden bg-(--cl-canvas) transition-colors duration-200"
     >
       <header data-floating-ui="true"
-        className="relative z-40 grid h-11 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center border-b border-(--cl-border) bg-(--cl-surface) px-1 sm:px-3">
+        className="relative z-40 grid h-11 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 border-b border-(--cl-border) bg-(--cl-surface) px-1 sm:gap-3 sm:px-3">
         <div className="flex min-w-0 items-center gap-0.5 sm:gap-2">
           <CanvasTooltip label={t('stage.backGallery')}><button type="button" onClick={onBack} aria-label={t('stage.backGallery')}
             className={`${topControl} px-0.5 sm:px-1.5`}>
@@ -1209,129 +1310,74 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           </CanvasPopover>
         </div>
 
-        <div role="group" aria-label={t('stage.canvasTools')}
-          className="flex items-center gap-0.5 rounded-(--cl-radius-window) border border-(--cl-border) bg-(--cl-bg)/70 p-0.5 max-[399px]:gap-px max-[359px]:px-0">
-          <CanvasTooltip label={t('stage.selectHint')} shortcut="V"><button type="button" className={toolControl} onClick={usePointerTool} aria-pressed={canvasTool === 'select' && mode !== 'annotate'}
-            aria-label={t('stage.selectTool')}>
-            <MousePointer2 aria-hidden="true" className="size-3.5" />
-          </button></CanvasTooltip>
-          <CanvasTooltip label={t('stage.handHint')} shortcut="H"><button type="button" className={toolControl} onClick={() => setCanvasTool('hand')} aria-pressed={canvasTool === 'hand'}
-            aria-label={t('stage.handTool')}>
-            <Hand aria-hidden="true" className="size-3.5" />
-          </button></CanvasTooltip>
-          <span aria-hidden="true" className="h-3 w-px bg-(--cl-border-strong)" />
-          {modeTools.map(({ id, label, hint, shortcut, Icon }) => (
-            <CanvasTooltip key={id} label={t(hint)} shortcut={shortcut}><button type="button" className={toolControl} onClick={() => changeMode(mode === id ? 'interact' : id)}
-              aria-pressed={mode === id} aria-label={t(label)}>
-              <Icon aria-hidden="true" className="size-3.5" />
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div data-topbar-primary="true" className="flex items-center gap-1">
+            <CanvasTooltip label={t('stage.docsHint')} shortcut="D"><button type="button" onClick={() => setDocDrawerOpen((value) => !value)} aria-pressed={docDrawerOpen}
+              aria-label={t('stage.docsOpenTitle')}
+              className={primaryControl}>
+              <BookOpen aria-hidden="true" className="size-3.5" />
+              <span className="hidden whitespace-nowrap text-(length:--cl-font-body) md:inline">{t('stage.docsButton')}</span>
             </button></CanvasTooltip>
-          ))}
-          <span aria-hidden="true" className="h-3 w-px bg-(--cl-border-strong)" />
-          <CanvasTooltip label={t('stage.addArtboard')}><button type="button" className={toolControl} onClick={() => addArtboard()} aria-label={t('stage.addArtboard')}>
-            <Plus aria-hidden="true" className="size-3.5" />
-          </button></CanvasTooltip>
-          <CanvasPopover open={referenceMenuOpen} onOpenChange={setReferenceMenuOpen} align="center" panelClassName="canvas-reference-menu w-72"
-            tooltip={{ label: t('canvas.referenceImages'), shortcut: 'I' }} trigger={
-            <button type="button" className={toolControl} aria-label={t('canvas.addImage')}>
-              <ImagePlus aria-hidden="true" className="size-3.5" />
-            </button>
-          }>
-            {(close) => <>
-              <div className={menuHeading}>{t('canvas.referenceImages')}</div>
-              <button type="button" data-menu-item className={`${menuItemClass} justify-start`}
-                onClick={() => { close(); fileInput.current?.click(); }}>
-                <Upload aria-hidden="true" className="size-3.5 shrink-0" />{t('canvas.uploadImage')}
+            <CanvasTooltip label={t('stage.inboxPending', { count: pendingCount })}><button type="button" onClick={() => setDrawerOpen((value) => !value)} aria-pressed={drawerOpen}
+              aria-label={t('stage.inboxPending', { count: pendingCount })}
+              className={`${primaryControl} relative`}>
+              <Inbox aria-hidden="true" className="size-3.5" />
+              <span className="hidden whitespace-nowrap text-(length:--cl-font-body) md:inline">{t('stage.inboxButton')}</span>
+              <span aria-hidden="true" className={`absolute -right-0.5 top-0 min-w-2.5 rounded-full px-0.5 text-center font-mono text-[8px] leading-none sm:static sm:px-1 sm:text-(length:--cl-font-caption) sm:leading-tight ${pendingCount > 0
+                ? 'bg-(--cl-accent-soft) text-(color:--cl-accent-text)' : 'bg-(--cl-bg) text-(color:--cl-text-subtle)'}`}>
+                {pendingCount > 99 ? '99+' : pendingCount}
+              </span>
+            </button></CanvasTooltip>
+          </div>
+          <span aria-hidden="true" className="h-4 w-px bg-(--cl-border)" />
+          <div data-topbar-auxiliary="true" className="flex items-center gap-px sm:gap-0.5">
+            <SiteHomeLink compact />
+            <QuickGuideButton className={auxiliaryControl} onClick={() => setGuideOpen(true)} />
+            <CanvasTooltip label={shellThemeLabel}><button type="button" className={auxiliaryControl} onClick={shell.cycleTheme} aria-label={shellThemeLabel}>
+              <ShellThemeIcon aria-hidden="true" className="size-3.5" />
+            </button></CanvasTooltip>
+            <CanvasPopover align="right" panelClassName="w-56" tooltip={{ label: t('stage.environment') }} trigger={
+              <button type="button" className={auxiliaryControl} aria-label={t('stage.environment')}>
+                <Settings2 aria-hidden="true" className="size-3.5" />
               </button>
-              {shots.length === 0 ? <p className="px-2 py-2 text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text-subtle)">
-                {t('canvas.imageEmpty', { path: `studies/${manifest.slug}/shots/` })}
-              </p> : shots.map((shot) => (
-                <div key={shot.url} className="flex items-center gap-1">
-                  <button type="button" data-menu-item title={t('canvas.placeImage', { filename: shot.filename })}
-                    aria-label={t('canvas.placeImage', { filename: shot.filename })} className={`${menuItemClass} min-w-0 flex-1`}
-                    onClick={() => { addImage(shot); close(); }}>
-                    <img src={resolveStudyAssetUrl(shot.url)} alt="" draggable={false} className="h-9 w-12 shrink-0 rounded-(--cl-radius-control) bg-(--cl-bg) object-contain" />
-                    <span className="mr-auto truncate">{shot.filename}</span>
+            }>
+              {(close) => <>
+                <div className={menuHeading}>{t('stage.environment')}</div>
+                <button type="button" data-menu-item className={menuItemClass}
+                  title={t('stage.themeToggleTitle')} onClick={() => { setTheme(theme === 'dark' ? 'light' : 'dark'); close(); }}>
+                  {theme === 'dark' ? <Moon aria-hidden="true" className="size-3.5 shrink-0" /> : <Sun aria-hidden="true" className="size-3.5 shrink-0" />}
+                  <span className="mr-auto">{t('stage.specimenTheme')}</span>
+                  <span className="text-(color:--cl-text-subtle)">{t(theme === 'dark' ? 'stage.themeDark' : 'stage.themeLight')}</span>
+                </button>
+                <button type="button" data-menu-item className={menuItemClass}
+                  title={t('stage.focusToggleTitle')} onClick={() => { setWindowFocused(!windowFocused); close(); }}>
+                  {windowFocused ? <Eye aria-hidden="true" className="size-3.5 shrink-0" /> : <EyeOff aria-hidden="true" className="size-3.5 shrink-0" />}
+                  <span className="mr-auto">{t('stage.windowFocus')}</span>
+                  <span className="text-(color:--cl-text-subtle)">{t(windowFocused ? 'stage.focused' : 'stage.blurred')}</span>
+                </button>
+                <button type="button" data-menu-item className={menuItemClass}
+                  onClick={() => { setLocale(locale === 'en' ? 'zh-CN' : 'en'); close(); }}>
+                  <Languages className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="mr-auto">{t('stage.language')}</span><span className="text-(color:--cl-text-subtle)">{t('stage.languageName')}</span>
+                </button>
+                <div className="mt-1 border-t border-(--cl-border) pt-1">
+                  <div className={menuHeading}>{t('canvas.documentSection')}</div>
+                  <button type="button" data-menu-item className={menuItemClass}
+                    onClick={() => { void handleSaveCanvasAs(); close(); }}>
+                    <Download aria-hidden="true" className="size-3.5" />
+                    <span className="mr-auto">{t('canvas.saveDocumentAs')}</span>
+                    <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
                   </button>
-                  {activeArtboard && <CanvasTooltip label={t('canvas.overlayImage', { filename: shot.filename })}>
-                    <button type="button" data-menu-item className={`${topControl} w-7`}
-                      aria-label={t('canvas.overlayImage', { filename: shot.filename })}
-                    onClick={() => { addImage(shot, { overlay: true }); close(); }}>
-                    <Scan aria-hidden="true" className="size-3.5" />
-                    </button>
-                  </CanvasTooltip>}
+                  <button type="button" data-menu-item className={menuItemClass}
+                    onClick={() => { close(); canvasFileInput.current?.click(); }}>
+                    <Upload aria-hidden="true" className="size-3.5" />
+                    <span className="mr-auto">{t('canvas.openDocument')}</span>
+                    <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
+                  </button>
                 </div>
-              ))}
-            </>}
-          </CanvasPopover>
-          <CanvasTooltip label={t('canvas.addNoteHint')} shortcut="N"><button type="button" className={toolControl} onClick={() => addNote()} aria-label={t('canvas.addNote')}>
-            <StickyNote aria-hidden="true" className="size-3.5" />
-          </button></CanvasTooltip>
-          <CanvasTooltip label={t('canvas.addGroupHint')} shortcut="G"><button type="button" className={toolControl} onClick={addGroup} aria-label={t('canvas.addGroup')}>
-            <Group aria-hidden="true" className="size-3.5" />
-          </button></CanvasTooltip>
-        </div>
-
-        <div className="flex min-w-0 items-center justify-end gap-px sm:gap-0.5">
-          <SiteHomeLink compact />
-          <QuickGuideButton className={sideControl} onClick={() => setGuideOpen(true)} />
-          <CanvasTooltip label={t('stage.docsHint')} shortcut="D"><button type="button" onClick={() => setDocDrawerOpen((value) => !value)} aria-pressed={docDrawerOpen}
-            aria-label={t('stage.docsOpenTitle')}
-            className={`${sideControl} lg:w-auto lg:px-1.5`}>
-            <BookOpen aria-hidden="true" className="size-3.5" />
-            <span className="hidden whitespace-nowrap text-(length:--cl-font-body) lg:inline">{t('stage.docsButton')}</span>
-          </button></CanvasTooltip>
-          <CanvasTooltip label={t('stage.inboxPending', { count: pendingCount })}><button type="button" onClick={() => setDrawerOpen((value) => !value)} aria-pressed={drawerOpen}
-            aria-label={t('stage.inboxPending', { count: pendingCount })}
-            className={`${sideControl} relative sm:w-auto sm:px-1.5`}>
-            <Inbox aria-hidden="true" className="size-3.5" />
-            <span aria-hidden="true" className={`absolute -right-0.5 top-0 min-w-2.5 rounded-full px-0.5 text-center font-mono text-[8px] leading-none sm:static sm:px-1 sm:text-(length:--cl-font-caption) sm:leading-tight ${pendingCount > 0
-              ? 'bg-(--cl-accent-soft) text-(color:--cl-accent-text)' : 'bg-(--cl-bg) text-(color:--cl-text-subtle)'}`}>
-              {pendingCount > 99 ? '99+' : pendingCount}
-            </span>
-          </button></CanvasTooltip>
-          <CanvasTooltip label={shellThemeLabel}><button type="button" className={sideControl} onClick={shell.cycleTheme} aria-label={shellThemeLabel}>
-            <ShellThemeIcon aria-hidden="true" className="size-3.5" />
-          </button></CanvasTooltip>
-          <CanvasPopover align="right" panelClassName="w-56" tooltip={{ label: t('stage.environment') }} trigger={
-            <button type="button" className={sideControl} aria-label={t('stage.environment')}>
-              <Settings2 aria-hidden="true" className="size-3.5" />
-            </button>
-          }>
-            {(close) => <>
-              <div className={menuHeading}>{t('stage.environment')}</div>
-              <button type="button" data-menu-item className={menuItemClass}
-                title={t('stage.themeToggleTitle')} onClick={() => { setTheme(theme === 'dark' ? 'light' : 'dark'); close(); }}>
-                {theme === 'dark' ? <Moon aria-hidden="true" className="size-3.5" /> : <Sun aria-hidden="true" className="size-3.5" />}
-                <span className="mr-auto">{t('stage.specimenTheme')}</span>
-                <span className="text-(color:--cl-text-subtle)">{t(theme === 'dark' ? 'stage.themeDark' : 'stage.themeLight')}</span>
-              </button>
-              <button type="button" data-menu-item className={menuItemClass}
-                title={t('stage.focusToggleTitle')} onClick={() => { setWindowFocused(!windowFocused); close(); }}>
-                {windowFocused ? <Eye aria-hidden="true" className="size-3.5" /> : <EyeOff aria-hidden="true" className="size-3.5" />}
-                <span className="mr-auto">{t('stage.windowFocus')}</span>
-                <span className="text-(color:--cl-text-subtle)">{t(windowFocused ? 'stage.focused' : 'stage.blurred')}</span>
-              </button>
-              <button type="button" data-menu-item className={menuItemClass}
-                onClick={() => { setLocale(locale === 'en' ? 'zh-CN' : 'en'); close(); }}>
-                <span>{t('stage.language')}</span><span className="text-(color:--cl-text-subtle)">{t('stage.languageName')}</span>
-              </button>
-              <div className="mt-1 border-t border-(--cl-border) pt-1">
-                <div className={menuHeading}>{t('canvas.documentSection')}</div>
-                <button type="button" data-menu-item className={menuItemClass}
-                  onClick={() => { handleSaveCanvasAs(); close(); }}>
-                  <Download aria-hidden="true" className="size-3.5" />
-                  <span className="mr-auto">{t('canvas.saveDocumentAs')}</span>
-                  <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
-                </button>
-                <button type="button" data-menu-item className={menuItemClass}
-                  onClick={() => { close(); canvasFileInput.current?.click(); }}>
-                  <Upload aria-hidden="true" className="size-3.5" />
-                  <span className="mr-auto">{t('canvas.openDocument')}</span>
-                  <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
-                </button>
-              </div>
-            </>}
-          </CanvasPopover>
+              </>}
+            </CanvasPopover>
+          </div>
         </div>
       </header>
 
@@ -1519,6 +1565,77 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           bounds={bounds} camera={camera} viewportWidth={viewportWidth} viewportHeight={viewportHeight}
           onNavigateWorld={(x, y) => updateCamera((current) => centerCameraOnWorldPoint(current, x, y, viewportWidth, viewportHeight))}
           onZoom={zoomBy} onReset={resetZoom} onFitAll={fitAll} />
+        <div ref={dockRef} role="group" aria-label={t('stage.canvasTools')} data-floating-dock="true" data-floating-ui="true"
+          className="fixed z-30 flex select-none items-center gap-0.5 rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface)/95 p-1 shadow-(--cl-shadow-float) backdrop-blur-xl sm:gap-1 sm:p-1.5"
+          style={dockPosition ? { left: dockPosition.x, top: dockPosition.y } : { left: '50%', bottom: 24, transform: 'translateX(-50%)' }}>
+          <CanvasTooltip label={t('stage.dockDragHint')} side="top"><button type="button" data-dock-grip="true" aria-label={t('stage.dockDragHint')}
+            className={`${toolControl} touch-none cursor-grab active:cursor-grabbing`}
+            onPointerDown={startDockDrag} onPointerMove={moveDockDrag} onPointerUp={stopDockDrag}
+            onPointerCancel={stopDockDrag} onLostPointerCapture={stopDockDrag}
+            onDoubleClick={() => setDockPosition(null)} onClick={(event) => { if (event.detail === 0) setDockPosition(null); }}>
+            <GripVertical className="size-3.5" aria-hidden="true" />
+          </button></CanvasTooltip>
+          <CanvasTooltip side="top" label={t('stage.selectHint')} shortcut="V"><button type="button" className={toolControl} onClick={usePointerTool} aria-pressed={canvasTool === 'select' && mode !== 'annotate'}
+            aria-label={t('stage.selectTool')}>
+            <MousePointer2 aria-hidden="true" className="size-3.5" />
+          </button></CanvasTooltip>
+          <CanvasTooltip side="top" label={t('stage.handHint')} shortcut="H"><button type="button" className={toolControl} onClick={() => setCanvasTool('hand')} aria-pressed={canvasTool === 'hand'}
+            aria-label={t('stage.handTool')}>
+            <Hand aria-hidden="true" className="size-3.5" />
+          </button></CanvasTooltip>
+          {modeTools.map(({ id, label, hint, shortcut, Icon }) => (
+            <CanvasTooltip key={id} side="top" label={t(hint)} shortcut={shortcut}><button type="button" className={toolControl} onClick={() => changeMode(mode === id ? 'interact' : id)}
+              aria-pressed={mode === id} aria-label={t(label)}>
+              <Icon aria-hidden="true" className="size-3.5" />
+            </button></CanvasTooltip>
+          ))}
+          <span aria-hidden="true" className="h-3 w-px bg-(--cl-border-strong)" />
+          <CanvasTooltip side="top" label={t('stage.addArtboard')}><button type="button" className={toolControl} onClick={() => addArtboard()} aria-label={t('stage.addArtboard')}>
+            <Plus aria-hidden="true" className="size-3.5" />
+          </button></CanvasTooltip>
+          <CanvasPopover open={referenceMenuOpen} onOpenChange={setReferenceMenuOpen} align="center" panelClassName="canvas-reference-menu w-72"
+            tooltip={{ label: t('canvas.referenceImages'), shortcut: 'I', side: 'top' }} trigger={
+            <button type="button" className={toolControl} aria-label={t('canvas.addImage')}>
+              <ImagePlus aria-hidden="true" className="size-3.5" />
+            </button>
+          }>
+            {(close) => <>
+              <div className={menuHeading}>{t('canvas.referenceImages')}</div>
+              <button type="button" data-menu-item className={`${menuItemClass} justify-start`}
+                onClick={() => { close(); fileInput.current?.click(); }}>
+                <Upload aria-hidden="true" className="size-3.5 shrink-0" />{t('canvas.uploadImage')}
+              </button>
+              {shots.length === 0 ? <p className="px-2 py-2 text-(length:--cl-font-body) leading-relaxed text-(color:--cl-text-subtle)">
+                {t('canvas.imageEmpty', { path: `studies/${manifest.slug}/shots/` })}
+              </p> : shots.map((shot) => (
+                <div key={shot.url} className="flex items-center gap-1">
+                  <button type="button" data-menu-item title={t('canvas.placeImage', { filename: shot.filename })}
+                    aria-label={t('canvas.placeImage', { filename: shot.filename })} className={`${menuItemClass} min-w-0 flex-1`}
+                    onClick={() => { addImage(shot); close(); }}>
+                    <img src={resolveStudyAssetUrl(shot.url)} alt="" draggable={false} className="h-9 w-12 shrink-0 rounded-(--cl-radius-control) bg-(--cl-bg) object-contain" />
+                    <span className="mr-auto truncate">{shot.filename}</span>
+                  </button>
+                  {activeArtboard && <CanvasTooltip side="top" label={t('canvas.overlayImage', { filename: shot.filename })}>
+                    <button type="button" data-menu-item className={`${topControl} w-7`}
+                      aria-label={t('canvas.overlayImage', { filename: shot.filename })}
+                    onClick={() => { addImage(shot, { overlay: true }); close(); }}>
+                    <Scan aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </CanvasTooltip>}
+                </div>
+              ))}
+            </>}
+          </CanvasPopover>
+          <CanvasTooltip side="top" label={t('canvas.addNoteHint')} shortcut="N"><button type="button" className={toolControl} onClick={() => addNote()} aria-label={t('canvas.addNote')}>
+            <StickyNote aria-hidden="true" className="size-3.5" />
+          </button></CanvasTooltip>
+          <CanvasTooltip side="top" label={t('canvas.addGroupHint')} shortcut="G"><button type="button" className={toolControl} onClick={addGroup} aria-label={t('canvas.addGroup')}>
+            <Group aria-hidden="true" className="size-3.5" />
+          </button></CanvasTooltip>
+          <CanvasTooltip label={t('stage.zoomFitHint')} shortcut="F" side="top"><button type="button" className={toolControl} onClick={fitAll} aria-label={t('stage.zoomFitTitle')}>
+            <Maximize aria-hidden="true" className="size-3.5" />
+          </button></CanvasTooltip>
+        </div>
         {draggingImages && <div data-canvas-image-drop className="pointer-events-none absolute inset-2 z-30 grid place-items-center rounded-(--cl-radius-panel) border-2 border-dashed border-(--cl-accent) bg-(--cl-accent-soft)/30">
           <span className="rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-surface-solid) px-3 py-1.5 text-(length:--cl-font-body) font-medium text-(color:--cl-text) shadow-(--cl-shadow-float)">{t('canvas.dropImages')}</span>
         </div>}
@@ -1675,7 +1792,7 @@ export function SpecimenStage({ study, onBack }: SpecimenStageProps) {
           role="status"
           data-canvas-toast={canvasNotice.tone}
           data-floating-ui="true"
-          className={`fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-(--cl-radius-window) border px-3 py-1.5 text-(length:--cl-font-body) shadow-(--cl-shadow-float) ${
+          className={`fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-(--cl-radius-window) border px-3 py-1.5 text-(length:--cl-font-body) shadow-(--cl-shadow-float) ${
             canvasNotice.tone === 'error'
               ? 'border-(--cl-danger)/40 bg-(--cl-surface-solid) text-(color:--cl-danger-text)'
               : 'border-(--cl-border) bg-(--cl-surface-solid) text-(color:--cl-text)'

@@ -7,6 +7,8 @@ const shortcuts = [
   ['guide.pointer', 'V'],
   ['guide.hand', 'H', 'Space'],
   ['guide.annotate', 'C'],
+  ['stage.specHint', 'S', '2'],
+  ['stage.benchTitle', 'B', '4'],
   ['guide.note', 'N'],
   ['guide.group', 'G'],
   ['guide.fit', 'F'],

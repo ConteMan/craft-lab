@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-19
+
+### Added
+- **Draggable Canvas Dock / 可拖拽浮动工具栏**：Move the canvas tools anywhere within the viewport, retain the position across sessions, and double-click the grip to reset. 画布工具栏支持拖拽、位置记忆与双击复位。
+
+### Changed
+- **Stage Topbar / 舞台顶栏**：Group Docs and Inbox as primary actions, separate auxiliary controls, and align Environment menu icons. 文档与批注清单独立为主操作区，辅助按钮与环境菜单图标统一对齐。
+- **Native Save As / 原生另存为**：Choose a filename and location in supported browsers, with a JSON download fallback elsewhere. 支持原生文件选择对话框及兼容浏览器的 JSON 下载。
+
 ## [0.16.1] - 2026-12-19
 
 ### Changed

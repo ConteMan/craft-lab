@@ -13,6 +13,17 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.17.0', date: '2026-12-19',
+    summary: { en: 'Keep canvas tools within reach and save documents where you choose.', 'zh-CN': '随手移动画布工具栏，自主选择画布保存位置。' },
+    changes: {
+      added: [{ en: 'A draggable floating canvas dock remembers its position and resets on a double-click.', 'zh-CN': '画布浮动工具栏支持拖拽、位置记忆和双击复位。' }],
+      changed: [
+        { en: 'Docs and Inbox form a primary action group, and auxiliary controls and Environment icons are aligned.', 'zh-CN': '文档与批注清单组成主操作区，辅助按钮和环境菜单图标统一对齐。' },
+        { en: 'Save As opens the native file picker where supported, with a JSON download fallback.', 'zh-CN': '另存为优先打开原生文件选择对话框，并兼容 JSON 下载。' },
+      ],
+    },
+  },
+  {
     version: '0.16.0', date: '2026-12-19',
     summary: { en: 'A bilingual first run for the public project.', 'zh-CN': '为公开项目补齐双语上手体验。' },
     changes: {
