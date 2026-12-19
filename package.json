@@ -18,6 +18,7 @@
     "site:dev": "vite --config website/vite.config.ts --host 127.0.0.1 --port 4331",
     "site:build": "node scripts/build-site.mjs",
     "site:preview": "vite preview --config website/vite.config.ts --host 127.0.0.1 --port 4331",
+    "site:deploy": "pnpm site:build && cf deploy website/dist",
     "study:new": "node scripts/study-new.mjs",
     "study:init-demo": "node scripts/study-init-demo.mjs",
     "study:inbox": "node scripts/study-inbox.mjs",

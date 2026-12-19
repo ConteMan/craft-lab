@@ -7,3 +7,4 @@ studies/*
 !studies/.gitkeep
 
 website/dist/
+.cloudflare/
