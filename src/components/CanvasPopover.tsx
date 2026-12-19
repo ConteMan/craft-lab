@@ -37,7 +37,7 @@ export function CanvasPopover({
   const [portalHost, setPortalHost] = useState<Element | null>(null);
   const bindTrigger = useCallback((element: HTMLButtonElement | null) => {
     triggerRef.current = element;
-    if (element) setPortalHost(element.closest('[data-craft-lab-shell]') ?? element.ownerDocument.body);
+    if (element) setPortalHost(element.closest('dialog') ?? element.closest('[data-craft-lab-shell]') ?? element.ownerDocument.body);
   }, []);
 
   function changeOpen(next: boolean) {

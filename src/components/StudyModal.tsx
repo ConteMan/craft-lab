@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Trash2, X } from 'lucide-react';
 import { useI18n, type MessageKey } from '../lib/i18n';
-import type { StudyManifest } from '../types';
+import type { StudyKind, StudyManifest } from '../types';
+import { SelectField } from './SelectField';
 
 export type StudyNotice = 'gallery.created' | 'gallery.saved' | 'gallery.deleted';
 
@@ -52,6 +53,7 @@ export function StudyModal({ mode, manifest, onClose, onComplete }: StudyModalPr
   const errorId = useId();
   const [operation, setOperation] = useState<'save' | 'delete' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [kind, setKind] = useState<StudyKind>('study');
   const [error, setError] = useState<MessageKey | null>(null);
   const initial = formValues(manifest);
   const initialTags = manifest?.tags?.join(', ') ?? '';
@@ -178,13 +180,21 @@ export function StudyModal({ mode, manifest, onClose, onComplete }: StudyModalPr
           </label>
           {!editing && (
             <>
-              <label className={labelClass}>
-                {t('studyModal.kind')}
-                <select name="kind" defaultValue="study" className={controlClass}>
-                  <option value="study">{t('studyModal.study')}</option>
-                  <option value="upgrade">{t('studyModal.upgrade')}</option>
-                </select>
-              </label>
+              <div className={labelClass}>
+                <span>{t('studyModal.kind')}</span>
+                <SelectField
+                  name="kind"
+                  value={kind}
+                  onChange={setKind}
+                  ariaLabel={t('studyModal.kind')}
+                  options={[
+                    { value: 'study', label: t('studyModal.study') },
+                    { value: 'upgrade', label: t('studyModal.upgrade') },
+                  ]}
+                  triggerClassName={`${controlClass} flex items-center justify-between gap-2 text-left hover:bg-(--cl-hover)`}
+                  panelClassName="w-48"
+                />
+              </div>
               <label className={labelClass}>
                 {t('studyModal.slug')}
                 <input name="slug" required autoCapitalize="none" spellCheck={false} aria-invalid={slugInvalid} aria-describedby={slugInvalid ? errorId : slugHintId} className={`${controlClass} font-mono`} />

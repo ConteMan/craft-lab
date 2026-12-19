@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Bookmark,
   Check,
-  ChevronDown,
   Layers,
   LayoutGrid,
   List,
@@ -21,10 +20,10 @@ import { useI18n } from '../lib/i18n';
 import { getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
 import { BrandLogo } from './BrandLogo';
-import { CanvasPopover, menuItemClass } from './CanvasPopover';
 import { CanvasTooltip } from './CanvasTooltip';
 import { LocaleToggle } from './LocaleToggle';
-import { handleQuickGuideShortcut, QuickGuideButton, QuickGuideModal } from './QuickGuideModal';
+import { QuickGuideButton, QuickGuideModal, handleQuickGuideShortcut } from './QuickGuideModal';
+import { SelectField } from './SelectField';
 import { StudyModal, type StudyNotice } from './StudyModal';
 
 type GalleryLayout = 'grid' | 'list';
@@ -336,17 +335,16 @@ export function Gallery({ studies, onOpenStudy }: GalleryProps) {
             </div>
 
             <div className="ml-auto flex items-center gap-2">
-              <CanvasPopover align="right" panelClassName="w-44" tooltip={{ label: t('gallery.sort') }} trigger={
-                <button type="button" aria-label={`${t('gallery.sort')} · ${t(sortOptions[sort])}`} className={`${controlClass} inline-flex h-8 items-center gap-1.5 px-2 hover:bg-(--cl-hover)`}>
-                  {t(sortOptions[sort])} <ChevronDown size={13} aria-hidden="true" />
-                </button>
-              }>
-                {(close) => sortOrder.map((choice) => <button key={choice} type="button" data-menu-item aria-pressed={choice === sort}
-                  className={menuItemClass} onClick={() => { setSort(choice); close(); }}>
-                  {t(sortOptions[choice])}
-                  {choice === sort && <Check size={14} aria-hidden="true" />}
-                </button>)}
-              </CanvasPopover>
+              <SelectField
+                value={sort}
+                onChange={setSort}
+                options={sortOrder.map((choice) => ({ value: choice, label: t(sortOptions[choice]) }))}
+                ariaLabel={t('gallery.sort')}
+                align="right"
+                tooltip={{ label: t('gallery.sort') }}
+                triggerClassName={`${controlClass} inline-flex h-8 items-center gap-1.5 px-2 hover:bg-(--cl-hover)`}
+                panelClassName="w-44"
+              />
               <div className={`${controlClass} flex h-8 items-center gap-0.5 p-0.5`}>
                 {([
                   { value: 'grid', label: 'gallery.grid', Icon: LayoutGrid },

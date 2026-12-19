@@ -34,3 +34,4 @@ studies/<slug>/
 2. **状态开放不写死**：`status` 支持预设（拆解流：`拆解中 / 复刻中 / 已沉淀 / 已归档`；升级流：`现状诊断 / 方案推演 / 迭代中 / 待验收 / 已合入`）以及任意自定义文本。
 3. **跨仓库边界**：未经用户明确要求，处理 `craft-lab` 批注时**不要自动修改 `sourceRepo` 指向的外部业务仓库**。
 4. **素材路径**：可用 `VITE_ASSET_BASE_URL` 指向远程截图服务，画布文档始终保存 `/study-shots/<slug>/<filename>` 等逻辑路径；`.pen` / Figma 转换由外部 Agent 通过 MCP 完成。
+5. **共享 UI 控件纪律**：工作台全站（画廊、舞台、弹窗）的下拉选择统一使用 `SelectField` / `CanvasPopover`（禁止使用原生 `<select>`），纯图标按钮统一使用 `CanvasTooltip`（禁止使用原生 `title`）。

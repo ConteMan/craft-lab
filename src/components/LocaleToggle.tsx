@@ -1,19 +1,50 @@
-import { useI18n } from '../lib/i18n';
-import { CanvasTooltip } from './CanvasTooltip';
+import { Check, Languages } from 'lucide-react';
+import { useI18n, type Locale } from '../lib/i18n';
+import { CanvasPopover, menuItemClass } from './CanvasPopover';
 
-export function LocaleToggle({ className }: { className: string }) {
-  const { locale, toggleLocale, t } = useI18n();
-  const isChinese = locale === 'zh-CN';
-  const label = t(isChinese ? 'app.switchToEnglish' : 'app.switchToChinese');
+const LOCALE_OPTIONS: readonly { value: Locale; label: string }[] = [
+  { value: 'zh-CN', label: '简体中文' },
+  { value: 'en', label: 'English' },
+];
+
+export function LocaleToggle({ className = '' }: { className?: string }) {
+  const { locale, setLocale } = useI18n();
+  const current = LOCALE_OPTIONS.find((item) => item.value === locale) ?? LOCALE_OPTIONS[0];
+  const tooltipLabel = locale === 'zh-CN' ? `语言 · ${current.label}` : `Language · ${current.label}`;
 
   return (
-    <CanvasTooltip label={label}><button
-      type="button"
-      onClick={toggleLocale}
-      aria-label={label}
-      className={`inline-flex shrink-0 items-center justify-center rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-surface) px-2 text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--cl-accent) ${className}`}
+    <CanvasPopover
+      align="right"
+      panelClassName="w-36"
+      tooltip={{ label: tooltipLabel }}
+      trigger={
+        <button
+          type="button"
+          aria-label={tooltipLabel}
+          className={`grid size-8 shrink-0 place-items-center rounded-(--cl-radius-control) text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--cl-accent) ${className}`}
+        >
+          <Languages size={15} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      }
     >
-      <span lang={isChinese ? 'en' : 'zh-CN'}>{isChinese ? 'EN' : '中'}</span>
-    </button></CanvasTooltip>
+      {(close) =>
+        LOCALE_OPTIONS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            data-menu-item
+            aria-pressed={option.value === locale}
+            className={menuItemClass}
+            onClick={() => {
+              setLocale(option.value);
+              close();
+            }}
+          >
+            <span lang={option.value}>{option.label}</span>
+            {option.value === locale && <Check size={14} aria-hidden="true" className="shrink-0" />}
+          </button>
+        ))
+      }
+    </CanvasPopover>
   );
 }
