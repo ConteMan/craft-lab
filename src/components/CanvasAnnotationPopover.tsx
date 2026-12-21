@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type RefCallback, type RefObject } from 'react';
-import { Check, RotateCcw, Trash2, X } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type RefCallback, type RefObject } from 'react';
+import { Check, Link2, RotateCcw, Trash2, X } from 'lucide-react';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
 import type { AnnotationItem, AnnotationTag } from '../types';
 import { computeClampedPopoverPosition, TAG_META } from './AnnotationLayer';
@@ -40,7 +40,7 @@ export function CanvasAnnotationPin({ item, number, nodeId, selected, onSelect, 
 
 type PopoverContent =
   | { kind: 'draft'; onSave: (tag: AnnotationTag, note: string) => Promise<AnnotationItem | undefined>; onSaved: (item: AnnotationItem) => void }
-  | { kind: 'detail'; item: AnnotationItem; onToggleStatus: () => Promise<void>; onDelete: () => Promise<void> };
+  | { kind: 'detail'; item: AnnotationItem; onToggleStatus: () => Promise<void>; onDelete: () => Promise<void>; onCopyLink?: (event?: ReactMouseEvent<HTMLButtonElement>) => void };
 
 interface CanvasAnnotationPopoverProps {
   content: PopoverContent;
@@ -61,6 +61,7 @@ export function CanvasAnnotationPopover({ content, label, pinRef, viewportRef, o
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const draft = content.kind === 'draft';
   const focusNote = useRef<HTMLTextAreaElement>(null);
 
@@ -202,6 +203,10 @@ export function CanvasAnnotationPopover({ content, label, pinRef, viewportRef, o
             <Trash2 aria-hidden="true" className="size-3.5" />
           </button></CanvasTooltip>
           </>}
+          {content.kind === 'detail' && content.onCopyLink && <CanvasTooltip label={t('annotation.copyLinkTitle')}><button type="button" data-copy-annotation-link="true" className={iconButton}
+            onClick={(event) => { void Promise.resolve(content.onCopyLink?.(event)).then(() => { setCopiedLink(true); window.setTimeout(() => setCopiedLink(false), 1400); }); }} aria-label={t('annotation.copyLinkTitle')}>
+            {copiedLink ? <Check aria-hidden="true" className="size-3.5" /> : <Link2 aria-hidden="true" className="size-3.5" />}
+          </button></CanvasTooltip>}
           {closeButton}
         </div>
       </div>

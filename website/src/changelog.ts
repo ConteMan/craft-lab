@@ -13,6 +13,17 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.25.0', date: '2026-12-21',
+    summary: { en: 'Live canvas deep-link sync, one-click link copy, and cold-start targeting.', 'zh-CN': '画布地址栏深链实时同步、一键复制精准链接与冷启动直达定位。' },
+    changes: {
+      added: [
+        { en: 'Sync active page, artboard, callout, and annotation into the URL hash via history.replaceState without breaking back navigation.', 'zh-CN': '切换页面、画板、拆解卡或批注时通过 history.replaceState 静默同步地址栏 Hash，不破坏浏览器后退栈。' },
+        { en: 'Copy full deep links (or Alt-click for relative hashes) from page menus, artboard headers, callouts, and annotations.', 'zh-CN': '在页面菜单、画板头、拆解卡与批注卡片上提供一键复制精准深链（按住 Alt 复制相对路径）。' },
+        { en: 'Resolve ?page=&board=&callout=&annotation= deep links reliably on cold start and refresh with graceful fallback.', 'zh-CN': '冷启动或刷新打开深链时自动切页、居中聚焦目标画板或批注，目标缺失时优雅降级。' },
+      ],
+    },
+  },
+  {
     version: '0.24.0', date: '2026-12-19',
     summary: { en: 'Read and compare research directly within the infinite canvas.', 'zh-CN': '拆解阅读与跨产品对照回归无限画布。' },
     changes: {

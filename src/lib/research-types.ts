@@ -26,7 +26,7 @@ export interface ResearchDocument {
   sections: { id: string; title: string; level: 2 | 3; markdown: string }[];
   snapshots: EvidenceSnapshot[];
 }
-export interface CanvasTarget { pageId: string; artboardId?: string; calloutId?: string }
+export interface CanvasTarget { pageId: string; artboardId?: string; calloutId?: string; annotationId?: string }
 export interface Observation {
   status: 'observed' | 'unverified' | 'notApplicable';
   summary: string;

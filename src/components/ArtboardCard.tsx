@@ -1,8 +1,8 @@
 import {
   useLayoutEffect, useRef, useState,
-  type ComponentProps, type ComponentType, type PointerEvent as ReactPointerEvent,
+  type ComponentProps, type ComponentType, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { AppWindow, Check, ChevronDown, Copy, Globe, GripVertical, Maximize2, Minimize2, RefreshCw, Trash2 } from 'lucide-react';
+import { AppWindow, Check, ChevronDown, Copy, Globe, GripVertical, Link2, Maximize2, Minimize2, RefreshCw, Trash2 } from 'lucide-react';
 import type { SpecimenProps, StageMode, StudyManifest } from '../types';
 import {
   ARTBOARD_HEADER_HEIGHT, clampArtboardHeight, clampArtboardWidth, createDefaultLayout,
@@ -10,6 +10,7 @@ import {
   resizeHandleStyle, resolveViewLiveUrl, VIEWPORT_PRESETS, type ArtboardNode, type CanvasCamera,
 } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
+import { canvasHref, copyDeepLink } from '../lib/research-routes';
 import { AnnotationLayer } from './AnnotationLayer';
 import { CalloutOverlay } from './CalloutOverlay';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
@@ -17,7 +18,7 @@ import { CanvasTooltip } from './CanvasTooltip';
 import type { StartCanvasDrag } from './CanvasNoteCard';
 
 type AnnotationProps = Pick<ComponentProps<typeof AnnotationLayer>,
-  'viewportRef' | 'annotations' | 'selectedId' | 'onSelectId' | 'onCreate' | 'onToggleStatus' | 'onDelete'>;
+  'viewportRef' | 'annotations' | 'selectedId' | 'onSelectId' | 'onCreate' | 'onToggleStatus' | 'onDelete' | 'onCopyLink'>;
 type CalloutProps = Omit<ComponentProps<typeof CalloutOverlay>, 'stageRef' | 'windowRef' | 'iframeRef' | 'zoom' | 'layoutKey'>;
 type GestureKind = 'move' | 'width' | 'height' | 'both';
 
@@ -31,6 +32,7 @@ export interface FrameInput {
 
 interface ArtboardCardProps {
   node: ArtboardNode;
+  pageId: string;
   manifest: StudyManifest;
   camera: CanvasCamera;
   Specimen: ComponentType<SpecimenProps> | null;
@@ -101,7 +103,7 @@ const resizeHandles = [
 ] as const;
 
 export function ArtboardCard({
-  node, manifest, camera, Specimen, specimenProps, mode, active, canRemove, inputSuspended,
+  node, pageId, manifest, camera, Specimen, specimenProps, mode, active, canRemove, inputSuspended,
   showPins, annotation, onPickTarget, callout, frameInput, onActivate, onChange, onViewChange, onMeasure,
   onDrag, onDuplicate, onRemove,
 }: ArtboardCardProps) {
@@ -115,6 +117,7 @@ export function ArtboardCard({
   const [favicon, setFavicon] = useState<{ key: string; url: string } | null>(null);
   const [pageHeight, setPageHeight] = useState<{ key: string; height: number } | null>(null);
   const [contentHeight, setContentHeight] = useState(node.height);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [gesture, setGesture] = useState<GestureKind | null>(null);
   const liveUrl = resolveViewLiveUrl(manifest, node.viewId);
   const invZoom = zoom > 0 ? 1 / zoom : 1;
@@ -128,6 +131,12 @@ export function ArtboardCard({
     node.fullPageHeight && pageHeight?.key === iframeKey ? pageHeight.height : node.height;
   const viewLabel = manifest.views.find((view) => view.id === node.viewId)?.label ?? node.viewId;
   const title = node.title ?? viewLabel;
+  const copyBoardLink = (relative: boolean) => {
+    void copyDeepLink(canvasHref(manifest.slug, { page: pageId, board: node.id }), relative ? 'relative' : 'absolute').then(() => {
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1400);
+    }).catch(() => {});
+  };
   const frameListeners = useRef({ onActivate, frameInput });
   const detachFrame = useRef<(() => void) | undefined>(undefined);
 
@@ -229,6 +238,7 @@ export function ArtboardCard({
       { label: t('stage.refreshPreviewTitle'), Icon: RefreshCw, run: () => setNonce((value) => value + 1) },
     ] : []),
     { label: t('stage.duplicateArtboard'), Icon: Copy, run: onDuplicate },
+    { label: t('stage.copyArtboardLink'), Icon: copiedLink ? Check : Link2, run: (event?: ReactMouseEvent<HTMLButtonElement>) => copyBoardLink(Boolean(event?.altKey)), attrs: { 'data-copy-board-link': 'true' } },
     ...(canRemove ? [{ label: t('stage.removeArtboard'), Icon: Trash2, run: onRemove }] : []),
   ];
 
@@ -331,7 +341,7 @@ export function ArtboardCard({
               </button>
             </div>
             {compactActions && <div className="mt-1 border-t border-(--cl-border) pt-1">
-              {actions.map(({ label, Icon, run, ...state }) => <button key={label} type="button" data-menu-item className={menuItemClass}
+              {actions.map(({ label, Icon, run, attrs, ...state }) => <button key={label} type="button" data-menu-item className={menuItemClass} {...attrs}
                 aria-pressed={'pressed' in state ? state.pressed : undefined} onClick={() => { close(); run(); }}>
                 <Icon aria-hidden="true" className="size-3.5 shrink-0" /><span className="mr-auto">{label}</span>
               </button>)}
@@ -340,8 +350,8 @@ export function ArtboardCard({
         </CanvasPopover>
 
         {!compactActions && <div className="ml-auto flex shrink-0 gap-0.5 opacity-75 transition-opacity group-hover/header:opacity-100 focus-within:opacity-100" onPointerDown={(event) => event.stopPropagation()}>
-          {actions.map(({ label, Icon, run, ...state }) => <CanvasTooltip key={label} label={label}>
-            <button type="button" className={controlClass} onClick={run} aria-label={label} aria-pressed={'pressed' in state ? state.pressed : undefined}>
+          {actions.map(({ label, Icon, run, attrs, ...state }) => <CanvasTooltip key={label} label={label}>
+            <button type="button" className={controlClass} {...attrs} onClick={(event) => run(event)} aria-label={label} aria-pressed={'pressed' in state ? state.pressed : undefined}>
               <Icon aria-hidden="true" className="size-3.5" />
             </button>
           </CanvasTooltip>)}

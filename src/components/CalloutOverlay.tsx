@@ -1,8 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent, RefObject } from 'react';
-import { Check, Copy, Crosshair, GripHorizontal, Pencil, Trash2, Unlink2 } from 'lucide-react';
+import { Check, Copy, Crosshair, GripHorizontal, Link2, Pencil, Trash2, Unlink2 } from 'lucide-react';
 import { DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH, NOTE_TONES } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
+import { canvasHref, copyDeepLink } from '../lib/research-routes';
 import type { CalloutItem } from '../types';
 import type { CalloutPatch } from '../lib/storageAdapter';
 import { NoteTonePicker, noteActionClass, noteBodyClass, noteCardClass, noteFieldClass, noteSurface, noteTitleClass, noteToneColors } from './CanvasNoteCard';
@@ -31,6 +32,9 @@ type DragPreview = CardPosition & { id: string };
 type CardDrag = { id: string; pointerId: number; startX: number; startY: number; origin: CardPosition; moved: boolean };
 
 interface CalloutOverlayProps {
+  slug: string;
+  pageId: string;
+  boardId: string;
   stageRef: RefObject<HTMLDivElement | null>;
   windowRef: RefObject<HTMLDivElement | null>;
   iframeRef?: RefObject<HTMLIFrameElement | null>;
@@ -212,7 +216,7 @@ function resolve1D(positions: number[], sizes: number[], gap: number): number[] 
 }
 
 export function CalloutOverlay({
-  stageRef,
+  slug, pageId, boardId, stageRef,
   windowRef,
   iframeRef,
   callouts,
@@ -238,6 +242,7 @@ export function CalloutOverlay({
   const [draftNote, setDraftNote] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
   const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
   const drag = useRef<CardDrag | null>(null);
@@ -498,6 +503,13 @@ export function CalloutOverlay({
     setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1400);
   };
 
+  const handleCopyLink = (item: CalloutItem, relative: boolean) => {
+    void copyDeepLink(canvasHref(slug, { page: pageId, board: boardId, callout: item.id }), relative ? 'relative' : 'absolute').then(() => {
+      setCopiedLinkId(item.id);
+      setTimeout(() => setCopiedLinkId((current) => current === item.id ? null : current), 1400);
+    }).catch(() => {});
+  };
+
   function startEdit(item: CalloutItem) {
     setEditingId(item.id);
     setDraftTitle(item.title);
@@ -597,6 +609,7 @@ export function CalloutOverlay({
         const dimmed = (activeId !== null || editingId !== null) && !isActive;
         const actions = [
           { label: t('callout.copyTitle'), Icon: copiedId === item.id ? Check : Copy, run: () => handleCopy(item) },
+          { label: t('callout.copyLinkTitle'), Icon: copiedLinkId === item.id ? Check : Link2, run: (card: HTMLElement, event?: React.MouseEvent) => handleCopyLink(item, Boolean(event?.altKey)), attrs: { 'data-copy-callout-link': 'true' } },
           { label: t('callout.editTitle'), Icon: Pencil, run: () => startEdit(item) },
           { label: t('callout.retarget'), Icon: Crosshair, run: () => onRetarget(item.id), attrs: { 'data-callout-retarget': 'true' } },
           { label: t('callout.detach'), Icon: Unlink2, run: (card: HTMLElement) => onDetach(item, card.getBoundingClientRect()), attrs: { 'data-callout-detach': 'true' } },
@@ -688,9 +701,9 @@ export function CalloutOverlay({
                 <div className={`flex items-center gap-0.5 transition-opacity ${isEditing ? 'invisible' : 'opacity-70 group-hover/callout:opacity-100 group-focus-within/callout:opacity-100 pointer-coarse:opacity-100'}`}>
                   {actions.map(({ label, Icon, run, attrs }) => <CanvasTooltip key={label} label={label}>
                     <button type="button" className={noteActionClass} aria-label={label} {...attrs} disabled={busy || picking || isEditing}
-                      onClick={(event) => {
+                        onClick={(event) => {
                         const card = event.currentTarget.closest<HTMLElement>('[data-callout-card]');
-                        if (card) run(card);
+                          if (card) run(card, event);
                       }}>
                       <Icon aria-hidden="true" className="size-3.5" />
                     </button>

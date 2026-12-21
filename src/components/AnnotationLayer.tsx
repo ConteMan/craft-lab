@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
-import { Check, Trash2, X } from 'lucide-react';
+import type { MouseEvent as ReactMouseEvent, ReactNode, RefObject } from 'react';
+import { Check, Link2, Trash2, X } from 'lucide-react';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
 import type { AnnotationItem, AnnotationTag, CalloutItem } from '../types';
 import { getAnnotationAnchor } from '../lib/annotations';
@@ -111,6 +111,7 @@ interface AnnotationLayerProps {
   onCreate: (payload: AnnotationPayload) => Promise<void>;
   onToggleStatus: (item: AnnotationItem) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onCopyLink?: (item: AnnotationItem, event?: ReactMouseEvent<HTMLButtonElement>) => void;
 }
 
 type PinAnchor = Pick<AnnotationItem, 'selector' | 'xPct' | 'yPct' | 'docX' | 'docY' | 'elXPct' | 'elYPct'>;
@@ -226,6 +227,7 @@ export function AnnotationLayer({
   onCreate,
   onToggleStatus,
   onDelete,
+  onCopyLink,
 }: AnnotationLayerProps) {
   const { t } = useI18n();
   const [hoverBox, setHoverBox] = useState<{
@@ -241,6 +243,7 @@ export function AnnotationLayer({
   const [saving, setSaving] = useState(false);
   const [pinPositions, setPinPositions] = useState<Record<string, PinPosition>>({});
   const [measuredDraft, setMeasuredDraft] = useState<{ draft: DraftPin; position: PinPosition } | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const selectedFromPin = useRef<string | null>(null);
   const focusNote = useCallback((element: HTMLTextAreaElement | null) => {
@@ -639,6 +642,15 @@ export function AnnotationLayer({
                 <Trash2 className="h-3.5 w-3.5" />
               </button></CanvasTooltip>
               </>}
+              {onCopyLink && <CanvasTooltip label={t('annotation.copyLinkTitle')}><button
+                type="button"
+                data-copy-annotation-link="true"
+                onClick={(event) => { void Promise.resolve(onCopyLink(selectedItem, event)).then(() => { setCopiedLinkId(selectedItem.id); window.setTimeout(() => setCopiedLinkId((current) => current === selectedItem.id ? null : current), 1400); }); }}
+                className="rounded p-1 text-(color:--cl-text-subtle) hover:bg-(--cl-hover) hover:text-(color:--cl-text)"
+                aria-label={t('annotation.copyLinkTitle')}
+              >
+                {copiedLinkId === selectedItem.id ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+              </button></CanvasTooltip>}
               <CanvasTooltip label={t('app.close')}><button
                 type="button"
                 onClick={() => onSelectId(null)}

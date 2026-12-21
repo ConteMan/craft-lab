@@ -77,7 +77,7 @@ import { ResearchSplitPanel } from './ResearchSplitPanel';
 import { TeardownReader } from './TeardownReader';
 import { PatternInsights, type PatternFocus } from './PatternInsights';
 import { patternGroupId, type PatternCanvas } from '../lib/patternCanvas';
-import { readRoute, teardownHref } from '../lib/research-routes';
+import { canvasHref, copyDeepLink, readRoute, replaceRouteHash, teardownHref } from '../lib/research-routes';
 import { EvidenceViewer } from './EvidenceViewer';
 import { EvidenceLightbox } from './EvidenceLightbox';
 import { getStudyBySlug } from '../lib/registry';
@@ -225,13 +225,16 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
   const [evidenceAnnotations, setEvidenceAnnotations] = useState<AnnotationItem[]>([]);
   const initialTarget = useRef(canvasTarget);
   const lastTargetKey = useRef(canvasTarget && JSON.stringify(canvasTarget));
+  const initialTargetPending = useRef(Boolean(canvasTarget?.artboardId || canvasTarget?.calloutId || canvasTarget?.annotationId));
+  const routeSyncReady = useRef(false);
   const [movingToTarget, setMovingToTarget] = useState(false);
   const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const readerKey = readerParams?.toString();
   useEffect(() => { if (readerParams) { setDocDrawerOpen(true); setDrawerOpen(false); } }, [readerKey, Boolean(readerParams)]);
   const closeDocs = () => {
     setDocDrawerOpen(false);
-    if (readerParams) window.location.hash = `#/study/${manifest.slug}`;
+    setSelectedAnnId(null);
+    replaceRouteHash(canvasHref(manifest.slug, { page: layoutRef.current.activePageId }));
   };
   function toggleDocs() { if (docDrawerOpen) closeDocs(); else { setDrawerOpen(false); setDocDrawerOpen(true); } }
   useEffect(() => {
@@ -1066,6 +1069,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
         followingBoard.current = { id: targetBoard.id, viewId: targetBoard.viewId, fit: true };
         setDeepLinkBoard(targetBoard);
       }
+      if (!canvasTarget?.calloutId && !canvasTarget?.annotationId) initialTargetPending.current = false;
       setActiveArtboardId(targetBoard?.id ?? active.artboards[0]?.id ?? null);
       replaceHistory(createCanvasHistory());
       replaceLayout(next);
@@ -1081,6 +1085,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
     if (!item) { setDeepLinkMissing(true); return; }
     setHoverCalloutId(id);
     setCalloutReveal({ id, edit: false, boardId: deepLinkBoard.id });
+    initialTargetPending.current = false;
   }, [calloutsReady, deepLinkBoard]);
 
   useLayoutEffect(() => {
@@ -1640,6 +1645,29 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
     if (item) setSelectedAnnId(item.id);
   };
 
+  function copyAnnotationLink(item: AnnotationItem, pageId?: string, boardId?: string, relative = false) {
+    const anchor = getAnnotationAnchor(item);
+    const domView = anchor.kind === 'dom' ? anchor.view : undefined;
+    const domPage = anchor.kind === 'dom'
+      ? pages.find((entry) => entry.artboards.some((node) => node.viewId === domView))
+      : undefined;
+    const domBoard = domPage?.artboards.find((node) => node.viewId === domView);
+    const hash = anchor.kind === 'document' || anchor.kind === 'evidence'
+      ? teardownHref(manifest.slug, {
+          section: anchor.kind === 'document' ? anchor.sectionId : undefined,
+          snapshot: anchor.kind === 'evidence' ? anchor.snapshotId : undefined,
+          annotation: item.id,
+        })
+      : canvasHref(manifest.slug, {
+          page: anchor.kind === 'dom' ? domPage?.id : (anchor.kind === 'node' || anchor.kind === 'canvas' ? anchor.pageId : pageId),
+          board: anchor.kind === 'dom' ? domBoard?.id : boardId,
+          annotation: item.id,
+        });
+    return copyDeepLink(hash, relative ? 'relative' : 'absolute').catch(() => {
+      showCanvasNotice('error', t('research.linkCopyFailed'));
+    });
+  }
+
   const handleToggleStatus = async (item: AnnotationItem) => {
     const nextStatus = item.status === 'resolved' ? 'pending' : 'resolved';
     const data = await defaultStudyStorage.updateAnnotation(manifest.slug, item.id, { status: nextStatus, expectedUpdatedAt: item.updatedAt ?? item.createdAt });
@@ -1713,11 +1741,13 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
     } else {
       setDrawerOpen(false);
       setDocDrawerOpen(true);
-      window.location.hash = `#/study/${manifest.slug}/doc?${annotationLocation(anchor, item.id)}`;
+      replaceRouteHash(`#/study/${encodeURIComponent(manifest.slug)}/doc?${annotationLocation(anchor, item.id)}`);
+      initialTargetPending.current = false;
       return;
     }
     setDrawerOpen(true);
     setSelectedAnnId(item.id);
+    initialTargetPending.current = false;
   }
 
   const showCanvasNotice = useCallback((tone: 'info' | 'error', text: string) => {
@@ -1728,6 +1758,46 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
       setCanvasNotice(null);
     }, 2800);
   }, []);
+
+  useEffect(() => {
+    if (!canvasReady || !calloutsReady || initialTargetPending.current) return;
+    routeSyncReady.current = true;
+    initialTarget.current = undefined;
+  }, [canvasReady, calloutsReady]);
+
+  useEffect(() => {
+    if (!canvasReady || !calloutsReady || initialTargetPending.current || patternCanvas) return;
+    routeSyncReady.current = true;
+    if (docDrawerOpen) {
+      const params = readerParams ? {
+        section: readerParams.get('section') ?? undefined,
+        snapshot: readerParams.get('snapshot') ?? undefined,
+        annotation: readerParams.get('annotation') ?? (selectedAnnId ?? undefined),
+      } : { annotation: selectedAnnId ?? undefined };
+      replaceRouteHash(teardownHref(manifest.slug, params));
+      return;
+    }
+    replaceRouteHash(canvasHref(manifest.slug, {
+      page: activePageId,
+      board: calloutReveal?.boardId ?? activeArtboardId ?? undefined,
+      callout: calloutReveal?.id,
+      annotation: selectedAnnId ?? undefined,
+    }));
+  }, [canvasReady, calloutsReady, activePageId, activeArtboardId, selectedAnnId, calloutReveal, docDrawerOpen, readerKey, patternCanvas, manifest.slug]);
+
+  useEffect(() => {
+    const id = canvasTarget?.annotationId;
+    if (!canvasReady || !calloutsReady || !id || initialTargetPending.current === false) return;
+    const item = annotations.find((entry) => entry.id === id);
+    if (!item) {
+      setDeepLinkMissing(true);
+      showCanvasNotice('info', t('research.deepLinkFallback'));
+      initialTargetPending.current = false;
+      return;
+    }
+    initialTargetPending.current = false;
+    focusAnnotation(item);
+  }, [annotations, canvasReady, calloutsReady, canvasTarget?.annotationId]);
 
   useEffect(() => () => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
@@ -2072,6 +2142,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
             <ArtboardCard
               key={node.id}
               node={node}
+              pageId={page.id}
               manifest={manifest}
               camera={camera}
               Specimen={SpecimenComp}
@@ -2086,8 +2157,10 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
                 viewportRef, annotations, selectedId: node.id === activeArtboard?.id ? selectedAnnId : null,
                 onSelectId: (id) => { activateArtboard(node.id); setSelectedAnnId(id); },
                 onCreate: handleCreateAnnotation, onToggleStatus: handleToggleStatus, onDelete: handleDeleteAnnotation,
+                onCopyLink: (item, event) => copyAnnotationLink(item, page.id, node.id, Boolean(event?.altKey)),
               }}
               callout={mode === 'spec' && node.id === activeArtboard?.id ? {
+                slug: manifest.slug, pageId: page.id, boardId: node.id,
                 callouts: visibleCallouts, activeId: hoverCalloutId, onHoverId: setHoverCalloutId,
                 onUpdateCallout: handleUpdateCallout,
                 onDragStart: startBoardGesture, onDragEnd: finishCalloutDrag,
@@ -2222,12 +2295,15 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
           onClose={closeCanvasAnnotation}
           content={{ kind: 'detail', item: selectedCanvasAnnotation.item,
             onToggleStatus: () => handleToggleStatus(selectedCanvasAnnotation.item),
-            onDelete: () => handleDeleteAnnotation(selectedCanvasAnnotation.item.id) }} />}
+            onDelete: () => handleDeleteAnnotation(selectedCanvasAnnotation.item.id),
+            onCopyLink: (event) => copyAnnotationLink(selectedCanvasAnnotation.item, page.id, activeArtboard?.id, Boolean(event?.altKey)),
+          }} />}
         <div key={`page-controls:${activePageId}`} data-floating-ui="true"
           className={`absolute z-20 flex items-center gap-2 ${showRulers ? 'left-8 top-8 max-w-[calc(100%-2.75rem)]' : 'left-3 top-3 max-w-[calc(100%-1.5rem)]'}`}>
           <CanvasPageSwitcher pages={pages} activePageId={activePageId} onAdd={addPage} onRemove={removePage}
             onSelect={(id) => { const next = pages.find((entry) => entry.id === id); if (next) switchPage(next); }}
-            onRename={(id, name) => updateLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === id ? { ...entry, name } : entry) }))} />
+            onRename={(id, name) => updateLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === id ? { ...entry, name } : entry) }))}
+            slug={manifest.slug} />
           {activeArtboard && mode === 'spec' && calloutLayers.length > 0 && (
             <CanvasPopover panelClassName="w-52" tooltip={{ label: t('stage.layerFilter') }} trigger={
               <button type="button" aria-label={t('stage.layerFilterCurrent', { layer: currentLayer.label, count: currentLayer.count })}

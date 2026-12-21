@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-21
+
+### Added
+- **Live canvas deep-link sync / 地址栏深链实时同步**：Automatically sync active page, board, callout, and annotation state to the URL hash via `history.replaceState` without polluting browser history. 切换画布页、选中画板、打开拆解卡或批注时通过 `history.replaceState` 静默同步地址栏，不破坏后退栈。
+- **One-click deep-link copy / 一键复制精准深链**：Copy full URLs (or Alt-click for host-free relative hashes) from the page switcher, artboard headers, callout cards, and annotation popovers with unified tooltips. 在页面切换器、画板头、拆解卡与批注弹层新增一键复制精准深链（支持 `Alt` 复制相对路径）与即时反馈。
+- **Cold-start annotation & board targeting / 冷启动与刷新精准直达**：Opening a deep link with `?page=&board=&callout=&annotation=` switches pages, centers the target artboard or pin, and degrades gracefully when targets are missing. 从外部系统或刷新打开深链时稳定切页、居中聚焦目标画板或批注，并在目标缺失时优雅降级提示。
+
 ## [0.24.0] - 2026-12-19
 
 ### Changed
