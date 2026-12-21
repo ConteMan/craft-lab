@@ -1,7 +1,7 @@
 class CraftLab < Formula
   desc "A local-first design context and research workbench for people and AI agents."
   homepage "https://craftlab.conteman.com"
-  url "https://registry.npmjs.org/craft-lab/-/craft-lab-0.26.0.tgz"
+  url "https://registry.npmjs.org/craft-lab/-/craft-lab-0.26.1.tgz"
   # SHA-256 pending npm publication; regenerate with --tarball.
   license "MIT"
 

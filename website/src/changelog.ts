@@ -13,6 +13,15 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.26.1', date: '2026-12-21',
+    summary: { en: 'Quieter Verify panel with unified Design/Actual terms and hover row actions.', 'zh-CN': '验收界面视觉减噪、统一「设计 / 实机」术语并优化列表重复操作。' },
+    changes: {
+      changed: [
+        { en: 'Collapse source binding controls behind a toggle, replace repeated checklist buttons with a compact status popover and hover icon actions, and add clearer spacing between side-by-side comparisons.', 'zh-CN': '默认折叠设计/实机源表单消除线框堆叠，核验清单收敛为单一状态下拉与 Hover 图标操作，统一「设计 / 实机」术语并拉开并排对照间距。' },
+      ],
+    },
+  },
+  {
     version: '0.26.0', date: '2026-12-21',
     summary: { en: 'Compare designs with real implementations and record findings on the canvas.', 'zh-CN': '在画布上对照设计与实机并记录验收结论。' },
     changes: {

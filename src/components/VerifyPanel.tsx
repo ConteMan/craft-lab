@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { ChevronDown, Copy, Download, FileDown, Pencil, Play, Plus, Trash2, Upload } from 'lucide-react';
+import { Check, Columns2, Copy, Crosshair, Download, FileDown, MessageSquarePlus, Pencil, Plus, SlidersHorizontal, Trash2, Upload } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import type { CanvasPage } from '../lib/canvasLayout';
 import type { ShotFile } from '../lib/canvasImageFiles';
@@ -13,8 +13,10 @@ import { SelectField } from './SelectField';
 const statusColor: Record<VerifyStatus, string> = {
   aligned: 'var(--cl-success-text)', diff: 'var(--cl-danger-text)', followup: 'var(--cl-warning-text)',
 };
-const fieldClass = 'w-full min-w-0 rounded-(--cl-radius-control) border border-(--cl-border-strong) bg-(--cl-bg) px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-(--cl-accent)';
+const fieldClass = 'w-full min-w-0 rounded-(--cl-radius-control) border border-(--cl-border-strong) bg-(--cl-bg) px-2 py-1.5 text-xs focus-visible:outline-2 focus-visible:outline-(--cl-accent)';
 const fieldLabel = 'grid min-w-0 gap-1 text-xs text-(color:--cl-text-subtle)';
+const iconBtn = 'grid size-7 shrink-0 place-items-center rounded-(--cl-radius-control) text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text) active:bg-(--cl-pressed) disabled:opacity-40 aria-pressed:bg-(--cl-hover) aria-pressed:text-(color:--cl-text)';
+const rowIconBtn = 'grid size-6 shrink-0 place-items-center rounded-(--cl-radius-control) text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text) disabled:opacity-40';
 
 interface VerifyPanelProps {
   manifest: StudyManifest;
@@ -42,7 +44,7 @@ function DetailsForm({ title, note, noteLabel, onSave, onCancel }: {
     const nextTitle = String(fields.get('title')).trim();
     if (nextTitle) onSave(nextTitle, String(fields.get('note')).trim());
   }
-  return <form className="grid gap-2" onSubmit={submit}>
+  return <form className="grid gap-2 pt-1" onSubmit={submit}>
     <label className={fieldLabel}>{t('verify.title')}<input className={fieldClass} name="title" defaultValue={title} required autoFocus /></label>
     <label className={fieldLabel}>{noteLabel}<textarea className={fieldClass} name="note" rows={2} defaultValue={note} /></label>
     <div className="flex justify-end gap-1.5">
@@ -82,22 +84,26 @@ function SourceFields({ entry, shots, onUpdate, onUpload }: {
     }
   }
 
-  return <div className="grid gap-2">
-    <span className="text-xs text-(color:--cl-text-subtle)">{t('verify.source')}</span>
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-      <SelectField ariaLabel={t('verify.source')} value={sourceValue} options={options} disabled={uploading} onChange={(value) => {
+  return <div className="grid gap-1.5">
+    <span className="text-xs text-(color:--cl-text-subtle)">{t('verify.actual')}</span>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+      <SelectField ariaLabel={t('verify.actual')} value={sourceValue} options={options} disabled={uploading} onChange={(value) => {
         setEnteringUrl(value === 'url');
         setError(undefined);
         if (value !== 'url') onUpdate({ actual: value ? { kind: 'shot', file: value.slice(5) } : undefined });
       }} />
-      <button type="button" className="research-control" disabled={uploading} onClick={() => input.current?.click()}><Upload size={14} aria-hidden="true" />{t(uploading ? 'verify.uploading' : 'verify.upload')}</button>
+      <CanvasTooltip label={t(uploading ? 'verify.uploading' : 'verify.upload')}>
+        <button type="button" className={iconBtn} aria-label={t('verify.upload')} disabled={uploading} onClick={() => input.current?.click()}>
+          <Upload size={14} aria-hidden="true" />
+        </button>
+      </CanvasTooltip>
       <input ref={input} type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" onChange={(event) => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = '';
         if (file) void upload(file);
       }} />
     </div>
-    {enteringUrl && <form className="flex gap-2" onSubmit={(event) => {
+    {enteringUrl && <form className="flex gap-1.5" onSubmit={(event) => {
       event.preventDefault();
       const url = String(new FormData(event.currentTarget).get('url')).trim();
       if (!isVerifyUrl(url)) { setError('verify.urlInvalid'); return; }
@@ -116,6 +122,7 @@ export function VerifyPanel({ manifest, pages, activeBoard, shots, annotations, 
   const { t } = useI18n();
   const { doc, update, loadState, saveState, retry } = model;
   const [editing, setEditing] = useState<string>();
+  const [configuring, setConfiguring] = useState(false);
   const [pendingCheck, setPendingCheck] = useState<string>();
   const [annotationError, setAnnotationError] = useState<string>();
   const [clipboard, setClipboard] = useState<'doc.copied' | 'verify.exportFailed'>();
@@ -125,10 +132,14 @@ export function VerifyPanel({ manifest, pages, activeBoard, shots, annotations, 
   const boards = pages.flatMap((page) => page.artboards.map((board) => ({ board, page })));
   const boardOptions = boards.map(({ board, page }) => ({ value: `board:${page.id}:${board.id}`, label: `${page.name} · ${board.title ?? board.viewId}` }));
   const boundBoard = entry?.artboardId && boards.find(({ board }) => board.id === entry.artboardId && board.viewId === entry.viewId);
+  const boundView = entry && manifest.views.find(({ id }) => id === entry.viewId);
   const designValue = entry?.artboardId ? (boundBoard ? `board:${boundBoard.page.id}:${boundBoard.board.id}` : 'missing') : `view:${entry?.viewId}`;
+  const designLabel = boundBoard ? (boundBoard.board.title ?? boundBoard.board.viewId) : (boundView?.label ?? t('verify.designMissing'));
+  const actualLabel = entry?.actual?.kind === 'shot' ? entry.actual.file : entry?.actual?.kind === 'url' ? entry.actual.url : t('verify.noSource');
   const designOptions = [...viewOptions, ...boardOptions];
   if (entry && !designOptions.some(({ value }) => value === designValue)) designOptions.unshift({ value: designValue, label: t('verify.designMissing') });
   const ready = loadState === 'ready';
+  const showConfig = configuring || Boolean(entry && !entry.actual);
 
   function changeEntry(id: string, change: (entry: VerifyEntry, updatedAt: string) => VerifyEntry) {
     update((entries, updatedAt) => entries.map((item) => item.id === id ? { ...change(item, updatedAt), updatedAt } : item));
@@ -166,20 +177,26 @@ export function VerifyPanel({ manifest, pages, activeBoard, shots, annotations, 
   }
 
   return <div data-verify-panel className="flex min-h-0 flex-1 flex-col text-(color:--cl-text)">
-    <div className="grid gap-2 border-b border-(--cl-border) px-3 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-          {verifyStatuses.map((status) => <span key={status} className="flex items-center gap-1 text-(color:--cl-text-subtle)">
-            <span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: statusColor[status] }} />{t(`verify.${status}`)} <strong className="font-mono font-medium tabular-nums text-(color:--cl-text)">{stats[status]}</strong>
+    <div className="grid gap-2 border-b border-(--cl-border) px-3 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3 text-xs">
+          {verifyStatuses.map((status) => <span key={status} className="inline-flex items-center gap-1.5 text-(color:--cl-text-subtle)">
+            <span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: statusColor[status] }} />
+            <span>{t(`verify.${status}`)}</span>
+            <strong className="font-mono font-medium tabular-nums text-(color:--cl-text)">{stats[status]}</strong>
           </span>)}
         </div>
-        <CanvasPopover align="right" trigger={<button type="button" className="research-control" disabled={!ready}>
-          <FileDown size={14} aria-hidden="true" />{t('verify.export')}<ChevronDown size={12} aria-hidden="true" />
-        </button>}>
-          {(close) => ([['markdown', 'verify.copyMarkdown', Copy], ['json', 'verify.copyJson', Copy], ['download', 'verify.downloadJson', Download]] as const).map(([kind, label, Icon]) =>
-            <button key={kind} type="button" data-menu-item className={`${menuItemClass} justify-start!`} onClick={() => { close(); void exportSummary(kind); }}>
-              <Icon size={14} aria-hidden="true" className="shrink-0" />{t(label)}
-            </button>)}
+        <CanvasPopover align="right" tooltip={{ label: t('verify.export') }} trigger={
+          <button type="button" className={iconBtn} aria-label={t('verify.export')} disabled={!ready}>
+            <FileDown size={15} aria-hidden="true" />
+          </button>
+        }>
+          {(close) => <div className="grid gap-0.5">
+            {([['markdown', 'verify.copyMarkdown', Copy], ['json', 'verify.copyJson', Copy], ['download', 'verify.downloadJson', Download]] as const).map(([kind, label, Icon]) =>
+              <button key={kind} type="button" data-menu-item className={`${menuItemClass} justify-start!`} onClick={() => { close(); void exportSummary(kind); }}>
+                <Icon size={14} aria-hidden="true" className="shrink-0" />{t(label)}
+              </button>)}
+          </div>}
         </CanvasPopover>
       </div>
       {clipboard && <span role="status" className="text-xs text-(color:--cl-text-subtle)">{t(clipboard)}</span>}
@@ -188,86 +205,144 @@ export function VerifyPanel({ manifest, pages, activeBoard, shots, annotations, 
       </div>}
       {undo && <button type="button" className="research-control justify-self-start" onClick={() => { undo.run(); setUndo(undefined); }}>{t('verify.undo')}</button>}
     </div>
-    <div className="research-reader-scroll flex-1 space-y-3 px-3 py-3">
+
+    <div className="research-reader-scroll flex-1 space-y-4 px-3 py-3">
       {ready && <>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-          {entry ? <SelectField ariaLabel={t('verify.entry')} value={entry.id} options={doc.entries.map((item) => ({ value: item.id, label: item.title }))} onChange={onSelect} />
-            : <span className="text-sm text-(color:--cl-text-subtle)">{t('verify.empty')}</span>}
-          <button type="button" className="research-control" disabled={!manifest.views.length} onClick={() => {
-            const id = crypto.randomUUID();
-            const viewId = activeBoard?.viewId ?? manifest.views[0].id;
-            update((items, updatedAt) => [...items, { id, title: t('verify.newEntry'), viewId, artboardId: activeBoard?.id, checks: [], updatedAt }]);
-            onSelect(id);
-            setEditing(id);
-          }}><Plus size={14} aria-hidden="true" />{t('verify.newEntry')}</button>
-        </div>
-        {entry && <section key={entry.id} className="grid gap-3 rounded-(--cl-radius-control) border border-(--cl-border) p-2.5">
-          <div className="flex flex-wrap items-center gap-1">
-            <button type="button" className="research-control" aria-pressed={comparing} onClick={onCompare}><Play size={13} aria-hidden="true" />{t(comparing ? 'verify.back' : 'verify.compare')}</button>
-            <div className="ml-auto flex gap-0.5">
-              <CanvasTooltip label={t('verify.editEntry')}><button className="research-control research-icon" type="button" aria-label={t('verify.editEntry')} onClick={() => setEditing(entry.id)}><Pencil size={13} aria-hidden="true" /></button></CanvasTooltip>
-              <CanvasTooltip label={t('verify.removeEntry')}><button className="research-control research-icon" type="button" aria-label={t('verify.removeEntry')} disabled={Boolean(pendingCheck)} onClick={() => {
-                const index = doc.entries.indexOf(entry);
-                update((items) => items.filter(({ id }) => id !== entry.id));
-                setUndo({ run: () => {
-                  update((items) => [...items.slice(0, index), entry, ...items.slice(index)]);
-                  onSelect(entry.id);
-                } });
-              }}><Trash2 size={13} aria-hidden="true" /></button></CanvasTooltip>
-            </div>
+        <div className="flex items-center gap-1.5">
+          <div className="min-w-0 flex-1">
+            {entry ? <SelectField ariaLabel={t('verify.entry')} value={entry.id} options={doc.entries.map((item) => ({ value: item.id, label: item.title }))} onChange={onSelect} />
+              : <span className="text-sm text-(color:--cl-text-subtle)">{t('verify.empty')}</span>}
           </div>
+          {entry && <CanvasTooltip label={t(comparing ? 'verify.back' : 'verify.compare')}>
+            <button type="button" className={iconBtn} aria-label={t(comparing ? 'verify.back' : 'verify.compare')} aria-pressed={comparing} onClick={onCompare}>
+              <Columns2 size={15} aria-hidden="true" />
+            </button>
+          </CanvasTooltip>}
+          {entry && <CanvasTooltip label={t('verify.configureSource')}>
+            <button type="button" className={iconBtn} aria-label={t('verify.configureSource')} aria-pressed={showConfig} onClick={() => setConfiguring((value) => !value)}>
+              <SlidersHorizontal size={14} aria-hidden="true" />
+            </button>
+          </CanvasTooltip>}
+          <CanvasTooltip label={t('verify.newEntry')}>
+            <button type="button" className={iconBtn} aria-label={t('verify.newEntry')} disabled={!manifest.views.length} onClick={() => {
+              const id = crypto.randomUUID();
+              const viewId = activeBoard?.viewId ?? manifest.views[0].id;
+              update((items, updatedAt) => [...items, { id, title: t('verify.newEntry'), viewId, artboardId: activeBoard?.id, checks: [], updatedAt }]);
+              onSelect(id);
+              setConfiguring(true);
+              setEditing(id);
+            }}>
+              <Plus size={15} aria-hidden="true" />
+            </button>
+          </CanvasTooltip>
+        </div>
+
+        {entry && <section key={entry.id} className="group/entry grid gap-2.5 border-b border-(--cl-border) pb-3">
           {editing === entry.id ? <DetailsForm title={entry.title} note={entry.summary ?? ''} noteLabel={t('verify.summary')}
             onCancel={() => setEditing(undefined)} onSave={(title, summary) => { patchEntry(entry.id, { title, summary }); setEditing(undefined); }} />
-            : entry.summary && <p className="whitespace-pre-wrap break-words text-sm text-(color:--cl-text-subtle)">{entry.summary}</p>}
-          <div className={fieldLabel}>{t('verify.designView')}
-            <SelectField ariaLabel={t('verify.designView')} value={designValue} options={designOptions} onChange={(value) => {
-              if (value.startsWith('view:')) patchEntry(entry.id, { viewId: value.slice(5), artboardId: undefined });
-              const target = boards.find(({ page, board }) => value === `board:${page.id}:${board.id}`);
-              if (target) patchEntry(entry.id, { viewId: target.board.viewId, artboardId: target.board.id });
-            }} />
-          </div>
-          <SourceFields entry={entry} shots={shots} onUpdate={(patch) => patchEntry(entry.id, patch)} onUpload={onUpload} />
+            : <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  {entry.summary && <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-(color:--cl-text-subtle)">{entry.summary}</p>}
+                  {!showConfig && <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-1 text-xs">
+                    <dt className="text-(color:--cl-text-muted)">{t('verify.design')}</dt>
+                    <dd className="truncate text-(color:--cl-text-subtle)">{designLabel}</dd>
+                    <dt className="text-(color:--cl-text-muted)">{t('verify.actual')}</dt>
+                    <dd className="truncate font-mono text-[11px] text-(color:--cl-text-subtle)">{actualLabel}</dd>
+                  </dl>}
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/entry:opacity-100 group-focus-within/entry:opacity-100">
+                  <CanvasTooltip label={t('verify.editEntry')}><button className={rowIconBtn} type="button" aria-label={t('verify.editEntry')} onClick={() => setEditing(entry.id)}><Pencil size={13} aria-hidden="true" /></button></CanvasTooltip>
+                  <CanvasTooltip label={t('verify.removeEntry')}><button className={`${rowIconBtn} hover:text-(color:--cl-danger-text)`} type="button" aria-label={t('verify.removeEntry')} disabled={Boolean(pendingCheck)} onClick={() => {
+                    const index = doc.entries.indexOf(entry);
+                    update((items) => items.filter(({ id }) => id !== entry.id));
+                    setUndo({ run: () => {
+                      update((items) => [...items.slice(0, index), entry, ...items.slice(index)]);
+                      onSelect(entry.id);
+                    } });
+                  }}><Trash2 size={13} aria-hidden="true" /></button></CanvasTooltip>
+                </div>
+              </div>}
+
+          {showConfig && <div className="grid gap-2.5 rounded-(--cl-radius-control) bg-(--cl-hover) p-2.5">
+            <div className={fieldLabel}>{t('verify.design')}
+              <SelectField ariaLabel={t('verify.design')} value={designValue} options={designOptions} onChange={(value) => {
+                if (value.startsWith('view:')) patchEntry(entry.id, { viewId: value.slice(5), artboardId: undefined });
+                const target = boards.find(({ page, board }) => value === `board:${page.id}:${board.id}`);
+                if (target) patchEntry(entry.id, { viewId: target.board.viewId, artboardId: target.board.id });
+              }} />
+            </div>
+            <SourceFields entry={entry} shots={shots} onUpdate={(patch) => patchEntry(entry.id, patch)} onUpload={onUpload} />
+          </div>}
         </section>}
-        {entry && <section className="grid gap-2" aria-label={t('verify.checks')}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">{t('verify.checks')}</h3>
-            <button type="button" className="research-control" onClick={() => setEditing(`new:${entry.id}`)}><Plus size={14} aria-hidden="true" />{t('verify.newCheck')}</button>
+
+        {entry && <section className="grid gap-1" aria-label={t('verify.checks')}>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-(color:--cl-text-muted)">{t('verify.checks')}</h3>
+            <CanvasTooltip label={t('verify.newCheck')}>
+              <button type="button" className={rowIconBtn} aria-label={t('verify.newCheck')} onClick={() => setEditing(`new:${entry.id}`)}>
+                <Plus size={14} aria-hidden="true" />
+              </button>
+            </CanvasTooltip>
           </div>
-          {editing === `new:${entry.id}` && <DetailsForm title="" note="" noteLabel={t('verify.note')} onCancel={() => setEditing(undefined)} onSave={(title, note) => {
-            const id = crypto.randomUUID();
-            changeEntry(entry.id, (item, updatedAt) => ({ ...item, checks: [...item.checks, { id, title, note, status: 'followup', updatedAt }] }));
-            setEditing(undefined);
-          }} />}
+          {editing === `new:${entry.id}` && <div className="mb-2 rounded-(--cl-radius-control) bg-(--cl-hover) p-2.5">
+            <DetailsForm title="" note="" noteLabel={t('verify.note')} onCancel={() => setEditing(undefined)} onSave={(title, note) => {
+              const id = crypto.randomUUID();
+              changeEntry(entry.id, (item, updatedAt) => ({ ...item, checks: [...item.checks, { id, title, note, status: 'followup', updatedAt }] }));
+              setEditing(undefined);
+            }} />
+          </div>}
           {entry.checks.map((check) => {
             const linked = annotations.find(({ id }) => id === check.annotationId);
-            return <article key={check.id} className="grid gap-2 border-t border-(--cl-border) py-2">
-              <div className="flex items-start gap-1">
-                <h4 className="min-w-0 flex-1 break-words py-1 text-sm font-medium">{check.title}</h4>
-                <CanvasTooltip label={t('verify.editNote')}><button type="button" className="research-control research-icon" aria-label={t('verify.editNote')} onClick={() => setEditing(check.id)}><Pencil size={13} aria-hidden="true" /></button></CanvasTooltip>
-                <CanvasTooltip label={t('verify.removeCheck')}><button type="button" className="research-control research-icon" aria-label={t('verify.removeCheck')} disabled={pendingCheck === check.id} onClick={() => {
-                  const index = entry.checks.indexOf(check);
-                  changeEntry(entry.id, (item) => ({ ...item, checks: item.checks.filter(({ id }) => id !== check.id) }));
-                  setUndo({ run: () => changeEntry(entry.id, (item) => ({ ...item, checks: [...item.checks.slice(0, index), check, ...item.checks.slice(index)] })) });
-                }}><Trash2 size={13} aria-hidden="true" /></button></CanvasTooltip>
+            return <article key={check.id} className="group/check grid gap-1.5 rounded-(--cl-radius-control) px-2 py-2 transition-colors hover:bg-(--cl-hover)/60">
+              <div className="flex items-center gap-2">
+                <CanvasPopover align="left" tooltip={{ label: t('verify.status') }} trigger={
+                  <button type="button" aria-label={`${check.title} · ${t(`verify.${check.status}`)}`}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-(--cl-radius-control) px-1.5 py-0.5 text-[11px] font-medium text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text)">
+                    <span className="size-1.5 rounded-full" aria-hidden="true" style={{ background: statusColor[check.status] }} />
+                    {t(`verify.${check.status}`)}
+                  </button>
+                }>
+                  {(close) => <div className="grid gap-0.5">
+                    {verifyStatuses.map((status) => <button key={status} type="button" data-menu-item className={menuItemClass}
+                      aria-pressed={check.status === status}
+                      onClick={() => { if (status !== check.status) patchCheck(entry.id, check.id, { status }); close(); }}>
+                      <span className="inline-flex items-center gap-2">
+                        <span className="size-1.5 rounded-full" aria-hidden="true" style={{ background: statusColor[status] }} />
+                        {t(`verify.${status}`)}
+                      </span>
+                      {check.status === status && <Check size={13} aria-hidden="true" className="shrink-0" />}
+                    </button>)}
+                  </div>}
+                </CanvasPopover>
+                <h4 className="min-w-0 flex-1 truncate text-[13px] font-medium text-(color:--cl-text)">{check.title}</h4>
+                <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/check:opacity-100 group-focus-within/check:opacity-100">
+                  {linked ? <CanvasTooltip label={t('verify.locate')}>
+                    <button type="button" className={rowIconBtn} aria-label={t('verify.locate')} onClick={() => onLocate(linked)}>
+                      <Crosshair size={13} aria-hidden="true" />
+                    </button>
+                  </CanvasTooltip>
+                    : import.meta.env.DEV && check.status !== 'aligned' && <CanvasTooltip label={t('verify.annotate')}>
+                      <button type="button" className={rowIconBtn} aria-label={t('verify.annotate')} disabled={Boolean(pendingCheck)} onClick={() => void annotate(entry, check)}>
+                        <MessageSquarePlus size={13} aria-hidden="true" />
+                      </button>
+                    </CanvasTooltip>}
+                  <CanvasTooltip label={t('verify.editNote')}><button type="button" className={rowIconBtn} aria-label={t('verify.editNote')} onClick={() => setEditing(check.id)}><Pencil size={13} aria-hidden="true" /></button></CanvasTooltip>
+                  <CanvasTooltip label={t('verify.removeCheck')}><button type="button" className={`${rowIconBtn} hover:text-(color:--cl-danger-text)`} aria-label={t('verify.removeCheck')} disabled={pendingCheck === check.id} onClick={() => {
+                    const index = entry.checks.indexOf(check);
+                    changeEntry(entry.id, (item) => ({ ...item, checks: item.checks.filter(({ id }) => id !== check.id) }));
+                    setUndo({ run: () => changeEntry(entry.id, (item) => ({ ...item, checks: [...item.checks.slice(0, index), check, ...item.checks.slice(index)] })) });
+                  }}><Trash2 size={13} aria-hidden="true" /></button></CanvasTooltip>
+                </div>
               </div>
               {editing === check.id ? <DetailsForm title={check.title} note={check.note ?? ''} noteLabel={t('verify.note')} onCancel={() => setEditing(undefined)}
                 onSave={(title, note) => { patchCheck(entry.id, check.id, { title, note }); setEditing(undefined); }} />
-                : check.note && <p className="whitespace-pre-wrap break-words text-sm text-(color:--cl-text-subtle)">{check.note}</p>}
-              <div role="group" aria-label={`${check.title} · ${t('verify.status')}`} className="flex flex-wrap gap-0.5">
-                {verifyStatuses.map((status) => <button key={status} type="button" className="research-control" aria-pressed={check.status === status}
-                  onClick={() => { if (status !== check.status) patchCheck(entry.id, check.id, { status }); }}>
-                  <span className="size-1.5 rounded-full" aria-hidden="true" style={{ background: statusColor[status] }} />{t(`verify.${status}`)}
-                </button>)}
-              </div>
-              {check.annotationId && !linked && <p className="text-xs text-(color:--cl-text-subtle)">{t('verify.annotationMissing')}</p>}
-              {linked ? <button type="button" className="research-control justify-self-start" onClick={() => onLocate(linked)}>{t('verify.locate')}</button>
-                : import.meta.env.DEV && check.status !== 'aligned' && <button type="button" className="research-control justify-self-start" disabled={Boolean(pendingCheck)}
-                  onClick={() => void annotate(entry, check)}>{t('verify.annotate')}</button>}
-              {annotationError === check.id && <p role="alert" className="text-xs text-(color:--cl-danger-text)">{t('verify.annotationFailed')}</p>}
+                : check.note && <p className="whitespace-pre-wrap break-words pl-1.5 text-xs leading-relaxed text-(color:--cl-text-subtle)">{check.note}</p>}
+              {check.annotationId && !linked && <p className="pl-1.5 text-[11px] text-(color:--cl-text-muted)">{t('verify.annotationMissing')}</p>}
+              {annotationError === check.id && <p role="alert" className="pl-1.5 text-[11px] text-(color:--cl-danger-text)">{t('verify.annotationFailed')}</p>}
             </article>;
           })}
         </section>}
-        {import.meta.env.PROD && <p className="text-xs text-(color:--cl-text-subtle)">{t('verify.static')}</p>}
+        {import.meta.env.PROD && <p className="pt-1 text-[11px] text-(color:--cl-text-muted)">{t('verify.static')}</p>}
       </>}
     </div>
   </div>;

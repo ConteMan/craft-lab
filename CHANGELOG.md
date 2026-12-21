@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-21
+
+### Changed
+- **Verify UI declutter & term consistency / 验收界面减噪与术语统一**：Collapse Design/Actual source bindings by default, replace repeated row buttons with a single status popover plus hover-revealed icon actions, unify Design/Actual terminology, and widen side-by-side spacing. 默认折叠设计/实机源配置并去线框堆叠，核验清单改为单一状态下拉 + Hover 图标操作，全链路统一「设计 / 实机」术语并优化并排间距。
+
 ## [0.26.0] - 2026-12-21
 
 ### Added

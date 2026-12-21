@@ -54,7 +54,7 @@ export function VerifyStage({ manifest, entry, board, shot, Specimen, specimenPr
   const view = manifest.views.find(({ id }) => id === entry.viewId);
   const width = board?.width ?? manifest.defaultWidth ?? 1100;
   const height = board?.height ?? 820;
-  const scale = Math.max(0, Math.min(1, (split ? (area.width - 12) / 2 : area.width) / width, area.height / height));
+  const scale = Math.max(0, Math.min(1, (split ? (area.width - 24) / 2 : area.width) / width, area.height / height));
   const liveUrl = view && resolveViewLiveUrl(manifest, view.id);
   const actualUrl = entry.actual?.kind === 'url' ? entry.actual.url : undefined;
 
@@ -81,31 +81,35 @@ export function VerifyStage({ manifest, entry, board, shot, Specimen, specimenPr
   const frameStyle = { width: width * scale, height: height * scale };
   const layerStyle = { width, height, transform: `scale(${scale})`, transformOrigin: 'top left' };
 
-  return <main data-verify-stage aria-label={t('verify.modes')} className="absolute inset-0 flex min-w-0 flex-col gap-3 overflow-hidden bg-(--cl-bg) p-3">
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className="research-control" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" />{t('verify.back')}</button>
-      <div role="group" aria-label={t('verify.modes')} className="inline-flex gap-0.5 rounded-(--cl-radius-control) bg-(--cl-hover) p-0.5">
+  return <main data-verify-stage aria-label={t('verify.modes')} className="absolute inset-0 flex min-w-0 flex-col gap-3 overflow-hidden bg-(--cl-canvas) p-4">
+    <div className="flex flex-wrap items-center gap-3">
+      <CanvasTooltip label={t('verify.back')}>
+        <button type="button" aria-label={t('verify.back')} className="grid size-7 place-items-center rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-surface-solid) text-(color:--cl-text-subtle) transition-colors hover:bg-(--cl-hover) hover:text-(color:--cl-text)" onClick={onBack}>
+          <ArrowLeft size={14} aria-hidden="true" />
+        </button>
+      </CanvasTooltip>
+      <div role="group" aria-label={t('verify.modes')} className="inline-flex gap-1 rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-surface-solid) p-0.5">
         {verifyModes.map((option) => <button key={option} type="button" aria-pressed={mode === option}
-          className="rounded px-2 py-1 text-xs whitespace-nowrap hover:bg-(--cl-pressed) aria-pressed:bg-(--cl-surface-solid) aria-pressed:shadow-(--cl-shadow-small)"
+          className="rounded px-2.5 py-1 text-xs whitespace-nowrap text-(color:--cl-text-subtle) transition-colors hover:text-(color:--cl-text) aria-pressed:bg-(--cl-hover) aria-pressed:font-medium aria-pressed:text-(color:--cl-text)"
           onClick={() => onModeChange(option)}>{t(`verify.${option}`)}</button>)}
       </div>
       {mode === 'overlay' && <label className="flex items-center gap-2 text-xs text-(color:--cl-text-subtle)">
         {t('verify.opacity')}
-        <input type="range" min={0} max={100} value={opacity} onChange={(event) => setOpacity(event.currentTarget.valueAsNumber)} className="w-20 accent-(--cl-text)" />
+        <input type="range" min={0} max={100} value={opacity} onChange={(event) => setOpacity(event.currentTarget.valueAsNumber)} className="w-24 accent-(--cl-text)" />
         <span aria-hidden="true" className="w-9 text-right font-mono tabular-nums">{opacity}%</span>
       </label>}
     </div>
-    <div className={`grid items-center gap-3 border-b border-(--cl-border) pb-1.5 text-xs ${split ? 'grid-cols-2' : 'grid-cols-[auto_minmax(0,1fr)]'}`}>
+    <div className={`grid items-center gap-6 border-b border-(--cl-border) pb-2 text-xs ${split ? 'grid-cols-2' : 'grid-cols-[auto_minmax(0,1fr)]'}`}>
       <span className="min-w-0 truncate font-medium">{t('verify.design')}<span className="ml-2 font-normal text-(color:--cl-text-subtle)">{board?.title ?? view?.label}</span></span>
-      <div className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 truncate font-medium">{t('verify.actual')}<span className="ml-2 font-normal text-(color:--cl-text-subtle)">{entry.actual?.label ?? (entry.actual?.kind === 'shot' ? entry.actual.file : actualUrl)}</span></span>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="min-w-0 truncate font-medium">{t('verify.actual')}<span className="ml-2 font-normal text-(color:--cl-text-subtle)">{entry.actual?.kind === 'shot' ? entry.actual.file : actualUrl ?? t('verify.noSource')}</span></span>
         {actualUrl && <div className="ml-auto flex shrink-0 items-center gap-0.5">
           <CanvasTooltip label={t('verify.refresh')}><button type="button" className="research-control research-icon" aria-label={t('verify.refresh')} onClick={() => setRefresh((value) => value + 1)}><RotateCw size={14} aria-hidden="true" /></button></CanvasTooltip>
           <CanvasTooltip label={t('verify.openExternal')}><a className="research-control research-icon" aria-label={t('verify.openExternal')} href={actualUrl} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={14} aria-hidden="true" /></a></CanvasTooltip>
         </div>}
       </div>
     </div>
-    <div ref={areaRef} className={`grid min-h-0 flex-1 content-center justify-items-center gap-3 ${split ? 'grid-cols-2' : ''}`}>
+    <div ref={areaRef} className={`grid min-h-0 flex-1 content-center justify-items-center gap-6 ${split ? 'grid-cols-2' : ''}`}>
       <div style={frameStyle} className="relative overflow-hidden bg-(--cl-surface-solid) ring-1 ring-(--cl-border-strong)">
         <div style={layerStyle} className="absolute inset-0">{design}</div>
         {!split && <div style={mode === 'overlay' ? { opacity: opacity / 100 } : { clipPath: `inset(0 0 0 ${divider}%)` }}
