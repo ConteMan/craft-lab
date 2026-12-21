@@ -12,7 +12,7 @@ const entryPath = process.argv[1];
 const { version } = JSON.parse(readFileSync(path.join(pkgRoot, 'package.json'), 'utf8'));
 const cwd = process.cwd();
 const updateOptions = { currentVersion: version, pkgRoot, entryPath };
-const studyCommands = ['init-demo', 'new', 'context', 'patterns', 'inbox', 'resolve', 'audit'];
+const studyCommands = ['init-demo', 'new', 'context', 'patterns', 'inbox', 'resolve', 'audit', 'verify'];
 
 function help() {
   console.log(`Craft Lab v${version}
@@ -27,6 +27,7 @@ Usage: craft-lab [command] [options]
   inbox [--json]                         List pending annotations
   resolve <slug> <id> <resolution>       Resolve an annotation
   audit [--json] [--prune-unused]        Audit study assets
+  verify <slug> [--json | --markdown]   Export design and implementation verification
   upgrade [--check]                     Check for or install an update
   -v, --version                          Display version
   -h, --help                             Display help

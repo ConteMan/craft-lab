@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-21
+
+### Added
+- **Verify / 对照验收** — Compare a live design artboard with a screenshot or an embedded page in side-by-side, overlay or slider mode. Record findings in the adjustable canvas pane and send differences or follow-ups to canvas annotations. 在可调宽画布分屏对照设计画板与实机截图或页面，支持并排、叠加和滑杆，差异与待跟进项可转为画布批注。
+- **Verification reports / 验收摘要** — Store checks in `verify.json` and export Markdown or JSON through the workbench or `craft-lab verify`. Explore both localized examples in the static demo. 以 `verify.json` 保存验收记录，支持工作台和 CLI 导出 Markdown 或 JSON，静态试玩内置中英文示例。
+
 ## [0.25.0] - 2026-12-21
 
 ### Added

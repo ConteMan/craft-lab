@@ -1,6 +1,6 @@
 {
   "name": "craft-lab",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "A local-first design context and research workbench for people and AI agents.",
   "license": "MIT",
   "homepage": "https://craftlab.conteman.com",
@@ -54,6 +54,7 @@
     "lab:patterns": "node scripts/study-patterns.mjs",
     "lab:resolve": "node scripts/study-resolve.mjs",
     "lab:audit": "node scripts/study-audit.mjs",
+    "lab:verify": "node scripts/study-verify.mjs",
     "pkg:manifests": "node scripts/gen-packaging.mjs",
     "selftest": "node scripts/selftest.mjs"
   },

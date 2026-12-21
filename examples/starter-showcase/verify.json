@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "analytics-wireframe",
+      "title": "Weekly focus review",
+      "viewId": "analytics",
+      "artboardId": "analytics-desktop",
+      "actual": { "kind": "shot", "file": "pulse-reference.svg", "label": "Reference wireframe" },
+      "defaultMode": "side-by-side",
+      "summary": "Compare the live Analytics artboard with the bundled 736 × 426 wireframe. The wireframe represents the captured side in this demo.",
+      "checks": [
+        { "id": "weekly-total", "title": "Weekly total and selected day", "status": "aligned", "note": "Both start at 230 min for the week and highlight Thursday at 65 min." },
+        { "id": "empty-day", "title": "Zero-minute bar", "status": "diff", "note": "The wireframe uses a 4 px stub for Sunday. The live chart uses a 4% minimum relative to its plot height, so the stub changes with the plot height." },
+        { "id": "keyboard-selection", "title": "Keyboard selection in the running app", "status": "followup", "note": "The static wireframe cannot show focus or activation. Check focus visibility and the selected-day readout on a live capture." }
+      ]
+    }
+  ]
+}

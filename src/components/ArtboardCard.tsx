@@ -55,7 +55,7 @@ interface ArtboardCardProps {
   onRemove: () => void;
 }
 
-function getProxiedUrl(url: string, slug: string) {
+export function getProxiedUrl(url: string, slug: string) {
   if (url.startsWith('/_local/') || url.startsWith('/_live/')) return url;
   try {
     const parsed = new URL(url);

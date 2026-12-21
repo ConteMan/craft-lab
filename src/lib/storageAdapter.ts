@@ -1,4 +1,5 @@
-import type { AnnotationItem, CalloutItem, StudyManifest } from '../types';
+import type { AnnotationItem, CalloutItem, StudyManifest, VerifyDocument } from '../types';
+import { createEmptyVerifyDocument, parseVerifyDocument } from './verify';
 import type { CanvasDocument } from './canvasLayout';
 import { importCanvasImage, type ShotFile } from './canvasImageFiles';
 
@@ -12,6 +13,8 @@ type CalloutResponse = { callout: CalloutItem; callouts: CalloutItem[] };
 export interface StudyStorageAdapter {
   loadCanvas(slug: string, initialCanvas?: unknown): Promise<unknown>;
   saveCanvas(slug: string, doc: CanvasDocument): Promise<boolean>;
+  loadVerify(slug: string, initial?: VerifyDocument): Promise<VerifyDocument>;
+  saveVerify(slug: string, doc: VerifyDocument): Promise<boolean>;
   loadAnnotations(slug: string, initial?: AnnotationItem[]): Promise<AnnotationItem[]>;
   createAnnotation(slug: string, payload: AnnotationPayload): Promise<AnnotationResponse | null>;
   updateAnnotation(slug: string, id: string, patch: Partial<AnnotationItem> & { expectedUpdatedAt?: string }): Promise<AnnotationResponse | null>;
@@ -22,7 +25,7 @@ export interface StudyStorageAdapter {
   deleteCallout(slug: string, id: string): Promise<CalloutItem[] | null>;
   replaceCallouts(slug: string, callouts: CalloutItem[]): Promise<CalloutItem[] | null>;
   loadShots(slug: string, initial?: ShotFile[]): Promise<ShotFile[]>;
-  uploadShot(slug: string, payload: File): Promise<{ shot: ShotFile; shots?: ShotFile[]; width: number; height: number } | null>;
+  uploadShot(slug: string, payload: File, options?: { verify: boolean }): Promise<{ shot: ShotFile; shots?: ShotFile[]; width: number; height: number } | null>;
   patchManifest(slug: string, patch: Partial<StudyManifest>): Promise<StudyManifest | null>;
 }
 
@@ -74,6 +77,8 @@ export function clearLocalCanvasDraft(slug: string, doc: unknown) {
 }
 
 const localCallouts = new Map<string, CalloutItem[]>();
+const sessionVerify = new Map<string, VerifyDocument>();
+const sessionVerifyShots = new Map<string, ShotFile[]>();
 const localCalloutKey = (slug: string) => `craft-lab:callouts:v1:${slug}`;
 
 function storeLocalCallouts(slug: string, items: CalloutItem[]) {
@@ -105,6 +110,17 @@ export const defaultStudyStorage: StudyStorageAdapter = {
   async saveCanvas(slug, doc) {
     const response = await request<{ canvas: unknown }>(studyPath(slug, 'canvas'), 'PUT', doc);
     return Boolean(response?.canvas);
+  },
+  async loadVerify(slug, initial = createEmptyVerifyDocument()) {
+    if (import.meta.env.PROD) return sessionVerify.get(slug) ?? initial;
+    return parseVerifyDocument(await request(studyPath(slug, 'verify')));
+  },
+  async saveVerify(slug, doc) {
+    if (import.meta.env.PROD) {
+      sessionVerify.set(slug, doc);
+      return true;
+    }
+    return Boolean(await request(studyPath(slug, 'verify'), 'PUT', doc));
   },
   async loadAnnotations(slug, initial = []) {
     const result = await request<{ annotations: AnnotationItem[] }>(studyPath(slug, 'annotations'));
@@ -165,12 +181,19 @@ export const defaultStudyStorage: StudyStorageAdapter = {
     return result?.callouts ?? null;
   },
   async loadShots(slug, initial = []) {
+    if (import.meta.env.PROD) return [...initial, ...(sessionVerifyShots.get(slug) ?? [])];
     const result = await request<{ shots: ShotFile[] }>(studyPath(slug, 'shots'));
     return Array.isArray(result?.shots) ? result.shots : initial;
   },
-  async uploadShot(slug, payload) {
+  async uploadShot(slug, payload, options) {
     try {
-      return await importCanvasImage(slug, payload);
+      const uploaded = await importCanvasImage(slug, payload, options?.verify ? (import.meta.env.PROD ? 'verify-demo' : 'verify-disk') : undefined);
+      if (options?.verify && import.meta.env.PROD) {
+        const shot = { ...uploaded.shot, filename: `${crypto.randomUUID().slice(0, 8)}-${uploaded.shot.filename}` };
+        sessionVerifyShots.set(slug, [...(sessionVerifyShots.get(slug) ?? []), shot]);
+        return { ...uploaded, shot };
+      }
+      return uploaded;
     } catch {
       return null;
     }

@@ -11,6 +11,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { version } from './package.json';
 import type { CalloutItem, StudyManifest, StudyViewDef } from './src/types';
 import { sanitizeAnnotationAnchor } from './src/lib/annotations';
+import { createEmptyVerifyDocument, parseVerifyDocument } from './src/lib/verify-document.mjs';
 import { importStarter, starterSlug } from './scripts/lib/import-starter.mjs';
 import { checkForUpdate } from './scripts/lib/update-check.mjs';
 import { AnnotationStoreError, mutateAnnotations, readAnnotations, updateAnnotation } from './scripts/lib/annotation-store.mjs';
@@ -67,6 +68,15 @@ async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
     await fs.rename(tmpPath, filePath);
   } finally {
     await fs.rm(tmpPath, { force: true });
+  }
+}
+
+async function readVerify(filePath: string) {
+  try {
+    return parseVerifyDocument(JSON.parse(await fs.readFile(filePath, 'utf8')));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return createEmptyVerifyDocument();
+    throw error;
   }
 }
 
@@ -561,9 +571,9 @@ function craftLabApiPlugin(): Plugin {
             res.end('Bad request');
             return;
           }
-          const directory = path.join(STUDIES_DIR, slug, 'shots');
-          const filePath = path.join(directory, filename);
           try {
+            const directory = path.join(await resolveStudyDirectory(slug), 'shots');
+            const filePath = path.join(directory, filename);
             if (!(await statIfPresent(path.dirname(directory)))?.isDirectory() ||
                 !(await statIfPresent(directory))?.isDirectory() || !(await statIfPresent(filePath))?.isFile()) {
               res.statusCode = 404;
@@ -586,7 +596,7 @@ function craftLabApiPlugin(): Plugin {
         if (shotsListMatch && (req.method === 'GET' || req.method === 'POST')) {
           const slug = shotsListMatch[1];
           try {
-            const directory = studyDirectory(slug);
+            const directory = await resolveStudyDirectory(slug);
             const shotsDir = path.join(directory, 'shots');
             if (req.method === 'GET') {
               const exists = (await statIfPresent(directory))?.isDirectory() && (await statIfPresent(shotsDir))?.isDirectory();
@@ -616,6 +626,45 @@ function craftLabApiPlugin(): Plugin {
             return sendJson(res, 500, { error: 'Shot request failed', code: 'requestFailed' });
           }
           return;
+        }
+
+        const verifyMatch = pathname.match(/^\/api\/studies\/([^/]+)\/verify$/);
+        if (verifyMatch) {
+          try {
+            const directory = await resolveStudyDirectory(verifyMatch[1]);
+            const manifestFile = path.join(directory, 'manifest.json');
+            if (!(await statIfPresent(manifestFile))?.isFile()) {
+              throw new StudyRequestError(404, 'studyMissing', 'Study not found');
+            }
+            const filePath = path.join(directory, 'verify.json');
+            if (req.method === 'GET') return sendJson(res, 200, await readVerify(filePath));
+            if (req.method !== 'PUT') return sendJson(res, 405, { error: 'Method not allowed' });
+            const body = await readStudyRequest(req);
+            let doc;
+            try {
+              doc = parseVerifyDocument(body);
+            } catch (error) {
+              throw new StudyRequestError(400, 'invalidVerify', (error as Error).message);
+            }
+            const previous = studyMutations.get(directory) ?? Promise.resolve();
+            const mutation = previous.catch(() => {}).then(async () => {
+              if (!(await statIfPresent(manifestFile))?.isFile()) {
+                throw new StudyRequestError(404, 'studyMissing', 'Study not found');
+              }
+              await writeJsonAtomic(filePath, doc);
+            });
+            studyMutations.set(directory, mutation);
+            try {
+              await mutation;
+              return sendJson(res, 200, doc);
+            } finally {
+              if (studyMutations.get(directory) === mutation) studyMutations.delete(directory);
+            }
+          } catch (error) {
+            if (error instanceof StudyRequestError) return sendJson(res, error.status, { error: error.message, code: error.code });
+            server.config.logger.error(`Verify request failed: ${error instanceof Error ? error.message : error}`);
+            return sendJson(res, 500, { error: 'Verify request failed', code: 'requestFailed' });
+          }
         }
 
         const canvasMatch = pathname.match(/^\/api\/studies\/([^/]+)\/canvas$/);
@@ -793,7 +842,7 @@ function craftLabApiPlugin(): Plugin {
           const [, slug, id] = annMatch;
           if (!isSafeSlug(slug)) return sendJson(res, 400, { error: 'Invalid slug' });
           try {
-            const directory = studyDirectory(slug);
+            const directory = await resolveStudyDirectory(slug);
             if (!(await statIfPresent(directory))?.isDirectory() || !(await statIfPresent(path.join(directory, 'manifest.json')))?.isFile()) {
               return sendJson(res, 404, { error: 'Study not found' });
             }
@@ -931,6 +980,7 @@ function craftLabStudiesPlugin(): Plugin {
         const canvas = await readJsonFile(canvasPath, null);
         if (canvas !== null && build) imports.push(`import ${canvasVar} from ${JSON.stringify(normalizePath(canvasPath))};`);
         const canvasSource = canvas === null ? 'undefined' : build ? canvasVar : JSON.stringify(canvas);
+        const verify = build ? await readVerify(path.join(dir, 'verify.json')) : undefined;
 
         const shotsDir = path.join(dir, 'shots');
         const shots = build ? await listShots(slug, shotsDir) : [];
@@ -949,6 +999,7 @@ function craftLabStudiesPlugin(): Plugin {
     callouts: ${calloutsSource},
     initialAnnotations: ${annotationsSource},
     initialCanvas: ${canvasSource},
+    initialVerify: ${verify ? JSON.stringify(verify) : 'undefined'},
     initialShots: ${JSON.stringify(shots)},
     designSystem: ${hasTokens ? tVar : 'undefined'},
     loadSpecimen: ${
@@ -968,7 +1019,7 @@ function craftLabStudiesPlugin(): Plugin {
       const isResearchFile = (slug: string, entry: string) => slug === '_patterns' || ['teardown.md', 'pattern-memberships.json', 'evidence'].includes(entry);
       const reloadStudies = (filePath: string) => {
         const [slug, entry] = path.relative(STUDIES_DIR, filePath).split(path.sep);
-        if ((!isSafeSlug(slug) && slug !== '_patterns') || ['shots', 'canvas.json', 'annotations.json'].includes(entry) || filePath.endsWith('.tmp')) return;
+        if ((!isSafeSlug(slug) && slug !== '_patterns') || ['shots', 'canvas.json', 'annotations.json', 'verify.json'].includes(entry) || filePath.endsWith('.tmp')) return;
         if (invalidateStudies(server, filePath) && entry !== 'callouts.json') {
           server.ws.send({ type: 'full-reload' });
         }

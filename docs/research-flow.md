@@ -40,6 +40,7 @@ Edit the Markdown in an external editor. Use `## Heading {#stable-id}` for a sta
 | `inbox` | `craft-lab inbox --json` |
 | `resolve` | `craft-lab resolve starter-showcase review-id "Result"` |
 | `audit` | `craft-lab audit --json` |
+| `verify` | `craft-lab verify starter-showcase --markdown` |
 
 Add `--dir ./examples` to explore the complete bilingual collection in a checkout. `scripts/build-site.mjs` stages the four public bundles and one pattern, validates their sources, and checks the emitted study assets.
 
@@ -62,3 +63,9 @@ Canvas or reader → localhost annotation API → `scripts/lib/annotation-store.
 Stale section, quote and evidence links retain the review item and its contents. Resolving stores the result and timestamps under the original ID.
 
 章节、引文或证据失效时保留原批注与回查入口。处理结果及时间戳写回原记录 ID。
+
+## Verify / 验收
+
+`SpecDocDrawer` Verify tab → `VerifyPanel` and `VerifyStage` → `useVerifyDocument` → storage adapter → `GET/PUT /api/studies/:slug/verify` → `verify.json`. The CLI and workbench use the same parser, statistics and report format. The static demo bundles both Starter documents and keeps edits in the current workbench session.
+
+验收分屏选择对照项及绑定画板，左侧可切换并排、叠加或滑杆。实机来源使用 `shots/` 文件名或 HTTP(S) 页面 URL。差异与待跟进项可写入 `annotations.json`，返回的批注 ID 写入核验点以便定位。静态试玩内置两份 Starter 验收记录，修改在当前工作台会话生效。

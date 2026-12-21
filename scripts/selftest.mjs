@@ -6,6 +6,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { buildResearchIndex } from './lib/research.mjs';
 import { CRAFT_LAB_ROOT as root } from './lib/studies-dir.mjs';
+import { createEmptyVerifyDocument, parseVerifyDocument } from '../src/lib/verify-document.mjs';
 
 const read = (file) => readFile(path.join(root, file), 'utf8');
 const [map, routeCode, cliCode, types] = await Promise.all([
@@ -88,6 +89,32 @@ try {
   assert.equal(json(examples, 'audit').diagnostics.length, 0);
   const sandbox = path.join(temp, 'examples');
   await cp(examples, sandbox, { recursive: true });
+  for (const [slug, heading] of [['starter-showcase', 'Differences and follow-up'], ['starter-showcase-zh', '差异与待跟进']]) {
+    const doc = parseVerifyDocument(JSON.parse(await read(`examples/${slug}/verify.json`)));
+    const manifest = JSON.parse(await read(`examples/${slug}/manifest.json`));
+    const canvas = JSON.parse(await read(`examples/${slug}/canvas.json`));
+    const [entry] = doc.entries;
+    assert.ok(manifest.views.some(({ id }) => id === entry.viewId));
+    assert.ok(canvas.pages.some(({ artboards }) => artboards.some(({ id, viewId }) => id === entry.artboardId && viewId === entry.viewId)));
+    await read(`examples/${slug}/shots/${entry.actual.file}`);
+    const report = json(examples, 'verify', slug);
+    assert.deepEqual(report.entries, doc.entries);
+    assert.deepEqual(report.stats, { entryCount: 1, total: 3, aligned: 1, diff: 1, followup: 1 });
+    assert.deepEqual(report.outstanding.map(({ status }) => status), ['diff', 'followup']);
+    assert.ok(run(examples, 'verify', slug, '--markdown').includes(`## ${heading}`));
+    for (const actual of [{ kind: 'shot', file: '../outside.svg' }, { kind: 'url', url: 'javascript:alert(1)' }, { kind: 'url', url: 'https://user:secret@example.com' }]) {
+      assert.throws(() => parseVerifyDocument({ ...doc, entries: [{ ...entry, actual }] }), /Invalid verify.json/);
+    }
+    const canvasPath = path.join(sandbox, slug, 'canvas.json');
+    const verifyPath = path.join(sandbox, slug, 'verify.json');
+    const verifyOnlyShot = 'verify-only.svg';
+    await writeFile(path.join(sandbox, slug, 'shots', verifyOnlyShot), await read(`examples/${slug}/shots/${entry.actual.file}`));
+    await writeFile(verifyPath, JSON.stringify({ ...doc, entries: [{ ...entry, actual: { kind: 'shot', file: verifyOnlyShot } }] }));
+    assert.ok(!(await readFile(canvasPath, 'utf8')).includes(verifyOnlyShot));
+    assert.ok(!json(sandbox, 'audit').studies.find((study) => study.slug === slug).unusedShots.some((shot) => shot.path.endsWith(verifyOnlyShot)));
+    await writeFile(verifyPath, JSON.stringify({ ...doc, entries: [entry, entry] }));
+    assert.notEqual(spawnSync(process.execPath, cli(sandbox, 'verify', slug, '--json')).status, 0);
+  }
   const pulsePath = path.join(sandbox, 'starter-showcase', 'annotations.json');
   const pulseNotes = JSON.parse(await readFile(pulsePath, 'utf8'));
   const evidenceNote = pulseNotes.find((item) => item.anchor?.kind === 'evidence');
@@ -103,10 +130,16 @@ try {
   assert.equal(records.find((item) => item.id === docNote.id).resolution, 'Verified by selftest');
   const empty = path.join(temp, 'new');
   run(empty, 'new', 'selftest');
+  const emptyReport = spawnSync(process.execPath, cli(empty, 'verify', 'selftest', '--json'), { encoding: 'utf8' });
+  assert.equal(emptyReport.status, 0);
+  assert.match(emptyReport.stderr, /no verify\.json yet/);
+  const { schemaVersion, entries, stats } = JSON.parse(emptyReport.stdout);
+  assert.deepEqual({ schemaVersion, entries }, createEmptyVerifyDocument());
+  assert.deepEqual(stats, { entryCount: 0, total: 0, aligned: 0, diff: 0, followup: 0 });
   run(empty, 'init-demo');
   assert.equal(json(empty, 'audit').diagnostics.length, 0);
   assert.deepEqual(json(empty, 'patterns').patterns, []);
-  console.log('Research flow map, native comparison canvas, public evidence and CLI review passed.');
+  console.log('Research flow map, native comparison canvas, public evidence, CLI review and Verify passed.');
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

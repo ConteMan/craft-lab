@@ -9,7 +9,7 @@ const asJson = process.argv.includes('--json');
 const pruneUnused = process.argv.includes('--prune-unused');
 const largeFileThreshold = 500 * 1024;
 const shotExtension = /\.(png|jpe?g|webp|gif|svg)$/i;
-const referenceFiles = new Set(['canvas.json', 'manifest.json', 'annotations.json', 'callouts.json']);
+const referenceFiles = new Set(['canvas.json', 'manifest.json', 'annotations.json', 'callouts.json', 'verify.json']);
 
 async function walkStudy(directory, relativeDir = '') {
   const files = [];

@@ -8,6 +8,37 @@ export type StageMode = 'interact' | 'spec' | 'annotate' | 'bench';
 
 export type AnnotationTag = 'tweak' | 'adopt' | 'question' | 'pattern';
 
+export type VerifyStatus = 'aligned' | 'diff' | 'followup';
+export type VerifyCompareMode = 'side-by-side' | 'overlay' | 'slider';
+export type VerifySource = { kind: 'shot'; file: string; label?: string } | { kind: 'url'; url: string; label?: string };
+
+export interface VerifyCheckItem {
+  id: string;
+  title: string;
+  status: VerifyStatus;
+  note?: string;
+  annotationId?: string;
+  updatedAt?: string;
+}
+
+export interface VerifyEntry {
+  id: string;
+  title: string;
+  viewId: string;
+  artboardId?: string;
+  actual?: VerifySource;
+  defaultMode?: VerifyCompareMode;
+  checks: VerifyCheckItem[];
+  summary?: string;
+  updatedAt?: string;
+}
+
+export interface VerifyDocument {
+  schemaVersion: 1;
+  updatedAt?: string;
+  entries: VerifyEntry[];
+}
+
 export interface IterationEntry {
   version: string;
   date: string;
@@ -174,6 +205,7 @@ export interface LoadedStudy {
   manifest: StudyManifest;
   callouts: CalloutItem[];
   initialAnnotations: AnnotationItem[];
+  initialVerify?: VerifyDocument;
   initialCanvas?: unknown;
   initialShots?: { filename: string; url: string }[];
   designSystem?: StudyDesignSystem;

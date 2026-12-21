@@ -62,7 +62,7 @@ function readImageData(blob: Blob) {
   });
 }
 
-export async function importCanvasImage(slug: string, file: File) {
+export async function importCanvasImage(slug: string, file: File, destination?: 'verify-demo' | 'verify-disk') {
   const type = fileType(file);
   if (!type || !file.size || file.size > maxImageBytes) throw new Error('Invalid image file');
   let dataUrl = await readImageData(file.slice(0, file.size, type));
@@ -72,7 +72,7 @@ export async function importCanvasImage(slug: string, file: File) {
   let { naturalWidth: width, naturalHeight: height } = image;
   let filename = file.name || `reference.${type.split('/')[1].replace('+xml', '')}`;
   const longestEdge = Math.max(width, height);
-  if (/^image\/(png|jpe?g|webp)$/i.test(type) && (file.size > COMPRESS_THRESHOLD_BYTES || longestEdge > MAX_IMAGE_EDGE)) {
+  if (/^image\/(png|jpe?g|webp)$/i.test(type) && (destination || file.size > COMPRESS_THRESHOLD_BYTES || longestEdge > MAX_IMAGE_EDGE)) {
     const scale = Math.min(1, MAX_IMAGE_EDGE / longestEdge);
     const targetWidth = Math.max(1, Math.round(width * scale));
     const targetHeight = Math.max(1, Math.round(height * scale));
@@ -84,7 +84,7 @@ export async function importCanvasImage(slug: string, file: File) {
       if (context) {
         context.drawImage(image, 0, 0, targetWidth, targetHeight);
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', WEBP_QUALITY));
-        if (blob?.type === 'image/webp' && (blob.size < file.size || scale < 1)) {
+        if (blob?.type === 'image/webp' && (destination || blob.size < file.size || scale < 1)) {
           dataUrl = await readImageData(blob);
           filename = `${filename.replace(/\.[^.]+$/, '')}.webp`;
           width = targetWidth;
@@ -93,7 +93,7 @@ export async function importCanvasImage(slug: string, file: File) {
       }
     } catch {}
   }
-  const response = await fetch(`/api/studies/${slug}/shots`, {
+  const response = destination === 'verify-demo' ? null : await fetch(`/api/studies/${slug}/shots`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename, dataUrl }),
   }).catch(() => null);
   if (response && !response.ok && ![404, 405, 501].includes(response.status)) throw new Error('Image upload failed');
@@ -105,6 +105,7 @@ export async function importCanvasImage(slug: string, file: File) {
     }
     if (result.code === 'studyMissing') throw new Error('Study directory not found');
   }
+  if (destination === 'verify-disk') throw new Error('Screenshot could not be saved');
   const url = `${storedImagePrefix}${crypto.randomUUID()}`;
   await imageStorage('readwrite', (store) => store.put(dataUrl, url));
   return { shot: { filename, url }, width, height };

@@ -72,7 +72,11 @@ import { CanvasPageSwitcher } from './CanvasPageSwitcher';
 import { CanvasPopover, canvasPillClass, menuItemClass } from './CanvasPopover';
 import { CanvasRulers, RULER_SIZE } from './CanvasRulers';
 import { CanvasTooltip } from './CanvasTooltip';
-import { SpecDocDrawer } from './SpecDocDrawer';
+import { SpecDocDrawer, type SpecDocTab } from './SpecDocDrawer';
+import { VerifyPanel } from './VerifyPanel';
+import { VerifyStage } from './VerifyStage';
+import { useVerifyDocument } from '../lib/useVerifyDocument';
+import type { VerifyCheckItem, VerifyEntry } from '../types';
 import { ResearchSplitPanel } from './ResearchSplitPanel';
 import { TeardownReader } from './TeardownReader';
 import { PatternInsights, type PatternFocus } from './PatternInsights';
@@ -221,6 +225,13 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
   const [draftAnchor, setDraftAnchor] = useState<CanvasAnchor | null>(null);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [docDrawerOpen, setDocDrawerOpen] = useState(Boolean(readerParams || patternCanvas));
+  const [docTab, setDocTab] = useState<SpecDocTab>(readerParams ? 'teardown' : 'callouts');
+  const verifyModel = useVerifyDocument(patternCanvas ? undefined : manifest.slug, study.initialVerify);
+  const [verifyEntryId, setVerifyEntryId] = useState<string>();
+  const verifyEntry = verifyModel.doc.entries.find(({ id }) => id === verifyEntryId) ?? verifyModel.doc.entries[0];
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const comparing = Boolean(verifyOpen && docDrawerOpen && docTab === 'verify' && verifyEntry);
+  const verifyAnnotations = useRef(new Set<string>());
   const [evidenceId, setEvidenceId] = useState<string>();
   const [evidenceAnnotations, setEvidenceAnnotations] = useState<AnnotationItem[]>([]);
   const initialTarget = useRef(canvasTarget);
@@ -230,9 +241,12 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
   const [movingToTarget, setMovingToTarget] = useState(false);
   const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const readerKey = readerParams?.toString();
-  useEffect(() => { if (readerParams) { setDocDrawerOpen(true); setDrawerOpen(false); } }, [readerKey, Boolean(readerParams)]);
+  useEffect(() => {
+    if (readerParams) { setDocDrawerOpen(true); setDrawerOpen(false); setDocTab('teardown'); setVerifyOpen(false); }
+  }, [readerKey, Boolean(readerParams)]);
   const closeDocs = () => {
     setDocDrawerOpen(false);
+    setVerifyOpen(false);
     setSelectedAnnId(null);
     replaceRouteHash(canvasHref(manifest.slug, { page: layoutRef.current.activePageId }));
   };
@@ -280,6 +294,20 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
   const [activeArtboardId, setActiveArtboardId] = useState<string | null>(artboards[0]?.id ?? null);
   const activeArtboard = artboards.find((node) => node.id === activeArtboardId) ?? artboards[0] ?? null;
   const view = activeArtboard?.viewId ?? manifest.views[0]?.id ?? '';
+
+  function verifyTarget(entry: VerifyEntry) {
+    for (const targetPage of [page, ...pages.filter(({ id }) => id !== page.id)]) {
+      const board = targetPage.artboards.find((item) => item.viewId === entry.viewId && (!entry.artboardId || item.id === entry.artboardId));
+      if (board) return { page: targetPage, board };
+    }
+  }
+
+  async function uploadVerifyShot(file: File) {
+    const uploaded = await defaultStudyStorage.uploadShot(manifest.slug, file, { verify: true });
+    if (!uploaded) return;
+    setShots((items) => [...new Map([...items, ...(uploaded.shots ?? [uploaded.shot])].map((shot) => [shot.filename, shot])).values()]);
+    return uploaded.shot;
+  }
   const emptyPage = !artboards.length && !notes.length && !groups.length && !images.length;
   const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
   const [measuredNoteHeights, setMeasuredNoteHeights] = useState<Record<string, number>>({});
@@ -674,7 +702,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
 
   function handlePaste(event: ClipboardEvent) {
     const target = event.target as HTMLElement | null;
-    if (patternCanvas || target?.closest?.('[data-research-panel]') || !canvasReady || editingStudy || guideOpen || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
+    if (comparing || patternCanvas || target?.closest?.('[data-research-panel]') || !canvasReady || editingStudy || guideOpen || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
     const clipboard = event.clipboardData;
     if (!clipboard) return;
     const files = Array.from(clipboard.files).filter((file) => file.type.startsWith('image/'));
@@ -1205,6 +1233,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
 
   function handleKeyDown(event: KeyboardEvent) {
     const target = event.target as Element | null;
+    if (comparing) return;
     if (event.key === 'Alt' && nodeDrag.current?.delta) {
       const { delta, move } = nodeDrag.current;
       move(delta.dx, delta.dy, true);
@@ -1640,6 +1669,28 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
     }
   };
 
+  async function annotateVerifyCheck(entry: VerifyEntry, check: VerifyCheckItem) {
+    const key = `${entry.id}:${check.id}`;
+    if (verifyAnnotations.current.has(key)) return;
+    verifyAnnotations.current.add(key);
+    const target = verifyTarget(entry);
+    try {
+      const annotation = await saveAnnotation({
+        anchor: { kind: 'canvas', pageId: target?.page.id ?? page.id,
+          x: target ? target.board.x + target.board.width / 2 : 0,
+          y: target ? target.board.y + target.board.height / 2 : 0 },
+        view: '', selector: '', xPct: 0.5, yPct: 0.5, targetLabel: entry.title,
+        tag: check.status === 'diff' ? 'tweak' : 'question', note: [check.title, check.note].filter(Boolean).join('\n\n'),
+      });
+      if (!annotation) throw new Error('Could not create annotation');
+      verifyModel.update((entries, updatedAt) => entries.map((item) => item.id !== entry.id ? item : {
+        ...item, updatedAt, checks: item.checks.map((point) => point.id !== check.id ? point : { ...point, annotationId: annotation.id, updatedAt }),
+      }));
+    } finally {
+      verifyAnnotations.current.delete(key);
+    }
+  }
+
   const handleCreateAnnotation = async (payload: AnnotationPayload) => {
     const item = await saveAnnotation(payload);
     if (item) setSelectedAnnId(item.id);
@@ -2063,8 +2114,10 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
       </header>
 
       <div className="flex min-h-0 flex-1 research-stage-split">
+      <div className="relative flex min-h-0 min-w-0 flex-1">
       <main
         ref={viewportRef}
+        inert={comparing}
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -2086,7 +2139,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
         onPointerCancel={(event) => { endAnnotationPress(event); endNodeDrag(event); endGuideDrag(event); endPan(event.pointerId); }}
         onLostPointerCapture={(event) => { endAnnotationPress(event); endNodeDrag(event); endGuideDrag(event); endPan(event.pointerId); }}
         className={`studio-canvas relative min-h-0 min-w-0 flex-1 overflow-clip ${isPanning ? 'cursor-grabbing' : handActive ? 'touch-none cursor-grab' : annotatingCanvas ? 'cursor-crosshair' : ''}`}
-        style={{ backgroundPosition: `${camera.x}px ${camera.y}px`,
+        style={{ visibility: comparing ? 'hidden' : undefined, backgroundPosition: `${camera.x}px ${camera.y}px`,
           backgroundSize: `${dotSpacing}px ${dotSpacing}px` }}
       >
         <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(event) => {
@@ -2426,10 +2479,21 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
           <CanvasTooltip label={t('app.close')} side="top"><button type="button" className={topControl} aria-label={t('app.close')} onClick={() => setImageImportFailed(false)}><X aria-hidden="true" className="size-3.5" /></button></CanvasTooltip>
         </div>}
       </main>
+      {comparing && verifyEntry && <VerifyStage key={verifyEntry.id} manifest={manifest} entry={verifyEntry} board={verifyTarget(verifyEntry)?.board}
+        shot={verifyEntry.actual?.kind === 'shot' ? shots.find(({ filename }) => verifyEntry.actual?.kind === 'shot' && filename === verifyEntry.actual.file) : undefined}
+        Specimen={SpecimenComp} specimenProps={{ theme, tokens, windowFocused }} onBack={() => setVerifyOpen(false)}
+        onModeChange={(defaultMode) => verifyModel.update((entries, updatedAt) => entries.map((item) => item.id === verifyEntry.id ? { ...item, defaultMode, updatedAt } : item))} />}
+      </div>
       {docDrawerOpen && <ResearchSplitPanel>
         {patternCanvas ? <PatternInsights canvas={patternCanvas} onFocus={focusPattern} onClose={closeDocs} /> : <SpecDocDrawer
           open={docDrawerOpen} onClose={closeDocs} studyTitle={manifest.title} callouts={callouts} designSystem={study.designSystem}
-          showTeardown={Boolean(readerParams)} routeKey={readerKey} onFocusCallout={handleFocusCalloutFromDoc} onUpdateCallout={handleUpdateCallout}
+          tab={docTab} onTabChange={(next) => { setDocTab(next); if (next !== 'verify') setVerifyOpen(false); }}
+          verifyCount={verifyModel.doc.entries.length}
+          verify={<VerifyPanel manifest={manifest} pages={pages} activeBoard={activeArtboard} shots={shots} annotations={annotations}
+            model={verifyModel} entry={verifyEntry} comparing={comparing} onSelect={setVerifyEntryId}
+            onCompare={() => { setSpacePressed(false); setVerifyOpen((value) => !value); }} onUpload={uploadVerifyShot}
+            onAnnotate={annotateVerifyCheck} onLocate={(annotation) => { closeDocs(); focusAnnotation(annotation); }} />}
+          onFocusCallout={handleFocusCalloutFromDoc} onUpdateCallout={handleUpdateCallout}
           reader={docHref && <TeardownReader study={study} params={readerParams ?? new URLSearchParams()} alternate={readerAlternate} canvasLinks={canvasLinks}
             annotations={annotations} onAnnotationsChange={setAnnotations} onLocateCanvas={(href) => { const target = readRoute(href).canvasTarget; if (target) focusResearchTarget(target); }} />} />}
       </ResearchSplitPanel>}

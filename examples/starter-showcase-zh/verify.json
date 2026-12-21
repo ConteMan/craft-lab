@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "analytics-wireframe",
+      "title": "每周专注复盘",
+      "viewId": "analytics",
+      "artboardId": "analytics-desktop",
+      "actual": { "kind": "shot", "file": "pulse-reference-zh.svg", "label": "参考线框" },
+      "defaultMode": "side-by-side",
+      "summary": "对照每周复盘活画板和内置的 736 × 426 线框。示例用线框作为实机侧参考图。",
+      "checks": [
+        { "id": "weekly-total", "title": "周累计与选中日期", "status": "aligned", "note": "初始状态均显示本周 230 分钟，高亮周四的 65 分钟。" },
+        { "id": "empty-day", "title": "零分钟柱形", "status": "diff", "note": "线框中的周日柱形固定为 4 px。活图表的最小柱形高度为绘图区的 4%，会随图表高度变化。" },
+        { "id": "keyboard-selection", "title": "运行页面的键盘选日", "status": "followup", "note": "静态线框无法验证焦点或按键激活。用运行页面检查焦点样式与选中日期读数。" }
+      ]
+    }
+  ]
+}

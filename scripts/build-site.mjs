@@ -18,8 +18,8 @@ function build(args, env = process.env) {
 const examples = await realpath(path.join(CRAFT_LAB_ROOT, 'examples'));
 const publicPattern = '_patterns/stable-timer-position.json';
 const publicStudies = {
-  'starter-showcase': ['tokens.json', 'shots/pulse-reference.svg'],
-  'starter-showcase-zh': ['tokens.json', 'shots/pulse-reference-zh.svg'],
+  'starter-showcase': ['tokens.json', 'verify.json', 'shots/pulse-reference.svg'],
+  'starter-showcase-zh': ['tokens.json', 'verify.json', 'shots/pulse-reference-zh.svg'],
   'parallel-timers': [],
   'parallel-timers-zh': [],
 };

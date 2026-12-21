@@ -13,6 +13,17 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.26.0', date: '2026-12-21',
+    summary: { en: 'Compare designs with real implementations and record findings on the canvas.', 'zh-CN': '在画布上对照设计与实机并记录验收结论。' },
+    changes: {
+      added: [
+        { en: 'Compare artboards with screenshots or live pages in side-by-side, overlay and slider modes.', 'zh-CN': '用并排、叠加和滑杆对照设计画板与实机截图或活页面。' },
+        { en: 'Track checks in the adjustable Verify pane and send differences and follow-ups to canvas annotations.', 'zh-CN': '在可调宽验收分屏维护核验清单，将差异或待跟进项转入画布批注。' },
+        { en: 'Export Markdown and JSON from the workbench or CLI. Both Starter demos include sample checks.', 'zh-CN': '工作台与 CLI 支持导出 Markdown 和 JSON，中英文 Starter 均内置核验样例。' },
+      ],
+    },
+  },
+  {
     version: '0.25.0', date: '2026-12-21',
     summary: { en: 'Live canvas deep-link sync, one-click link copy, and cold-start targeting.', 'zh-CN': '画布地址栏深链实时同步、一键复制精准链接与冷启动直达定位。' },
     changes: {

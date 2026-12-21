@@ -3,6 +3,7 @@ import {
   BookOpen,
   Check,
   Copy,
+  ClipboardCheck,
   Crosshair,
   Palette,
   Pencil,
@@ -14,13 +15,17 @@ import type { CalloutItem, StudyDesignSystem } from '../types';
 import { CanvasTooltip } from './CanvasTooltip';
 import { reviewCopy } from './review-copy';
 
+export type SpecDocTab = 'teardown' | 'callouts' | 'system' | 'verify';
+
 interface SpecDocDrawerProps {
   open: boolean;
   onClose: () => void;
   studyTitle: string;
   reader?: ReactNode;
-  showTeardown?: boolean;
-  routeKey?: string;
+  tab: SpecDocTab;
+  onTabChange: (tab: SpecDocTab) => void;
+  verify: ReactNode;
+  verifyCount: number;
   callouts: CalloutItem[];
   designSystem?: StudyDesignSystem;
   onFocusCallout: (item: CalloutItem) => void;
@@ -31,19 +36,13 @@ export function SpecDocDrawer({
   open,
   onClose,
   studyTitle,
-  reader, showTeardown, routeKey,
+  reader, tab, onTabChange: setTab, verify, verifyCount,
   callouts,
   designSystem,
   onFocusCallout,
   onUpdateCallout,
 }: SpecDocDrawerProps) {
   const { t, locale } = useI18n();
-  const [tab, setTab] = useState<'teardown' | 'callouts' | 'system'>(reader ? 'teardown' : 'callouts');
-  const [previousRoute, setPreviousRoute] = useState(routeKey);
-  if (previousRoute !== routeKey) {
-    setPreviousRoute(routeKey);
-    if (showTeardown) setTab('teardown');
-  }
   const [query, setQuery] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -113,13 +112,14 @@ export function SpecDocDrawer({
       className="flex min-h-0 flex-1 flex-col bg-(--cl-surface-solid)"
     >
       {/* Header + Tabs */}
-      <div className="flex items-center justify-between border-b border-(--cl-border) px-4 py-3">
+      <div className="flex items-center justify-between gap-1 border-b border-(--cl-border) px-2 py-2 sm:px-3">
         <div
-          className="flex items-center gap-1 rounded-(--cl-radius-control) p-0.5 text-(length:--cl-font-body) font-medium bg-(--cl-hover)"
+          className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-(--cl-radius-control) p-0.5 text-xs font-medium bg-(--cl-hover)"
         >
-          {reader && <button type="button" onClick={() => setTab('teardown')} className={`rounded-md px-2 py-1 ${tab === 'teardown' ? 'bg-(--cl-surface-solid) shadow-(--cl-shadow-small)' : 'text-(color:--cl-text-subtle)'}`}>{reviewCopy[locale].read}</button>}
+          {reader && <button type="button" aria-pressed={tab === 'teardown'} onClick={() => setTab('teardown')} className={`rounded-md px-2 py-1 ${tab === 'teardown' ? 'bg-(--cl-surface-solid) shadow-(--cl-shadow-small)' : 'text-(color:--cl-text-subtle)'}`}>{reviewCopy[locale].read}</button>}
           <button
             type="button"
+            aria-pressed={tab === 'callouts'}
             onClick={() => setTab('callouts')}
             className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
               tab === 'callouts'
@@ -132,6 +132,7 @@ export function SpecDocDrawer({
           </button>
           <button
             type="button"
+            aria-pressed={tab === 'system'}
             onClick={() => setTab('system')}
             className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
               tab === 'system'
@@ -141,6 +142,11 @@ export function SpecDocDrawer({
           >
             <Palette className="h-3.5 w-3.5" />
             <span>{t('doc.systemTab')}</span>
+          </button>
+          <button type="button" aria-pressed={tab === 'verify'} onClick={() => setTab('verify')}
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 ${tab === 'verify' ? 'bg-(--cl-surface-solid) shadow-(--cl-shadow-small)' : 'text-(color:--cl-text-subtle) hover:text-(color:--cl-text)'}`}>
+            <ClipboardCheck className="size-3.5" aria-hidden="true" />
+            {t('verify.tab')}<span className="font-mono tabular-nums">{verifyCount}</span>
           </button>
         </div>
 
@@ -155,6 +161,7 @@ export function SpecDocDrawer({
       </div>
 
       {reader && <div hidden={tab !== 'teardown'} className="research-reader-scroll min-h-0 flex-1 overflow-auto">{reader}</div>}
+      {tab === 'verify' && verify}
       {/* Tab 1: All Callouts Document View */}
       {tab === 'callouts' && (
         <>
