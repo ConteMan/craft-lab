@@ -19,13 +19,17 @@ Edit the Markdown in an external editor. Use `## Heading {#stable-id}` for a sta
 | --- | --- | --- |
 | `gallery` | `#/` | Case and pattern registry / 案例与模式画廊 |
 | `patterns` | `#/patterns` | Gallery kind filter / 画廊模式筛选 |
-| `pattern` | `#/patterns/stable-timer-position` | Shared infinite canvas + insights pane / 同源对比白板与洞察分屏 |
+| `pattern` | `#/patterns/stable-timer-position` | Shared infinite canvas + insights pane / 同源对比画布与洞察分屏 |
 | `canvas` | `#/study/starter-showcase?page=overview&board=today-desktop&callout=stable-countdown` | Session-only positioning / 会话内定位 |
 | `teardown` | `#/study/starter-showcase/doc?section=timer-states&snapshot=timer-paused-desktop` | Live case canvas + resizable reading pane and evidence lightbox / 活画布、可调宽阅读分屏与证据灯箱 |
 
 `src/App.tsx` keeps `SpecimenStage` mounted for a case as canvas and teardown hashes change. `ResearchSplitPanel` hosts `SpecDocDrawer` (teardown, callout index and design system); `TeardownReader` focuses the current canvas from source links and opens `EvidenceLightbox` for original captures and readings.
 
 案例内路由共享同一舞台实例。拆解、标注索引和规范共用非模态阅读分屏，长文出处可原位定位画板，证据灯箱展示原图与实测读数。
+
+`CanvasPageSwitcher` → `SpecimenStage.updateLayout` → `canvas.json`. Drag or use Alt/Option + ↑ or ↓ on a focused page item. Order changes are tracked in undo/redo. `?page=` continues to resolve by page ID.
+
+页面切换器支持拖拽和键盘排序。顺序写入 `canvas.json` 并进入撤销/重做历史，深链仍按页面 ID 定位。
 
 `PatternStage` loads source documents; `buildPatternCanvas` chooses one localized member per product and projects groups, original-image nodes and dimension notes into the same `SpecimenStage`. `PatternInsights` focuses those native nodes. Comparison drafts use a local storage key scoped by pattern, language and source content.
 

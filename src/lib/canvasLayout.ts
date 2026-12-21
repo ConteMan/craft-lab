@@ -98,6 +98,15 @@ export interface StudyCanvasLayout extends CanvasDocument {
   pages: CanvasPage[];
 }
 
+export function reorderCanvasPages(pages: readonly CanvasPage[], fromIndex: number, toIndex: number): CanvasPage[] {
+  if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex === toIndex ||
+      fromIndex < 0 || fromIndex >= pages.length || toIndex < 0 || toIndex >= pages.length) return pages as CanvasPage[];
+  const reordered = [...pages];
+  const [page] = reordered.splice(fromIndex, 1);
+  reordered.splice(toIndex, 0, page);
+  return reordered;
+}
+
 export interface WorldBounds {
   minX: number;
   minY: number;

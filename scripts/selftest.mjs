@@ -25,6 +25,35 @@ assert.deepEqual(names(reviewMap).sort(), anchors.sort(), 'Anchor map drift');
 
 const transpile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
+const layoutUrl = moduleUrl(transpile(await read('src/lib/canvasLayout.ts')));
+const { reorderCanvasPages, toCanvasDocument } = await import(layoutUrl);
+const { applyCanvasSnapshot, captureCanvasSnapshot, createCanvasHistory, pushCanvasHistory, redoCanvasHistory, undoCanvasHistory } =
+  await import(moduleUrl(transpile(await read('src/lib/canvasHistory.ts')).replace("'./canvasLayout'", JSON.stringify(layoutUrl))));
+const pages = Object.freeze(['first', 'active', 'last'].map((id) => ({
+  id, name: id, artboards: [], images: [], notes: [], groups: [], guides: [],
+})));
+assert.deepEqual(reorderCanvasPages(pages, 0, 2), [pages[1], pages[2], pages[0]]);
+assert.deepEqual(reorderCanvasPages(pages, 2, 0), [pages[2], pages[0], pages[1]]);
+for (const [from, to] of [[-1, 1], [0, -1], [3, 0], [0, 3], [1, 1], [0.5, 1], [0, Number.NaN]]) {
+  assert.equal(reorderCanvasPages(pages, from, to), pages);
+}
+const emptyPages = [];
+assert.equal(reorderCanvasPages(emptyPages, 0, 1), emptyPages);
+
+const camera = { x: 120, y: -40, zoom: 0.8 };
+const layout = { version: 2, activePageId: 'active', pages: [pages[0], { ...pages[1], camera }, pages[2]] };
+const reorderedLayout = { ...layout, pages: reorderCanvasPages(layout.pages, 1, 2) };
+assert.equal(reorderedLayout.pages[2], layout.pages[1]);
+assert.equal(toCanvasDocument(reorderedLayout).activePageId, 'active');
+assert.deepEqual(toCanvasDocument(reorderedLayout).pages.map(({ id }) => id), ['first', 'last', 'active']);
+const beforeReorder = captureCanvasSnapshot(layout, []);
+const afterReorder = captureCanvasSnapshot(reorderedLayout, []);
+const reorderHistory = pushCanvasHistory(createCanvasHistory(), beforeReorder, afterReorder);
+const undone = undoCanvasHistory(reorderHistory, afterReorder);
+const redone = redoCanvasHistory(undone.history, undone.snapshot);
+assert.deepEqual(applyCanvasSnapshot(reorderedLayout, undone.snapshot), layout);
+assert.deepEqual(applyCanvasSnapshot(layout, redone.snapshot), reorderedLayout);
+
 const routeUrl = moduleUrl(transpile(routeCode.replace('import.meta.env.BASE_URL', "'/'")));
 const { readRoute } = await import(routeUrl);
 const patternCode = await read('src/lib/patternCanvas.ts');
@@ -139,7 +168,7 @@ try {
   run(empty, 'init-demo');
   assert.equal(json(empty, 'audit').diagnostics.length, 0);
   assert.deepEqual(json(empty, 'patterns').patterns, []);
-  console.log('Research flow map, native comparison canvas, public evidence, CLI review and Verify passed.');
+  console.log('Page reordering and history, research flow map, native comparison canvas, public evidence, CLI review and Verify passed.');
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

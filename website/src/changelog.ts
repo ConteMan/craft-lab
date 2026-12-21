@@ -13,6 +13,18 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.27.0', date: '2026-12-21',
+    summary: { en: 'Drag and keyboard page reordering, unified Page / Canvas / Artboard terms, and a quieter page switcher.', 'zh-CN': '页面拖拽与键盘排序、统一「页面 / 画布 / 画板」术语与切换器列表减噪。' },
+    changes: {
+      added: [
+        { en: 'Reorder pages in the page switcher by dragging the handle or pressing Alt/Option + ↑ / ↓, persisted to canvas.json with full undo/redo and stable deep links.', 'zh-CN': '页面切换器支持手柄拖拽排序与 Alt/Option + ↑ / ↓ 键盘调序，持久化写入 canvas.json 并接入撤销栈，重排期间深链与当前页保持稳定。' },
+      ],
+      changed: [
+        { en: 'Unify Page, Canvas, and Artboard terminology across UI and docs, reveal repeated page-row actions on hover/focus, and replace the isolated selected pill with clean full-row hover + checkmark.', 'zh-CN': '全站统一「页面 / 画布 / 画板」三层命名，页面行重复操作图标改为 Hover/聚焦显现，选中项改为无孤立灰底的纯净勾选态。' },
+      ],
+    },
+  },
+  {
     version: '0.26.2', date: '2026-12-21',
     summary: { en: 'Draggable bottom Verify mode dock, per-frame headers, and check status form field.', 'zh-CN': '对照模式底部可拖动悬浮栏、画板头归位与核验表单状态选择。' },
     changes: {
@@ -271,7 +283,7 @@ export const releases: readonly Release[] = [
     version: '0.6.0', date: '2026-12-18',
     summary: { en: 'Organize larger studies across multiple pages.', 'zh-CN': '用多页画布组织大型案例。' },
     changes: {
-      added: [{ en: 'Added canvas pages, editable notes, and groups that move their contents together. Existing layouts migrate to the first page.', 'zh-CN': '新增画布分页、可编辑便签及能联动移动内部节点的分组，旧布局自动迁入第一页。' }],
+      added: [{ en: 'Added pages, editable notes, and groups that move their contents together. Existing layouts migrate to the first page.', 'zh-CN': '新增页面、可编辑便签及能联动移动内部节点的分组，旧布局自动迁入第一页。' }],
     },
   },
   {

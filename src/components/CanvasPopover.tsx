@@ -13,18 +13,19 @@ interface CanvasPopoverProps {
   onOpenChange?: (open: boolean) => void;
   align?: 'left' | 'right' | 'center';
   panelClassName?: string;
+  focusPanelOnPointerOpen?: boolean;
   tooltip?: CanvasTooltipContent;
   trigger: ReactElement<ComponentPropsWithRef<'button'>>;
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
 const itemSelector = '[data-menu-item]:not(:disabled)';
-const focusableSelector = 'button:not(:disabled), input:not(:disabled), [href], [tabindex="0"]';
+const focusableSelector = 'button:not(:disabled, [tabindex="-1"]), input:not(:disabled), [href], [tabindex="0"]';
 const viewportGap = 8;
 const triggerGap = 4;
 
 export function CanvasPopover({
-  open, onOpenChange, align = 'left', panelClassName = '', tooltip, trigger, children,
+  open, onOpenChange, align = 'left', panelClassName = '', focusPanelOnPointerOpen = false, tooltip, trigger, children,
 }: CanvasPopoverProps) {
   const id = useId();
   const [internalOpen, setInternalOpen] = useState(false);
@@ -33,6 +34,7 @@ export function CanvasPopover({
   const panelRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const openingKey = useRef<string | null>(null);
+  const openedByPointer = useRef(false);
   const dismissRef = useRef<(restoreFocus?: boolean) => void>(() => {});
   const [portalHost, setPortalHost] = useState<Element | null>(null);
   const bindTrigger = useCallback((element: HTMLButtonElement | null) => {
@@ -93,11 +95,12 @@ export function CanvasPopover({
     const panel = panelRef.current;
     const items = panel.querySelectorAll<HTMLElement>(itemSelector);
     const first = openingKey.current === 'ArrowUp' ? items[items.length - 1] : items[0];
-    const focusTarget = openingKey.current ? first : panel.querySelector<HTMLElement>(focusableSelector);
+    const focusTarget = openingKey.current ? first :
+      openedByPointer.current && focusPanelOnPointerOpen ? panel : panel.querySelector<HTMLElement>(focusableSelector);
     (focusTarget ?? panel).focus({ preventScroll: true });
     focusTarget?.scrollIntoView({ block: 'nearest' });
     openingKey.current = null;
-  }, [isOpen, portalHost]);
+  }, [isOpen, portalHost, focusPanelOnPointerOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -158,9 +161,10 @@ export function CanvasPopover({
   }, [isOpen]);
 
   function moveFocus(event: ReactKeyboardEvent) {
+    if (event.defaultPrevented || event.altKey) return;
     const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>(itemSelector) ?? []);
     const index = items.indexOf(document.activeElement as HTMLElement);
-    if (!items.length || (index < 0 && event.currentTarget !== triggerRef.current)) return;
+    if (!items.length || (index < 0 && document.activeElement !== panelRef.current && event.currentTarget !== triggerRef.current)) return;
 
     let next: number;
     switch (event.key) {
@@ -182,6 +186,7 @@ export function CanvasPopover({
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       openingKey.current = event.key;
+      openedByPointer.current = false;
       changeOpen(true);
     }
   }
@@ -194,7 +199,9 @@ export function CanvasPopover({
         'aria-controls': isOpen ? id : undefined,
         onClick: (event) => {
           trigger.props.onClick?.(event);
-          if (!event.defaultPrevented) changeOpen(!isOpen);
+          if (event.defaultPrevented) return;
+          if (!isOpen) openedByPointer.current = event.detail > 0 && window.matchMedia('(hover: hover)').matches;
+          changeOpen(!isOpen);
         },
         onKeyDown: handleTriggerKey,
   });

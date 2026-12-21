@@ -9,7 +9,7 @@ The workbench builds on its own and ships with a generic Starter Showcase. You c
 ## Capabilities
 
 - **Gallery and Quick Guide.** Filter by study kind, status, or pending annotations. Press `/` to search and `?` for shortcuts and copyable agent CLI commands.
-- **One infinite, multi-page canvas.** Arrange live artboards, reference images, notes, and groups. Overlay references with adjustable opacity or difference blending. PNG, JPEG, and WebP imports can be optimized to WebP, and the dev server deduplicates images by content.
+- **An infinite canvas on each page.** Arrange live artboards, reference images, notes, and groups. In the page switcher, drag a handle or focus a page item and press Alt/Option + ↑ or ↓ to reorder it. Overlay references with adjustable opacity or difference blending. PNG, JPEG, and WebP imports can be optimized to WebP, and the dev server deduplicates images by content.
 - **Three annotation anchors.** Pin to specimen DOM, reference image pixels, or free canvas coordinates. The inbox can locate annotations across pages. Same-origin previews at `/_live/` and `/_local/` also support DOM pins inside iframes.
 - **Design System drawer.** Press `D` to see fonts, colors, type, radii, spacing, and design principles from `tokens.json`.
 - **File-first documents.** The dev server writes canvas and annotation edits back to study files. Use Save Canvas Document and Open / Restore Canvas Document in the Environment menu to carry `canvas.json` between setups.

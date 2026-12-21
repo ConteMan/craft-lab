@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-21
+
+### Added
+- **Page drag & keyboard reordering / 页面拖拽与键盘排序**：Drag the handle in the page switcher (or press `Alt/Option + ↑ / ↓` on a focused page item) to reorder pages with a drop indicator, `canvas.json` persistence, full `⌘Z / ⌘⇧Z` undo/redo support, and stable active-page deep links. 在页面切换器中支持手柄拖拽排序（带单像素落位线）及 `Alt/Option + ↑ / ↓` 键盘调序，顺序持久化至 `canvas.json` 并完整接入撤销/反撤销栈，重排时当前激活页与深链保持稳定。
+
+### Changed
+- **Unified Page / Canvas / Artboard terminology & quieter switcher / 三层术语统一与切换器减噪**：Standardize terminology across UI and docs (**Page → Canvas → Artboard** / **页面 → 画布 → 画板**), hide repeated row actions until hover/focus, and remove the isolated active-row gray pill in favor of full-row hover plus check + medium weight. 统一全站「页面 / 画布 / 画板」三层概念命名，页面列表重复操作图标改为 Hover/聚焦显现，选中行去掉孤立灰底块仅以右侧勾选与字重标示。
+
 ## [0.26.2] - 2026-12-21
 
 ### Changed
@@ -23,15 +31,15 @@
 ## [0.25.0] - 2026-12-21
 
 ### Added
-- **Live canvas deep-link sync / 地址栏深链实时同步**：Automatically sync active page, board, callout, and annotation state to the URL hash via `history.replaceState` without polluting browser history. 切换画布页、选中画板、打开拆解卡或批注时通过 `history.replaceState` 静默同步地址栏，不破坏后退栈。
+- **Live canvas deep-link sync / 地址栏深链实时同步**：Automatically sync active page, artboard, callout, and annotation state to the URL hash via `history.replaceState` without polluting browser history. 切换页面、选中画板、打开拆解卡或批注时通过 `history.replaceState` 静默同步地址栏，不破坏后退栈。
 - **One-click deep-link copy / 一键复制精准深链**：Copy full URLs (or Alt-click for host-free relative hashes) from the page switcher, artboard headers, callout cards, and annotation popovers with unified tooltips. 在页面切换器、画板头、拆解卡与批注弹层新增一键复制精准深链（支持 `Alt` 复制相对路径）与即时反馈。
 - **Cold-start annotation & board targeting / 冷启动与刷新精准直达**：Opening a deep link with `?page=&board=&callout=&annotation=` switches pages, centers the target artboard or pin, and degrades gracefully when targets are missing. 从外部系统或刷新打开深链时稳定切页、居中聚焦目标画板或批注，并在目标缺失时优雅降级提示。
 
 ## [0.24.0] - 2026-12-19
 
 ### Changed
-- **Native research workspace / 白板原生研究工作台** — Read teardowns, inspect case callouts and design tokens in one adjustable pane beside the live canvas. 深链直接恢复画布与可调宽阅读分屏，章节与证据可定位和原位评审。
-- **Cross-product comparison canvas / 跨产品对比白板** — Compare original captures and observations as draggable canvas nodes with an integrated insights pane. 以产品分组组织可拖拽的原始证据与观察卡，洞察对照可回链定位。
+- **Native research workspace / 原生画布研究工作台** — Read teardowns, inspect case callouts and design tokens in one adjustable pane beside the live canvas. 深链直接恢复画布与可调宽阅读分屏，章节与证据可定位和原位评审。
+- **Cross-product comparison canvas / 跨产品对比画布** — Compare original captures and observations as draggable canvas nodes with an integrated insights pane. 以产品分组组织可拖拽的原始证据与观察卡，洞察对照可回链定位。
 - **Unified gallery / 统一画廊** — Find comparisons through the gallery kind filter. 模式对照融入画廊类型筛选，沿用统一卡片视觉。
 
 ## [0.23.0] - 2026-12-19
@@ -216,7 +224,7 @@
 ### Added
 
 - **Linear 风格即时自定义 Tooltip（`CLB-7`）**：新增 `src/components/CanvasTooltip.tsx`（Portal 渲染至 `[data-craft-lab-shell]`、160ms 快速触发 + 相邻按钮 `0ms` 无缝切换 + `<kbd>` 快捷键键帽 + 边缘自动翻转），全量覆盖舞台顶栏、画板头、小地图、Note、Group、参考图与页面切换器的纯图标按钮，并移除原生 `title` 避免双气泡冲突。
-- **真正空白的新建画布页与空态引导**：新建画布页默认 `0` 画板空白起步（同时支持删除页面上最后一个画板），提供克制的空态快捷入口（`+ 添加画板` / `上传本地图片` / `+ 添加说明卡`），并在空页添加首个高画板时自动适配视口。
+- **新建空白页面与空态引导**：新建页面默认 `0` 画板空白起步（同时支持删除页面上最后一个画板），提供克制的空态快捷入口（`+ 添加画板` / `上传本地图片` / `+ 添加说明卡`），并在空页添加首个高画板时自动适配视口。
 - **拖入 / 粘贴 / 上传本地图片直上画布**：`vite.config.ts` 新增 `POST /api/studies/:slug/shots` 原子落盘接口（20 MiB 限额、6 种图片 MIME 校验与并发同名防覆盖），支持将本地图片直接拖放到画布落点、非输入态 `⌘V` 粘贴或在 `+ 参考图` 中选取上传，静态预览环境经 `src/lib/canvasImageFiles.ts`（IndexedDB）持久化回读。
 - **画板页原地编辑项目信息**：舞台顶栏面包屑新增「编辑项目信息」入口，直接复用 `StudyModal` 原地修改项目标题、版本、状态、Live URL、仓库路径与标签并即时生效，无需返回画廊主页。
 
@@ -240,7 +248,7 @@
 
 ### Added
 
-- **多页画布与 v1 → v2 无损迁移（`CLB-5` Step 3）**：升级 `src/lib/canvasLayout.ts` 至 `version: 2` 多页模型（`pages[]` 各自独立保存画板、Note、Group 与相机状态），读取旧 `v1` 存储时自动无损迁入第一页；新增左上角轻浮多页胶囊 `src/components/CanvasPageSwitcher.tsx`，支持新建、切换、重命名、复制与删除画布页，并与拆解图层筛选胶囊并排不重叠。
+- **多页画布与 v1 → v2 无损迁移（`CLB-5` Step 3）**：升级 `src/lib/canvasLayout.ts` 至 `version: 2` 多页模型（`pages[]` 各自独立保存画板、Note、Group 与相机状态），读取旧 `v1` 存储时自动无损迁入第一页；新增左上角页面切换器 `src/components/CanvasPageSwitcher.tsx`，支持新建、切换、重命名、复制与删除页面，并与拆解图层筛选胶囊并排不重叠。
 - **画布原生 Note 说明卡**：新增 `src/components/CanvasNoteCard.tsx`，支持顶栏快捷按钮或快捷键 `N` 在画布空白处放置说明卡并自动聚焦、原地编辑标题与自适应高度多行正文、4 档语义色调、自由拖拽、右边拉伸宽度、复制与删除，自然衔接文档型拆解（`CLB-1`）。
 - **Group 对比分组框（pen.dev / Artideck 思路）**：新增 `src/components/CanvasGroupFrame.tsx`，支持顶栏按钮或快捷键 `G` 智能框选相邻多画板建立空间对比关系，支持原地编辑主题、预设/自定义状态徽章（对比 / 推荐方案 / 待决策）、4 档色调、一键贴合内部元素、三向拉伸尺寸，**拖动分组框时联动平移框内全部画板与 Note**，删除分组仅移除框体而保留内容。
 - **Minimap 全元素映射**：升级 `src/components/CanvasMinimap.tsx`，按等比例同步绘制分组虚线框、Note 卡片、画板与当前视口框；同步补齐 `src/lib/i18n.tsx` 中英双语词条。

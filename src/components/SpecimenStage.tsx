@@ -54,7 +54,7 @@ import { useShellTheme } from '../lib/theme';
 import {
   DEFAULT_NOTE_HEIGHT, IMAGE_HEADER_HEIGHT, MIN_ZOOM, alignImageToArtboard, centerCameraOnWorldPoint, computeFitCamera, computeGroupFitRect, computePageBounds,
   clampImageWidth, createCanvasGuide, createDefaultPage, createNextArtboard, createNextGroup, createNextImage, createNextNote, createNextPage, imageRect, isRectInsideGroup,
-  loadLegacyLocalCanvas, loadLocalActivePage, loadLocalCameras, mergeCanvasDocumentWithCameras, parseCanvasDocument, resolveViewLiveUrl, saveLocalActivePage, saveLocalCameras, toCanvasDocument, zoomAtPoint,
+  loadLegacyLocalCanvas, loadLocalActivePage, loadLocalCameras, mergeCanvasDocumentWithCameras, parseCanvasDocument, reorderCanvasPages, resolveViewLiveUrl, saveLocalActivePage, saveLocalCameras, toCanvasDocument, zoomAtPoint,
   type ArtboardNode, type CanvasCamera, type CanvasDocument, type CanvasGroupNode, type CanvasGuide, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool, type StudyCanvasLayout,
 } from '../lib/canvasLayout';
 import { applyCanvasSnapshot, captureCanvasSnapshot, createCanvasHistory, pushCanvasHistory, redoCanvasHistory, snapshotsEqual, undoCanvasHistory,
@@ -2355,6 +2355,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
           className={`absolute z-20 flex items-center gap-2 ${showRulers ? 'left-8 top-8 max-w-[calc(100%-2.75rem)]' : 'left-3 top-3 max-w-[calc(100%-1.5rem)]'}`}>
           <CanvasPageSwitcher pages={pages} activePageId={activePageId} onAdd={addPage} onRemove={removePage}
             onSelect={(id) => { const next = pages.find((entry) => entry.id === id); if (next) switchPage(next); }}
+            onReorder={(fromIndex, toIndex) => updateLayout((current) => ({ ...current, pages: reorderCanvasPages(current.pages, fromIndex, toIndex) }), true)}
             onRename={(id, name) => updateLayout((current) => ({ ...current, pages: current.pages.map((entry) => entry.id === id ? { ...entry, name } : entry) }))}
             slug={manifest.slug} />
           {activeArtboard && mode === 'spec' && calloutLayers.length > 0 && (

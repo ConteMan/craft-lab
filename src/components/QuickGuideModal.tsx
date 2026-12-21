@@ -16,6 +16,7 @@ const shortcuts = [
   ['guide.designSystem', 'D'],
   ['guide.zoom', '⌘ / Ctrl', '+', '−', '0'],
   ['guide.rulers', 'Shift + R'],
+  ['guide.reorderPage', '⌥ / Alt + ↑ / ↓'],
   ['canvas.undo', '⌘Z', 'Ctrl+Z'],
   ['canvas.redo', '⌘⇧Z', 'Ctrl+Shift+Z', 'Ctrl+Y'],
   ['guide.nudgeGuide', '↑↓←→'],
