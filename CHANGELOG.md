@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.26.2] - 2026-12-21
+
+### Changed
+- **Verify floating mode dock & artboard headers / 对照底部悬浮栏与画板头**：Move Side by side / Overlay / Slider into a draggable bottom floating dock, attach artboard and Actual labels directly above each frame, add status selection inside check edit/create forms, and visually distinguish Design/Actual bindings from prose summaries. 将并排/叠加/滑杆模式切换移至主屏底部可拖动悬浮栏，画板名称与实机信息归位至各自画板顶部，核验表单补齐状态选择并强化右侧对照源信息层级区分。
+
 ## [0.26.1] - 2026-12-21
 
 ### Changed

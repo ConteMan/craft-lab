@@ -13,6 +13,15 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.26.2', date: '2026-12-21',
+    summary: { en: 'Draggable bottom Verify mode dock, per-frame headers, and check status form field.', 'zh-CN': '对照模式底部可拖动悬浮栏、画板头归位与核验表单状态选择。' },
+    changes: {
+      changed: [
+        { en: 'Move Side by side / Overlay / Slider into a draggable bottom floating dock, move board and Actual labels above each frame, add status selection to check forms, and separate Design/Actual bindings from summary prose.', 'zh-CN': '将并排/叠加/滑杆切换改为底部可拖动悬浮栏，画板名称与实机信息直接置于对应画板顶部，核验增改表单补齐状态选择并强化右侧对照源信息层级。' },
+      ],
+    },
+  },
+  {
     version: '0.26.1', date: '2026-12-21',
     summary: { en: 'Quieter Verify panel with unified Design/Actual terms and hover row actions.', 'zh-CN': '验收界面视觉减噪、统一「设计 / 实机」术语并优化列表重复操作。' },
     changes: {

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Check, Columns2, Copy, Crosshair, Download, FileDown, MessageSquarePlus, Pencil, Plus, SlidersHorizontal, Trash2, Upload } from 'lucide-react';
+import { AppWindow, Check, Columns2, Copy, Crosshair, Download, FileDown, Image, MessageSquarePlus, Monitor, Pencil, Plus, SlidersHorizontal, Trash2, Upload } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import type { CanvasPage } from '../lib/canvasLayout';
 import type { ShotFile } from '../lib/canvasImageFiles';
@@ -34,18 +34,25 @@ interface VerifyPanelProps {
   onLocate: (annotation: AnnotationItem) => void;
 }
 
-function DetailsForm({ title, note, noteLabel, onSave, onCancel }: {
-  title: string; note: string; noteLabel: string; onSave: (title: string, note: string) => void; onCancel: () => void;
+function DetailsForm({ title, note, noteLabel, status, onSave, onCancel }: {
+  title: string; note: string; noteLabel: string; status?: VerifyStatus;
+  onSave: (title: string, note: string, status?: VerifyStatus) => void; onCancel: () => void;
 }) {
   const { t } = useI18n();
+  const [nextStatus, setNextStatus] = useState<VerifyStatus>(status ?? 'followup');
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const nextTitle = String(fields.get('title')).trim();
-    if (nextTitle) onSave(nextTitle, String(fields.get('note')).trim());
+    if (nextTitle) onSave(nextTitle, String(fields.get('note')).trim(), status !== undefined ? nextStatus : undefined);
   }
   return <form className="grid gap-2 pt-1" onSubmit={submit}>
     <label className={fieldLabel}>{t('verify.title')}<input className={fieldClass} name="title" defaultValue={title} required autoFocus /></label>
+    {status !== undefined && <div className={fieldLabel}>{t('verify.status')}
+      <SelectField ariaLabel={t('verify.status')} value={nextStatus}
+        options={verifyStatuses.map((item) => ({ value: item, label: t(`verify.${item}`) }))}
+        onChange={(value) => setNextStatus(value as VerifyStatus)} />
+    </div>}
     <label className={fieldLabel}>{noteLabel}<textarea className={fieldClass} name="note" rows={2} defaultValue={note} /></label>
     <div className="flex justify-end gap-1.5">
       <button className="research-control" type="button" onClick={onCancel}>{t('doc.cancel')}</button>
@@ -241,13 +248,17 @@ export function VerifyPanel({ manifest, pages, activeBoard, shots, annotations, 
           {editing === entry.id ? <DetailsForm title={entry.title} note={entry.summary ?? ''} noteLabel={t('verify.summary')}
             onCancel={() => setEditing(undefined)} onSave={(title, summary) => { patchEntry(entry.id, { title, summary }); setEditing(undefined); }} />
             : <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="min-w-0 flex-1 space-y-2">
                   {entry.summary && <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-(color:--cl-text-subtle)">{entry.summary}</p>}
-                  {!showConfig && <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-1 text-xs">
-                    <dt className="text-(color:--cl-text-muted)">{t('verify.design')}</dt>
-                    <dd className="truncate text-(color:--cl-text-subtle)">{designLabel}</dd>
-                    <dt className="text-(color:--cl-text-muted)">{t('verify.actual')}</dt>
-                    <dd className="truncate font-mono text-[11px] text-(color:--cl-text-subtle)">{actualLabel}</dd>
+                  {!showConfig && <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-(--cl-radius-control) bg-(--cl-hover)/75 px-2.5 py-2 text-xs">
+                    <dt className="inline-flex items-center gap-1 text-[11px] font-medium text-(color:--cl-text-muted)">
+                      <AppWindow size={12} aria-hidden="true" />{t('verify.design')}
+                    </dt>
+                    <dd className="truncate font-medium text-(color:--cl-text)">{designLabel}</dd>
+                    <dt className="inline-flex items-center gap-1 text-[11px] font-medium text-(color:--cl-text-muted)">
+                      {entry.actual?.kind === 'url' ? <Monitor size={12} aria-hidden="true" /> : <Image size={12} aria-hidden="true" />}{t('verify.actual')}
+                    </dt>
+                    <dd className="truncate font-mono text-[11px] font-medium text-(color:--cl-text)">{actualLabel}</dd>
                   </dl>}
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/entry:opacity-100 group-focus-within/entry:opacity-100">
@@ -285,9 +296,9 @@ export function VerifyPanel({ manifest, pages, activeBoard, shots, annotations, 
             </CanvasTooltip>
           </div>
           {editing === `new:${entry.id}` && <div className="mb-2 rounded-(--cl-radius-control) bg-(--cl-hover) p-2.5">
-            <DetailsForm title="" note="" noteLabel={t('verify.note')} onCancel={() => setEditing(undefined)} onSave={(title, note) => {
+            <DetailsForm title="" note="" status="followup" noteLabel={t('verify.note')} onCancel={() => setEditing(undefined)} onSave={(title, note, status) => {
               const id = crypto.randomUUID();
-              changeEntry(entry.id, (item, updatedAt) => ({ ...item, checks: [...item.checks, { id, title, note, status: 'followup', updatedAt }] }));
+              changeEntry(entry.id, (item, updatedAt) => ({ ...item, checks: [...item.checks, { id, title, note, status: status ?? 'followup', updatedAt }] }));
               setEditing(undefined);
             }} />
           </div>}
@@ -334,8 +345,8 @@ export function VerifyPanel({ manifest, pages, activeBoard, shots, annotations, 
                   }}><Trash2 size={13} aria-hidden="true" /></button></CanvasTooltip>
                 </div>
               </div>
-              {editing === check.id ? <DetailsForm title={check.title} note={check.note ?? ''} noteLabel={t('verify.note')} onCancel={() => setEditing(undefined)}
-                onSave={(title, note) => { patchCheck(entry.id, check.id, { title, note }); setEditing(undefined); }} />
+              {editing === check.id ? <DetailsForm title={check.title} note={check.note ?? ''} status={check.status} noteLabel={t('verify.note')} onCancel={() => setEditing(undefined)}
+                onSave={(title, note, status) => { patchCheck(entry.id, check.id, { title, note, ...(status ? { status } : {}) }); setEditing(undefined); }} />
                 : check.note && <p className="whitespace-pre-wrap break-words pl-1.5 text-xs leading-relaxed text-(color:--cl-text-subtle)">{check.note}</p>}
               {check.annotationId && !linked && <p className="pl-1.5 text-[11px] text-(color:--cl-text-muted)">{t('verify.annotationMissing')}</p>}
               {annotationError === check.id && <p role="alert" className="pl-1.5 text-[11px] text-(color:--cl-danger-text)">{t('verify.annotationFailed')}</p>}
