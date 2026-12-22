@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight, Check, Copy, X } from 'lucide-react';
 import type { UpdateInfo } from '../../scripts/lib/update-check.mjs';
-import { releaseCategories, releases } from '../lib/changelog';
+import { releases } from '../lib/changelog';
 import { useI18n } from '../lib/i18n';
 import { projectLinks } from '../lib/projectLinks';
 import { BrandLogo } from './BrandLogo';
@@ -85,14 +85,13 @@ export function AboutModal({ update, onClose }: { update: UpdateInfo | null; onC
           <p className="mt-2 text-(color:--cl-text-subtle)">{t('about.description')} · {t('about.license')}</p>
         </header>
 
-        <div className="grid gap-4">
-          {update && <section className="rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg) p-3">
+        <div className="grid gap-5">
+          {update && <section className="rounded-lg bg-(--cl-canvas) p-3.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h3 className="font-semibold">{t('about.updateAvailable')}</h3>
-              <span className="font-mono text-(length:--cl-font-caption)">v{update.currentVersion} → v{update.latestVersion}</span>
+              <h3 className="font-medium">{t('about.updateAvailable')}</h3>
+              <span className="font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">v{update.currentVersion} → v{update.latestVersion}</span>
             </div>
-            <p className="mt-1 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{t('about.installChannel', { channel: update.channel })}</p>
-            <div className="mt-2 flex items-center gap-2 rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-surface-solid) py-0.5 pr-0.5 pl-2">
+            <div className="mt-2 flex items-center gap-2 rounded-md bg-(--cl-surface-solid) py-1 pr-1 pl-2.5">
               <code ref={upgradeCodeRef} className="min-w-0 flex-1 font-mono text-(length:--cl-font-caption) wrap-anywhere">{update.upgradeCommand}</code>
               <CanvasTooltip label={commandCopied ? t('about.copied') : copyCommandLabel}>
                 <button type="button" aria-label={copyCommandLabel} className={`${iconControl} size-7`}
@@ -107,32 +106,31 @@ export function AboutModal({ update, onClose }: { update: UpdateInfo | null; onC
             {copyResult && t(copyResult.success ? 'about.copied' : copyResult.target === 'command' ? 'guide.copyFailed' : 'about.copyFailed')}
           </p>
 
-          <nav aria-label={t('about.links')} className="grid grid-cols-2 gap-1.5">
+          <nav aria-label={t('about.links')} className="grid grid-cols-2 gap-2">
             {linkKeys.map((key) => <a key={key} href={projectLinks[key]} target="_blank" rel="noreferrer"
-              className="flex min-w-0 items-center justify-between gap-1 rounded-(--cl-radius-control) border border-(--cl-border) px-2.5 py-1.5 font-medium hover:bg-(--cl-hover)">
+              className="flex min-w-0 items-center justify-between gap-1 rounded-md bg-(--cl-canvas) px-3 py-2 font-medium transition-colors hover:bg-(--cl-hover)">
               {t(`about.${key}`)} <ArrowUpRight size={13} aria-hidden="true" className="shrink-0 text-(color:--cl-text-subtle)" />
             </a>)}
           </nav>
 
-          <section aria-labelledby={releasesHeading}>
-            <h3 id={releasesHeading} className="font-semibold">{t('about.recentReleases')}</h3>
+          <section aria-labelledby={releasesHeading} className="space-y-2">
+            <div className="flex items-center justify-between gap-2 pl-0.5">
+              <h3 id={releasesHeading} className="text-(length:--cl-font-caption) font-medium text-(color:--cl-text-muted)">{t('about.recentReleases')}</h3>
+              <a href={projectLinks.changelog} target="_blank" rel="noreferrer"
+                className="cl-link cl-link-quiet inline-flex items-center gap-1 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
+                {t('about.fullChangelog')} <ArrowUpRight size={12} aria-hidden="true" />
+              </a>
+            </div>
             <ol aria-labelledby={releasesHeading} tabIndex={0}
-              className="mt-1.5 max-h-48 divide-y divide-(--cl-border) overflow-y-auto overscroll-contain border-y border-(--cl-border) pr-2 focus-visible:-outline-offset-2">
-              {recentReleases.map(({ version, date, summary, changes }) => <li key={version} className="py-2.5">
+              className="max-h-52 space-y-3.5 overflow-y-auto overscroll-contain rounded-lg bg-(--cl-canvas) p-3.5 focus-visible:-outline-offset-2">
+              {recentReleases.map(({ version, date, summary }) => <li key={version}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 font-mono text-(length:--cl-font-caption)">
                   <span className="font-semibold">v{version}</span>
-                  <time dateTime={date} className="text-(color:--cl-text-subtle)">{date}</time>
+                  <time dateTime={date} className="text-(color:--cl-text-muted)">{date}</time>
                 </div>
-                <p className="mt-1">{summary[locale]}</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-                  {releaseCategories.flatMap((category) => (changes[category] ?? []).map((change) => <li key={change.en}>{change[locale]}</li>))}
-                </ul>
+                <p className="mt-0.5 text-(color:--cl-text-subtle)">{summary[locale]}</p>
               </li>)}
             </ol>
-            <a href={projectLinks.changelog} target="_blank" rel="noreferrer"
-              className="cl-link cl-link-quiet mt-2 inline-flex items-center gap-1 text-(color:--cl-text-subtle)">
-              {t('about.fullChangelog')} <ArrowUpRight size={13} aria-hidden="true" />
-            </a>
           </section>
         </div>
       </div>
