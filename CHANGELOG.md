@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-22
+
+### Changed
+- **Top-left Craft Lab main menu & streamlined topbar / 左上角 pen.dev 风格主菜单与顶栏瘦身**：Move canvas document actions, theme/locale/ruler preferences, Quick Guide, and About Craft Lab into a unified top-left `[BrandLogo ▾]` menu paired with a quick Projects button, slimming the top-right bar to primary workspace actions (`Docs & Specs` and `Inbox`) and unifying "Gallery" terminology to **Projects / 项目列表**. 画布左上角升级为 `[BrandLogo ▾]` 主菜单 + 极简一键返回项目列表图标，完整收编画布文档、主题/语言/标尺偏好、快速指南与关于弹窗；右上角彻底瘦身仅留「文档 · 规范」与「批注清单」，全站「画廊」收敛为「项目列表」。
+- **Cleaner Quick Guide & minimalist status menu / 快速指南减噪与状态下拉极简化**：Group shortcuts into three borderless sections with larger `12px` keycaps, unify Agent CLI commands into a single soft container with hover-revealed copy icons, remove the redundant website link, and simplify the status dropdown to single-line presets without internal file hints or outdated progress summaries. 快速指南去掉密集横线改为三组自然分组、放大按键至 `12px`、右侧命令合并为单容器并移除多余官网链接；状态下拉去掉 `manifest.json` 提示、过时阶段描述与底部进度条，收敛为纯净单行选择。
+
 ## [0.29.1] - 2026-12-22
 
 ### Fixed

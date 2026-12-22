@@ -4,6 +4,8 @@ import { CanvasTooltip } from './CanvasTooltip';
 
 const siteHomeUrl = import.meta.env.VITE_SITE_HOME_URL?.trim();
 
+export const siteHomeEnabled = Boolean(siteHomeUrl);
+
 export function SiteHomeLink({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n();
   if (!siteHomeUrl) return null;

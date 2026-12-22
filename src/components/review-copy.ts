@@ -1,6 +1,6 @@
 export const reviewCopy = {
   en: {
-    gallery: 'Gallery', canvas: 'Canvas', read: 'Teardown', patterns: 'Patterns', outline: 'On this page', evidence: 'Evidence', review: 'Review',
+    gallery: 'Projects', canvas: 'Canvas', read: 'Teardown', patterns: 'Patterns', outline: 'On this page', evidence: 'Evidence', review: 'Review',
     annotate: 'Annotate', addQuote: 'Annotate selection', draft: 'New annotation', close: 'Close', whole: 'Whole document', tag: 'Tag', note: 'Note',
     save: 'Save annotation', cancel: 'Cancel', empty: 'No document or evidence annotations yet.', readonly: 'Read-only demo', loading: 'Loading teardown…',
     missingDoc: 'This teardown is unavailable.', missingTarget: 'The original section or snapshot is unavailable. The annotation is still here.',
@@ -12,7 +12,7 @@ export const reviewCopy = {
     readingsError: 'The readings could not be loaded.', superseded: 'Newer capture', focusPin: 'Review pin', reply: 'Record the outcome',
   },
   'zh-CN': {
-    gallery: '画廊', canvas: '画布', read: '拆解文档', patterns: '模式库', outline: '章节目录', evidence: '原始证据', review: '评审',
+    gallery: '项目列表', canvas: '画布', read: '拆解文档', patterns: '模式库', outline: '章节目录', evidence: '原始证据', review: '评审',
     annotate: '添加批注', addQuote: '批注选中文本', draft: '新批注', close: '关闭', whole: '整篇文档', tag: '标签', note: '批注内容',
     save: '保存批注', cancel: '取消', empty: '暂无文档或证据批注。', readonly: '只读 Demo', loading: '正在加载拆解文档…',
     missingDoc: '无法读取拆解文档。', missingTarget: '原章节或快照已不可用，批注仍可查看和处理。',

@@ -11,6 +11,16 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.30.0', date: '2026-12-22',
+    summary: { en: 'Top-left Craft Lab main menu, cleaner Quick Guide, and minimalist status selector.', 'zh-CN': '左上角 pen.dev 风格主菜单、快速指南减噪与状态下拉极简化。' },
+    changes: {
+      changed: [
+        { en: 'Consolidate canvas document, theme/locale/ruler preferences, Quick Guide, and About into the top-left [Logo ▾] menu next to a quick Projects button, keeping the top-right focused on Docs & Inbox.', 'zh-CN': '左上角重构为 [Logo ▾] 主菜单 + 一键返回项目列表图标，收编画布文档、偏好设置、快速指南与关于弹窗，右上角聚焦「文档 · 规范」与「批注清单」。' },
+        { en: 'Refine Quick Guide with grouped borderless shortcuts, 12px keycaps, and a unified CLI list, and streamline the status dropdown to clean single-line presets.', 'zh-CN': '快速指南改为三组无横线分组与 12px 清晰按键并合并命令区；状态下拉精简为单行预设与自定义输入。' },
+      ],
+    },
+  },
+  {
     version: '0.29.1', date: '2026-12-22',
     summary: { en: 'Translucent annotation highlights, precise inner-element picking, and draggable annotation pins.', 'zh-CN': '修复批注高亮遮挡与子元素无法选中，支持自由批注点位拖拽定位。' },
     changes: {

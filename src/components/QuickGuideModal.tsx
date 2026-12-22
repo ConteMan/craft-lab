@@ -1,30 +1,37 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowUpRight, Check, CircleHelp, Copy, X } from 'lucide-react';
+import { Check, CircleHelp, Copy, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
-import { projectLinks } from '../lib/projectLinks';
 import { CanvasTooltip } from './CanvasTooltip';
 
-const shortcuts = [
-  ['guide.pointer', 'V'],
-  ['guide.hand', 'H', 'Space'],
-  ['guide.annotate', 'C'],
-  ['stage.specHint', 'S', '2'],
-  ['stage.benchTitle', 'B', '4'],
-  ['guide.note', 'N'],
-  ['callout.cancelPick', 'Esc'],
-  ['guide.group', 'G'],
-  ['guide.fit', 'F'],
-  ['guide.designSystem', 'D'],
-  ['guide.zoom', '⌘ / Ctrl', '+', '−', '0'],
-  ['guide.rulers', 'Shift + R'],
-  ['guide.reorderPage', '⌥ / Alt + ↑ / ↓'],
-  ['canvas.undo', '⌘Z', 'Ctrl+Z'],
-  ['canvas.redo', '⌘⇧Z', 'Ctrl+Shift+Z', 'Ctrl+Y'],
-  ['guide.nudgeGuide', '↑↓←→'],
-  ['guide.disableSnap', 'Alt'],
-  ['guide.search', '/'],
-  ['guide.toggle', '?'],
+const shortcutGroups = [
+  ['guide.groupTools', [
+    ['guide.pointer', 'V'],
+    ['guide.hand', 'H', 'Space'],
+    ['guide.annotate', 'C'],
+    ['stage.specHint', 'S', '2'],
+    ['stage.benchTitle', 'B', '4'],
+    ['guide.fit', 'F'],
+    ['guide.designSystem', 'D'],
+    ['guide.zoom', '⌘ / Ctrl', '+', '−', '0'],
+    ['guide.rulers', 'Shift + R'],
+  ]],
+  ['guide.groupCanvas', [
+    ['guide.note', 'N'],
+    ['guide.group', 'G'],
+    ['guide.reorderPage', '⌥ / Alt + ↑ / ↓'],
+    ['canvas.undo', '⌘Z', 'Ctrl+Z'],
+    ['canvas.redo', '⌘⇧Z', 'Ctrl+Shift+Z', 'Ctrl+Y'],
+    ['guide.nudgeGuide', '↑↓←→'],
+    ['guide.disableSnap', 'Alt'],
+  ]],
+  ['guide.groupGeneral', [
+    ['callout.cancelPick', 'Esc'],
+    ['guide.search', '/'],
+    ['guide.toggle', '?'],
+  ]],
 ] as const;
+
+const kbdClass = 'min-w-6 rounded border border-(--cl-border) bg-(--cl-hover) px-1.5 py-0.5 text-center font-mono text-xs leading-tight';
 
 const commands = [
   'pnpm lab:demo',
@@ -106,32 +113,41 @@ export function QuickGuideModal({ onClose }: { onClose: () => void }) {
         </header>
         <div className="grid gap-6 p-5 sm:grid-cols-[1fr_1.08fr] sm:p-6">
           <section>
-            <h3 className="mb-2 font-semibold">{t('guide.shortcuts')}</h3>
-            <dl className="divide-y divide-(--cl-border)">
-              {shortcuts.map(([label, ...keys]) => <div key={label} className="flex min-h-8 items-center justify-between gap-2 py-1">
-                <dt className="text-(color:--cl-text-subtle)">{t(label)}</dt>
-                <dd className="flex max-w-[62%] flex-wrap items-center justify-end gap-1">
-                  {keys.map((key) => <kbd key={key} className="min-w-5 rounded border border-(--cl-border-strong) bg-(--cl-bg) px-1 py-0.5 text-center font-mono text-[10px] leading-tight">{key}</kbd>)}
-                </dd>
+            <h3 className="mb-3 font-semibold">{t('guide.shortcuts')}</h3>
+            <div className="space-y-4">
+              {shortcutGroups.map(([title, rows]) => <div key={title}>
+                <h4 className="mb-1 text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle)">{t(title)}</h4>
+                <dl>
+                  {rows.map(([label, ...keys]) => <div key={label} className="flex min-h-8 items-center justify-between gap-3 py-1">
+                    <dt className="text-(color:--cl-text-subtle)">{t(label)}</dt>
+                    <dd className="flex max-w-[62%] flex-wrap items-center justify-end gap-1">
+                      {keys.map((key) => <kbd key={key} className={kbdClass}>{key}</kbd>)}
+                    </dd>
+                  </div>)}
+                </dl>
               </div>)}
-            </dl>
+            </div>
           </section>
           <section>
             <h3 className="mb-2 font-semibold">{t('guide.workflow')}</h3>
             <p className="mb-3 text-(color:--cl-text-subtle)">{t('guide.workflowIntro')}</p>
-            <ul className="space-y-1.5">
-              {commands.map((command) => <li key={command} className="flex min-w-0 items-center justify-between gap-1 rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg) py-0.5 pr-0.5 pl-2.5">
-                <code className="whitespace-nowrap font-mono text-(length:--cl-font-caption)">{command}</code>
-                <CanvasTooltip label={t('guide.copy', { command })}><button type="button" aria-label={t('guide.copy', { command })} className={`${iconControl} size-7`}
-                  onClick={(event) => void copy(command, event.currentTarget.previousElementSibling)}>
-                  {copyResult?.command === command && copyResult.success ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                </button></CanvasTooltip>
-              </li>)}
+            <ul className="rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg) p-1.5">
+              {commands.map((command) => {
+                const copied = copyResult?.command === command && copyResult.success;
+                return <li key={command} className="group flex min-w-0 items-center rounded-(--cl-radius-control) hover:bg-(--cl-hover) focus-within:bg-(--cl-hover)">
+                  <button type="button" className="min-w-0 flex-1 truncate px-1.5 py-1 text-left"
+                    onClick={(event) => void copy(command, event.currentTarget.querySelector('code'))}>
+                    <code className="font-mono text-(length:--cl-font-caption)">{command}</code>
+                  </button>
+                  <CanvasTooltip label={t('guide.copy', { command })}><button type="button" aria-label={t('guide.copy', { command })}
+                    className={`${iconControl} size-7 ${copied ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100'}`}
+                    onClick={(event) => void copy(command, event.currentTarget.closest('li')?.querySelector('code') ?? null)}>
+                    {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                  </button></CanvasTooltip>
+                </li>;
+              })}
             </ul>
             <p className="sr-only" role="status">{copyResult && (copyResult.success ? t('guide.copied', { command: copyResult.command }) : t('guide.copyFailed'))}</p>
-            <a href={projectLinks.website} target="_blank" rel="noreferrer" className="cl-link mt-4 inline-flex items-center gap-1 text-(color:--cl-text-subtle)">
-              {t('guide.website')} <ArrowUpRight size={13} aria-hidden="true" />
-            </a>
           </section>
         </div>
       </div>

@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  CircleHelp,
   Crosshair,
   Download,
   Eye,
@@ -18,6 +19,7 @@ import {
   Info,
   Languages,
   Layers,
+  LayoutGrid,
   MapPin,
   Maximize,
   MessageSquarePlus,
@@ -30,7 +32,6 @@ import {
   RotateCcw,
   Ruler,
   Scan,
-  Settings2,
   Sliders,
   StickyNote,
   Sun,
@@ -89,8 +90,8 @@ import { EvidenceLightbox } from './EvidenceLightbox';
 import { getStudyBySlug } from '../lib/registry';
 import { reviewCopy } from './review-copy';
 import { BrandLogo } from './BrandLogo';
-import { handleQuickGuideShortcut, QuickGuideButton, QuickGuideModal } from './QuickGuideModal';
-import { SiteHomeLink } from './SiteHomeLink';
+import { handleQuickGuideShortcut, QuickGuideModal } from './QuickGuideModal';
+import { SiteHomeLink, siteHomeEnabled } from './SiteHomeLink';
 import { StudyModal } from './StudyModal';
 import { isImageTransfer, resolveStudyAssetUrl, type ShotFile } from '../lib/canvasImageFiles';
 import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveLocalCanvasDraft, type AnnotationPayload, type CalloutPatch } from '../lib/storageAdapter';
@@ -121,6 +122,7 @@ const sideControl = `${topControl} w-6 max-[479px]:w-5 max-[379px]:w-[18px] max-
 const primaryControl = `${topControl} border border-(--cl-border) bg-(--cl-bg)/70 px-1.5 font-medium aria-pressed:border-(--cl-accent)`;
 const auxiliaryControl = `${topControl} size-7`;
 const menuHeading = 'px-2 pb-0.5 pt-1.5 text-(length:--cl-font-caption) font-medium text-(color:--cl-text-subtle)';
+const statusItemClass = 'flex w-full items-center justify-between gap-2 rounded-(--cl-radius-control) px-2 py-1.5 text-left text-(length:--cl-font-body) transition-colors hover:bg-(--cl-hover) active:bg-(--cl-pressed) focus-visible:bg-(--cl-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--cl-accent)';
 const emptyAction = `${topControl} border border-(--cl-border) bg-(--cl-bg) px-2`;
 const textInput = 'input, textarea, select, [role="textbox"], [contenteditable]';
 const annotationBackgroundExclusions = '[data-artboard], [data-canvas-image], [data-canvas-note], [data-canvas-group], [data-annotation-ui], header, button, input, textarea';
@@ -2069,10 +2071,9 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     { id: 'all', label: t('stage.allCallouts'), count: callouts.length }, ...calloutLayers,
   ];
   const currentLayer = layerOptions.find((layer) => layer.id === activeLayer) ?? layerOptions[0];
-  const shellThemeLabel = t(shell.mode === 'system' ? 'stage.shellThemeSystem' : 'stage.shellThemeExplicit', {
-    theme: t(shell.resolved === 'dark' ? 'stage.themeDark' : 'stage.themeLight'),
-  });
+  const shellThemeValue = t(shell.mode === 'system' ? 'stage.themeSystem' : shell.mode === 'dark' ? 'stage.themeDark' : 'stage.themeLight');
   const ShellThemeIcon = shell.mode === 'system' ? Monitor : shell.mode === 'dark' ? Moon : Sun;
+  const projectsLabel = backLabel ?? t('stage.backGallery');
 
   return (
     <div
@@ -2081,72 +2082,153 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     >
       <header data-floating-ui="true"
         className="relative z-40 grid h-11 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 border-b border-(--cl-border) bg-(--cl-surface) px-1 sm:gap-3 sm:px-3">
-        <div className="flex min-w-0 items-center gap-0.5 sm:gap-2">
-          <CanvasTooltip label={backLabel ?? t('stage.backGallery')}><button type="button" onClick={onBack} aria-label={backLabel ?? t('stage.backGallery')}
-            className={`${topControl} px-0.5 sm:px-1.5`}>
-            <ArrowLeft aria-hidden="true" className="size-3.5" />
-            <BrandLogo size={16} className="shrink-0 max-[419px]:hidden" />
-            <span className="hidden text-(length:--cl-font-body) xl:inline">{backLabel ?? t('stage.backGallery')}</span>
-          </button></CanvasTooltip>
-          <span aria-hidden="true" className="hidden text-(color:--cl-text-faint) sm:inline">/</span>
-          <h1 className="min-w-0 truncate text-(length:--cl-font-body) font-semibold tracking-tight max-[359px]:sr-only">{manifest.title}</h1>
-
-          {manifest.version && <span className="hidden shrink-0 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-faint) lg:inline">
-            {/^[vV]/.test(manifest.version) ? manifest.version : `v${manifest.version}`}
-          </span>}
-          {!patternCanvas && <><CanvasTooltip label={t('stage.editProject')}><button type="button" className={sideControl}
-            onClick={() => setEditingStudy(true)} aria-label={t('stage.editProject')}>
-            <Pencil aria-hidden="true" className="size-3.5" />
-          </button></CanvasTooltip>
-          <CanvasPopover panelClassName="w-76" tooltip={{ label: t('stage.statusSwitchTitle') }} trigger={
-            <button type="button" aria-label={t('stage.statusCurrent', { status: currentStatusMeta.label })}
-              className={`${canvasPillClass} h-6 max-w-32 shrink-0 max-sm:px-1`}>
-              <span className={`size-1.5 shrink-0 rounded-full ${currentStatusMeta.dot}`} />
-              <span className="hidden truncate text-(length:--cl-font-caption) font-medium md:inline">{currentStatusMeta.label}</span>
-              <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+        <div className="flex min-w-0 items-center gap-0.5 sm:gap-1.5">
+          <CanvasPopover panelClassName="w-72" tooltip={{ label: t('stage.mainMenu') }} trigger={
+            <button type="button" aria-label={t('stage.mainMenu')} className={`${topControl} gap-0.5 px-1`}>
+              <BrandLogo size={18} className="shrink-0" />
+              <ChevronDown size={12} aria-hidden="true" className="shrink-0" />
             </button>
           }>
             {(close) => <>
-            <div className={menuHeading}>{t(studyKind === 'upgrade' ? 'stage.statusMenuUpgrade' : 'stage.statusMenuStudy')}</div>
-            {statusPresets.map((option) => {
-              const isCurrent = normalizeStatus(status) === option.value;
-              return (
-                <button key={option.value} type="button" data-menu-item aria-pressed={isCurrent}
-                  onClick={() => { void handleChangeStatus(option.value); close(); }} className={`${menuItemClass} items-start`}>
-                  <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${option.dot}`} />
-                  <span className="flex-1">
-                    <span className="block font-semibold">{option.label}</span>
-                    <span className="block text-(length:--cl-font-caption) leading-snug text-(color:--cl-text-subtle)">{option.desc}</span>
-                  </span>
-                  {isCurrent && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
-                </button>
-              );
-            })}
-            <form onSubmit={(event) => {
-              event.preventDefault();
-              const trimmed = customStatusInput.trim();
-              if (!trimmed) return;
-              setCustomStatusInput('');
-              void handleChangeStatus(trimmed);
-              close();
-            }} className="mt-1 flex items-center gap-1.5 border-t border-(--cl-border) px-2 pt-2">
-              <input type="text" value={customStatusInput} onChange={(event) => setCustomStatusInput(event.target.value)}
-                aria-label={t('stage.statusCustomLabel')} placeholder={t('stage.statusCustomPlaceholder')}
-                className="min-w-0 flex-1 rounded-(--cl-radius-control) border border-(--cl-border-strong) bg-(--cl-bg) px-2 py-1 text-(length:--cl-font-caption) outline-none focus:border-(--cl-accent)" />
-              <button type="submit" disabled={!customStatusInput.trim()}
-                className="rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-1 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text) disabled:opacity-35">
-                {t('stage.statusApply')}
+              <button type="button" data-menu-item className={menuItemClass} onClick={() => { close(); onBack(); }}>
+                {backLabel
+                  ? <ArrowLeft aria-hidden="true" className="size-3.5 shrink-0" />
+                  : <LayoutGrid size={15} aria-hidden="true" className="shrink-0" />}
+                <span className="mr-auto">{projectsLabel}</span>
               </button>
-            </form>
-            <div className="mt-1.5 border-t border-(--cl-border) px-2 py-1.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">
-              {t('stage.progressLabel')}{' '}
-              {t(shots.length > 0 ? 'stage.progressShotsDone' : 'stage.progressShotsEmpty')} ·{' '}
-              {t(callouts.length > 0 ? 'stage.progressCalloutsDone' : 'stage.progressCalloutsEmpty', { count: callouts.length })} ·{' '}
-              {t(study.designSystem ? 'stage.progressSystemDone' : 'stage.progressSystemEmpty')} ·{' '}
-              {t(pendingCount === 0 ? 'stage.progressInboxClear' : 'stage.progressInboxPending', { count: pendingCount })}
-            </div>
+              <div className="mt-1 border-t border-(--cl-border) pt-1">
+                <div className={menuHeading}>{t('canvas.documentSection')}</div>
+                <button type="button" data-menu-item className={menuItemClass}
+                  onClick={() => { void handleSaveCanvasAs(); close(); }}>
+                  <Download aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="mr-auto">{t('canvas.saveDocumentAs')}</span>
+                  <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
+                </button>
+                <button type="button" data-menu-item className={menuItemClass}
+                  onClick={() => { close(); canvasFileInput.current?.click(); }}>
+                  <Upload aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="mr-auto">{t('canvas.openDocument')}</span>
+                  <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
+                </button>
+              </div>
+              <div className="mt-1 border-t border-(--cl-border) pt-1">
+                <div className={menuHeading}>{t('stage.menuPreferences')}</div>
+                <button type="button" data-menu-item className={menuItemClass} onClick={() => shell.cycleTheme()}>
+                  <ShellThemeIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="mr-auto">{t('stage.workbenchTheme')}</span>
+                  <span className="text-(color:--cl-text-subtle)">{shellThemeValue}</span>
+                </button>
+                <button type="button" data-menu-item className={menuItemClass}
+                  onClick={() => { setTheme(theme === 'dark' ? 'light' : 'dark'); close(); }}>
+                  {theme === 'dark' ? <Moon aria-hidden="true" className="size-3.5 shrink-0" /> : <Sun aria-hidden="true" className="size-3.5 shrink-0" />}
+                  <span className="mr-auto">{t('stage.specimenTheme')}</span>
+                  <span className="text-(color:--cl-text-subtle)">{t(theme === 'dark' ? 'stage.themeDark' : 'stage.themeLight')}</span>
+                </button>
+                <button type="button" data-menu-item className={menuItemClass}
+                  onClick={() => { setWindowFocused(!windowFocused); close(); }}>
+                  {windowFocused ? <Eye aria-hidden="true" className="size-3.5 shrink-0" /> : <EyeOff aria-hidden="true" className="size-3.5 shrink-0" />}
+                  <span className="mr-auto">{t('stage.windowFocus')}</span>
+                  <span className="text-(color:--cl-text-subtle)">{t(windowFocused ? 'stage.focused' : 'stage.blurred')}</span>
+                </button>
+                <button type="button" data-menu-item className={menuItemClass}
+                  onClick={() => { setLocale(locale === 'en' ? 'zh-CN' : 'en'); close(); }}>
+                  <Languages className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="mr-auto">{t('stage.language')}</span>
+                  <span className="text-(color:--cl-text-subtle)">{t('stage.languageName')}</span>
+                </button>
+                <button type="button" data-menu-item className={menuItemClass} aria-pressed={showRulers} aria-keyshortcuts="Shift+R"
+                  onClick={() => { toggleRulers(); close(); }}>
+                  <Ruler aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="mr-auto">{t('canvas.showRulers')}</span>
+                  <kbd className="font-mono text-(color:--cl-text-subtle)">⇧R</kbd>
+                  {showRulers && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                </button>
+                {guides.length > 0 && <button type="button" data-menu-item className={`${menuItemClass} pl-7 text-(color:--cl-text-subtle)`}
+                  onClick={() => {
+                    if (!guideDrag.current) {
+                      updatePage((current) => ({ ...current, guides: [] }));
+                      setSelectedGuideId(null);
+                    }
+                    close();
+                  }}>
+                  {t('canvas.clearPageGuides')}
+                </button>}
+              </div>
+              <div className="mt-1 border-t border-(--cl-border) pt-1">
+                <div className={menuHeading}>{t('stage.menuHelp')}</div>
+                <button type="button" data-menu-item aria-haspopup="dialog" aria-keyshortcuts="?" className={menuItemClass}
+                  onClick={() => { close(); setSpacePressed(false); setGuideOpen(true); }}>
+                  <CircleHelp aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="mr-auto">{t('guide.title')}</span>
+                  <kbd className="font-mono text-(color:--cl-text-subtle)">?</kbd>
+                </button>
+                <button type="button" data-menu-item aria-haspopup="dialog" className={menuItemClass}
+                  onClick={() => { close(); setSpacePressed(false); setAboutOpen(true); }}>
+                  <Info aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="mr-auto">{t('about.title')}</span>
+                  <span className="inline-flex items-center gap-1 font-mono text-(color:--cl-text-subtle)">
+                    v{__CRAFT_LAB_VERSION__}
+                    {update && <span role="img" aria-label={t('about.updateAvailable')} className="size-1.5 rounded-full bg-(--cl-accent)" />}
+                  </span>
+                </button>
+              </div>
             </>}
-          </CanvasPopover></>}
+          </CanvasPopover>
+          <CanvasTooltip label={projectsLabel}><button type="button" onClick={onBack} aria-label={projectsLabel} className={auxiliaryControl}>
+            {backLabel ? <ArrowLeft aria-hidden="true" className="size-3.5" /> : <LayoutGrid size={15} aria-hidden="true" />}
+          </button></CanvasTooltip>
+          <span aria-hidden="true" className="mx-0.5 h-3.5 w-px shrink-0 bg-(--cl-border)" />
+          <div className="group/identity flex min-w-0 items-center gap-1">
+            <h1 className="min-w-0 truncate text-(length:--cl-font-body) font-semibold tracking-tight max-[359px]:sr-only">{manifest.title}</h1>
+            {manifest.version && <span className="hidden shrink-0 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-faint) lg:inline">
+              {/^[vV]/.test(manifest.version) ? manifest.version : `v${manifest.version}`}
+            </span>}
+            {!patternCanvas && <CanvasTooltip label={t('stage.editProject')}><button type="button"
+              className={`${sideControl} opacity-40 group-hover/identity:opacity-100 group-focus-within/identity:opacity-100 pointer-coarse:opacity-80`}
+              onClick={() => setEditingStudy(true)} aria-label={t('stage.editProject')}>
+              <Pencil aria-hidden="true" className="size-3.5" />
+            </button></CanvasTooltip>}
+            {!patternCanvas && <CanvasPopover panelClassName="w-64" tooltip={{ label: t('stage.statusSwitchTitle') }} trigger={
+              <button type="button" aria-label={t('stage.statusCurrent', { status: currentStatusMeta.label })}
+                className={`${canvasPillClass} h-6 max-w-32 shrink-0 max-sm:px-1`}>
+                <span className={`size-1.5 shrink-0 rounded-full ${currentStatusMeta.dot}`} />
+                <span className="hidden truncate text-(length:--cl-font-caption) font-medium sm:inline">{currentStatusMeta.label}</span>
+                <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+              </button>
+            }>
+              {(close) => <>
+                <div className={menuHeading}>{t('stage.statusTitle')}</div>
+                {statusPresets.map((option) => {
+                  const isCurrent = normalizeStatus(status) === option.value;
+                  return (
+                    <button key={option.value} type="button" data-menu-item aria-current={isCurrent ? 'true' : undefined}
+                      onClick={() => { void handleChangeStatus(option.value); close(); }}
+                      className={`${statusItemClass} ${isCurrent ? 'font-medium text-(color:--cl-text)' : ''}`}>
+                      <span className={`size-1.5 shrink-0 rounded-full ${option.dot}`} />
+                      <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                      {isCurrent && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                    </button>
+                  );
+                })}
+                <form onSubmit={(event) => {
+                  event.preventDefault();
+                  const trimmed = customStatusInput.trim();
+                  if (!trimmed) return;
+                  setCustomStatusInput('');
+                  void handleChangeStatus(trimmed);
+                  close();
+                }} className="mt-1 flex items-center gap-1.5 border-t border-(--cl-border) px-2 pt-2">
+                  <input type="text" value={customStatusInput} onChange={(event) => setCustomStatusInput(event.target.value)}
+                    aria-label={t('stage.statusCustomLabel')} placeholder={t('stage.statusCustomPlaceholder')}
+                    className="min-w-0 flex-1 rounded-(--cl-radius-control) border border-(--cl-border-strong) bg-(--cl-bg) px-2 py-1 text-(length:--cl-font-caption) outline-none focus:border-(--cl-accent)" />
+                  <button type="submit" disabled={!customStatusInput.trim()}
+                    className="rounded-(--cl-radius-control) bg-(--cl-inverse) px-2 py-1 text-(length:--cl-font-caption) font-medium text-(color:--cl-inverse-text) disabled:opacity-35">
+                    {t('stage.statusApply')}
+                  </button>
+                </form>
+              </>}
+            </CanvasPopover>}
+          </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -2168,83 +2250,10 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
               </span>
             </button></CanvasTooltip>}
           </div>
-          <span aria-hidden="true" className="h-4 w-px bg-(--cl-border)" />
-          <div data-topbar-auxiliary="true" className="flex items-center gap-px sm:gap-0.5">
+          {siteHomeEnabled && <>
+            <span aria-hidden="true" className="h-4 w-px bg-(--cl-border)" />
             <SiteHomeLink compact />
-            <QuickGuideButton className={auxiliaryControl} onClick={() => setGuideOpen(true)} />
-            <CanvasTooltip label={shellThemeLabel}><button type="button" className={auxiliaryControl} onClick={shell.cycleTheme} aria-label={shellThemeLabel}>
-              <ShellThemeIcon aria-hidden="true" className="size-3.5" />
-            </button></CanvasTooltip>
-            <CanvasPopover align="right" panelClassName="w-56" tooltip={{ label: t('stage.environment') }} trigger={
-              <button type="button" className={auxiliaryControl} aria-label={t('stage.environment')}>
-                <Settings2 aria-hidden="true" className="size-3.5" />
-              </button>
-            }>
-              {(close) => <>
-                <div className={menuHeading}>{t('stage.environment')}</div>
-                <button type="button" data-menu-item className={menuItemClass}
-                  onClick={() => { setTheme(theme === 'dark' ? 'light' : 'dark'); close(); }}>
-                  {theme === 'dark' ? <Moon aria-hidden="true" className="size-3.5 shrink-0" /> : <Sun aria-hidden="true" className="size-3.5 shrink-0" />}
-                  <span className="mr-auto">{t('stage.specimenTheme')}</span>
-                  <span className="text-(color:--cl-text-subtle)">{t(theme === 'dark' ? 'stage.themeDark' : 'stage.themeLight')}</span>
-                </button>
-                <button type="button" data-menu-item className={menuItemClass}
-                  onClick={() => { setWindowFocused(!windowFocused); close(); }}>
-                  {windowFocused ? <Eye aria-hidden="true" className="size-3.5 shrink-0" /> : <EyeOff aria-hidden="true" className="size-3.5 shrink-0" />}
-                  <span className="mr-auto">{t('stage.windowFocus')}</span>
-                  <span className="text-(color:--cl-text-subtle)">{t(windowFocused ? 'stage.focused' : 'stage.blurred')}</span>
-                </button>
-                <button type="button" data-menu-item className={menuItemClass}
-                  onClick={() => { setLocale(locale === 'en' ? 'zh-CN' : 'en'); close(); }}>
-                  <Languages className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="mr-auto">{t('stage.language')}</span><span className="text-(color:--cl-text-subtle)">{t('stage.languageName')}</span>
-                </button>
-                <button type="button" data-menu-item className={menuItemClass} aria-pressed={showRulers} aria-keyshortcuts="Shift+R"
-                  onClick={() => { toggleRulers(); close(); }}>
-                  <Ruler aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span className="mr-auto">{t('canvas.showRulers')}</span>
-                  <kbd className="font-mono text-(color:--cl-text-subtle)">⇧R</kbd>
-                  {showRulers && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
-                </button>
-                {guides.length > 0 && <button type="button" data-menu-item className={`${menuItemClass} pl-7 text-(color:--cl-text-subtle)`}
-                  onClick={() => {
-                    if (!guideDrag.current) {
-                      updatePage((current) => ({ ...current, guides: [] }));
-                      setSelectedGuideId(null);
-                    }
-                    close();
-                  }}>
-                  {t('canvas.clearPageGuides')}
-                </button>}
-                <div className="mt-1 border-t border-(--cl-border) pt-1">
-                  <div className={menuHeading}>{t('canvas.documentSection')}</div>
-                  <button type="button" data-menu-item className={menuItemClass}
-                    onClick={() => { void handleSaveCanvasAs(); close(); }}>
-                    <Download aria-hidden="true" className="size-3.5" />
-                    <span className="mr-auto">{t('canvas.saveDocumentAs')}</span>
-                    <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
-                  </button>
-                  <button type="button" data-menu-item className={menuItemClass}
-                    onClick={() => { close(); canvasFileInput.current?.click(); }}>
-                    <Upload aria-hidden="true" className="size-3.5" />
-                    <span className="mr-auto">{t('canvas.openDocument')}</span>
-                    <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
-                  </button>
-                </div>
-                <div className="mt-1 border-t border-(--cl-border) pt-1">
-                  <button type="button" data-menu-item aria-haspopup="dialog" className={menuItemClass}
-                    onClick={() => { close(); setSpacePressed(false); setAboutOpen(true); }}>
-                    <Info aria-hidden="true" className="size-3.5 shrink-0" />
-                    <span className="mr-auto">{t('about.title')}</span>
-                    <span className="inline-flex items-center gap-1 font-mono text-(color:--cl-text-subtle)">
-                      v{__CRAFT_LAB_VERSION__}
-                      {update && <span role="img" aria-label={t('about.updateAvailable')} className="size-1.5 rounded-full bg-(--cl-accent)" />}
-                    </span>
-                  </button>
-                </div>
-              </>}
-            </CanvasPopover>
-          </div>
+          </>}
         </div>
       </header>
 

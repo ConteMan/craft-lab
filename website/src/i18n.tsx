@@ -23,7 +23,7 @@ const en = {
   workflow: {
     heading: 'Complement, don’t compete.',
     body: 'Craft Lab works alongside Figma, pen.dev and Origami Studio. As agents get faster at generating code and prototypes, the design work before prototyping and after shipping keeps compounding in value.',
-    imageAlt: 'Craft Lab gallery with the Starter Showcase study',
+    imageAlt: 'Craft Lab projects with the Starter Showcase study',
     steps: [
       { phase: '01 · Before Prototype', title: 'Craft Lab', body: 'Study live interfaces, overlay references, and capture polymorphic pins, design decisions and tokens.' },
       { phase: '02 · Build & Prototype', title: 'Your Agents & Tools', body: 'Hand canvas.json, annotations.json and pnpm lab:context to Claude Code, Codex, Figma MCP, Pencil MCP or Origami.' },
@@ -85,7 +85,7 @@ const zh: typeof en = {
   workflow: {
     heading: '与设计工具互补。',
     body: 'Craft Lab 与 Figma、pen.dev 和 Origami Studio 协同工作。随着 Agent 生成代码与原型的速度不断提升，原型前的设计研究和交付后的视觉诊断愈发重要。',
-    imageAlt: 'Craft Lab 项目画廊与内置示例案例',
+    imageAlt: 'Craft Lab 项目列表与内置示例案例',
     steps: [
       { phase: '01 · 原型之前', title: 'Craft Lab', body: '拆解真实界面、叠加参考图，沉淀多态批注、设计决策与设计 Token。' },
       { phase: '02 · 构建与原型', title: '你的 Agent 与设计工具', body: '通过 canvas.json、annotations.json 和 craft-lab context，将上下文交给 Claude Code、Codex、Figma MCP、Pencil MCP 或 Origami。' },
