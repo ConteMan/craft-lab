@@ -3,6 +3,7 @@ dist/
 .DS_Store
 *.tsbuildinfo
 *.log
+/build-revision.txt
 studies/*
 !studies/.gitkeep
 

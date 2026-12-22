@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight, Check, CircleHelp, Copy, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
+import { projectLinks } from '../lib/projectLinks';
 import { CanvasTooltip } from './CanvasTooltip';
 
 const shortcuts = [
@@ -128,7 +129,7 @@ export function QuickGuideModal({ onClose }: { onClose: () => void }) {
               </li>)}
             </ul>
             <p className="sr-only" role="status">{copyResult && (copyResult.success ? t('guide.copied', { command: copyResult.command }) : t('guide.copyFailed'))}</p>
-            <a href="https://craftlab.conteman.com" target="_blank" rel="noreferrer" className="cl-link mt-4 inline-flex items-center gap-1 text-(color:--cl-text-subtle)">
+            <a href={projectLinks.website} target="_blank" rel="noreferrer" className="cl-link mt-4 inline-flex items-center gap-1 text-(color:--cl-text-subtle)">
               {t('guide.website')} <ArrowUpRight size={13} aria-hidden="true" />
             </a>
           </section>

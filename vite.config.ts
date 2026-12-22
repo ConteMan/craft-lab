@@ -21,13 +21,17 @@ const ROOT_DIR = process.cwd();
 
 function resolveCommit(): string {
   try {
-    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
-      cwd: ROOT_DIR,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim() || 'dev';
+    if (fsSync.existsSync(path.join(ROOT_DIR, '.git'))) {
+      return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+        cwd: ROOT_DIR,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+    }
+    const commit = fsSync.readFileSync(path.join(ROOT_DIR, 'build-revision.txt'), 'utf8').trim();
+    return /^[a-f0-9]{7,}$/.test(commit) ? commit : '';
   } catch {
-    return 'dev';
+    return '';
   }
 }
 

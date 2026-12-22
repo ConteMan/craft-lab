@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Bookmark,
   Check,
-  Copy,
   Layers,
   LayoutGrid,
   List,
@@ -24,7 +23,7 @@ import { localized, teardownHref } from '../lib/research-routes';
 import { getStatusMeta, normalizeStatus } from '../lib/status';
 import { useShellTheme } from '../lib/theme';
 import { BrandLogo } from './BrandLogo';
-import { CanvasPopover } from './CanvasPopover';
+import { AboutModal } from './AboutModal';
 import { CanvasTooltip } from './CanvasTooltip';
 import { LocaleToggle } from './LocaleToggle';
 import { QuickGuideButton, QuickGuideModal, handleQuickGuideShortcut } from './QuickGuideModal';
@@ -66,11 +65,12 @@ interface GalleryProps {
   documents: string[];
   patterns: ResearchPattern[];
   diagnostics: ResearchDiagnostic[];
+  update: UpdateInfo | null;
   initialKind?: 'all' | 'pattern';
   onOpenStudy: (slug: string) => void;
 }
 
-export function Gallery({ studies, documents, patterns, diagnostics, initialKind = 'all', onOpenStudy }: GalleryProps) {
+export function Gallery({ studies, documents, patterns, diagnostics, update, initialKind = 'all', onOpenStudy }: GalleryProps) {
   const { t, locale } = useI18n();
   const [filterKind, setFilterKind] = useState<'all' | StudyKind | 'pattern'>(initialKind);
   const [filterStatus, setFilterStatus] = useState<string | null>(null);
@@ -80,12 +80,9 @@ export function Gallery({ studies, documents, patterns, diagnostics, initialKind
   const [layout, setLayout] = useState(readLayout);
   const [modal, setModal] = useState<'create' | LoadedStudy | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [importState, setImportState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [notice, setNotice] = useState(readNotice);
-  const [update, setUpdate] = useState<UpdateInfo | null>(null);
-  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null);
-  const updateRequest = useRef<Promise<UpdateInfo | null> | null>(null);
-  const upgradeCodeRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const { mode, resolved, cycleTheme } = useShellTheme();
   const ThemeIcon = mode === 'system' ? Monitor : mode === 'light' ? Sun : Moon;
@@ -99,37 +96,8 @@ export function Gallery({ studies, documents, patterns, diagnostics, initialKind
   const totalPending = projects.reduce((sum, project) => sum + project.pending, 0);
 
   useEffect(() => {
-    let active = true;
-    updateRequest.current ??= fetch('/api/meta/update').then((response) => {
-      if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return null;
-      return response.json() as Promise<UpdateInfo>;
-    }).catch(() => null);
-    void updateRequest.current.then((result) => {
-      if (active && result?.updateAvailable && result.latestVersion && result.upgradeCommand) setUpdate(result);
-    });
-    return () => { active = false; };
-  }, []);
-
-  async function copyUpgradeCommand() {
-    if (!update) return;
-    try {
-      await navigator.clipboard.writeText(update.upgradeCommand);
-      setCopyStatus('copied');
-    } catch {
-      if (upgradeCodeRef.current) {
-        const range = document.createRange();
-        range.selectNodeContents(upgradeCodeRef.current);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-      }
-      setCopyStatus('failed');
-    }
-  }
-
-  useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
-      if (modal || guideOpen || event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (modal || guideOpen || aboutOpen || event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
       if (handleQuickGuideShortcut(event, () => setGuideOpen(true))) return;
       const editing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]');
       if (event.key === '/' && !editing) {
@@ -143,7 +111,7 @@ export function Gallery({ studies, documents, patterns, diagnostics, initialKind
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [modal, guideOpen, query]);
+  }, [modal, guideOpen, aboutOpen, query]);
 
   useEffect(() => {
     if (!notice) return;
@@ -235,6 +203,7 @@ export function Gallery({ studies, documents, patterns, diagnostics, initialKind
   const canLoadDemo = !studies.some(({ manifest }) => manifest.slug === 'starter-showcase');
   const loadingStarter = importState === 'loading';
   const version = `v${__CRAFT_LAB_VERSION__}`;
+  const aboutLabel = t(update ? 'about.updateHint' : 'about.title');
   const versionClass = `inline-flex items-center gap-1 rounded-(--cl-radius-control) px-1 py-1 font-mono text-[10px] leading-none text-(color:--cl-text-muted) ${focusClass}`;
 
   return (
@@ -244,29 +213,12 @@ export function Gallery({ studies, documents, patterns, diagnostics, initialKind
           <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
             <BrandLogo size={22} className="shrink-0" />
             <span className="text-(length:--cl-font-title) font-semibold tracking-tight">{t('gallery.title')}</span>
-            {update ? <CanvasPopover panelClassName="w-64" onOpenChange={() => setCopyStatus(null)}
-              tooltip={{ label: t('gallery.updateAvailable') }} trigger={
-                <button type="button" aria-label={`${version} · ${t('gallery.updateAvailable')}`} className={`${versionClass} hover:bg-(--cl-hover)`}>
-                  {version}<span aria-hidden="true" className="size-1.5 rounded-full bg-(--cl-accent)" />
-                </button>
-              }>
-              <div className="space-y-2 p-2 text-(length:--cl-font-body)">
-                <div className="font-medium">{version} → v{update.latestVersion}</div>
-                <div className="text-(color:--cl-text-subtle)">{t('gallery.installChannel', { channel: update.channel })}</div>
-                <code ref={upgradeCodeRef} className="block whitespace-normal break-all rounded-(--cl-radius-control) bg-(--cl-hover) p-2 font-mono text-xs">{update.upgradeCommand}</code>
-                <button type="button" data-menu-item onClick={copyUpgradeCommand} className={`${secondaryClass} w-full`}>
-                  {copyStatus === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                  {t(copyStatus === 'copied' ? 'gallery.updateCopied' : 'gallery.copyUpdate')}
-                </button>
-                <span role="status" className={copyStatus === 'failed' ? 'block text-(color:--cl-text-subtle)' : 'sr-only'}>
-                  {copyStatus === 'failed' ? t('guide.copyFailed') : copyStatus === 'copied' ? t('gallery.updateCopied') : ''}
-                </span>
-              </div>
-            </CanvasPopover> : <CanvasTooltip label={`${version} · ${__CRAFT_LAB_COMMIT__}`}>
-              <span tabIndex={0} className={versionClass}>
-                {version}
-              </span>
-            </CanvasTooltip>}
+            <CanvasTooltip label={aboutLabel}>
+              <button type="button" aria-haspopup="dialog" aria-label={`${aboutLabel} · ${version}`}
+                onClick={(event) => { event.currentTarget.focus(); setAboutOpen(true); }} className={`${versionClass} hover:bg-(--cl-hover)`}>
+                {version}{update && <span aria-hidden="true" className="size-1.5 rounded-full bg-(--cl-accent)" />}
+              </button>
+            </CanvasTooltip>
             <span aria-hidden="true" className="hidden h-3.5 w-px bg-(--cl-border) md:inline-block" />
             <span className="hidden truncate text-(length:--cl-font-body) text-(color:--cl-text-subtle) md:inline">
               {t('gallery.subtitle')}
@@ -584,6 +536,7 @@ export function Gallery({ studies, documents, patterns, diagnostics, initialKind
         </details>}
       </main>
       {guideOpen && <QuickGuideModal onClose={() => setGuideOpen(false)} />}
+      {aboutOpen && <AboutModal update={update} onClose={() => setAboutOpen(false)} />}
       {modal === 'create' && <StudyModal mode="create" onClose={() => setModal(null)} onComplete={completeMutation} />}
       {modal && modal !== 'create' && <StudyModal mode="edit" manifest={modal.manifest} onClose={() => setModal(null)} onComplete={completeMutation} />}
     </div>

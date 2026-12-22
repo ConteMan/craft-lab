@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-22
+
+### Added
+- **Built-in About modal & project links / 工作台内置 About 弹窗与项目闭环**：Click the version badge in Gallery or open **About Craft Lab** from the canvas Environment menu to inspect version and commit info (one-click copy), view upgrade commands when updates are available, jump to the Website, Changelog, GitHub, or npm, and browse recent bilingual release notes offline. 在画廊点击版本号或在画布「环境设置」菜单点击「关于 Craft Lab」即可打开 About 弹窗，支持一键复制版本与提交号、整合新版本升级命令、直达官网/更新日志/GitHub/npm，并离线浏览最近 5 个版本的中英文更新日志。
+
 ## [0.27.0] - 2026-12-21
 
 ### Added

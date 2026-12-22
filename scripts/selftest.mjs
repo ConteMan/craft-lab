@@ -25,6 +25,13 @@ assert.deepEqual(names(reviewMap).sort(), anchors.sort(), 'Anchor map drift');
 
 const transpile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
+const [sharedChangelog, websiteChangelog] = await Promise.all([read('src/lib/changelog.ts'), read('website/src/changelog.ts')]);
+assert.match(websiteChangelog.trim(), /^export \* from ['"]\.\.\/\.\.\/src\/lib\/changelog['"];?$/, 'Website must re-export the shared changelog');
+const { releases } = await import(moduleUrl(transpile(sharedChangelog)));
+assert.ok(releases.length >= 5, 'About needs five recent releases');
+for (const { version, summary } of releases) {
+  assert.ok(summary.en?.trim() && summary['zh-CN']?.trim(), `Release ${version} must have both summaries`);
+}
 const layoutUrl = moduleUrl(transpile(await read('src/lib/canvasLayout.ts')));
 const { reorderCanvasPages, toCanvasDocument } = await import(layoutUrl);
 const { applyCanvasSnapshot, captureCanvasSnapshot, createCanvasHistory, pushCanvasHistory, redoCanvasHistory, undoCanvasHistory } =

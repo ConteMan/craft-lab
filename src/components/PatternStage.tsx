@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { UpdateInfo } from '../../scripts/lib/update-check.mjs';
 import { useI18n } from '../lib/i18n';
 import { buildPatternCanvas, patternMembers } from '../lib/patternCanvas';
 import type { ResearchDocument, ResearchPattern } from '../lib/research-types';
 import { SpecimenStage } from './SpecimenStage';
 
-export function PatternStage({ pattern }: { pattern: ResearchPattern }) {
+export function PatternStage({ pattern, update }: { pattern: ResearchPattern; update: UpdateInfo | null }) {
   const { locale } = useI18n();
   const [documents, setDocuments] = useState<Record<string, ResearchDocument>>();
   useEffect(() => {
@@ -21,5 +22,5 @@ export function PatternStage({ pattern }: { pattern: ResearchPattern }) {
   }, [pattern, locale]);
   const canvas = useMemo(() => documents && buildPatternCanvas(pattern, locale, documents), [pattern, locale, documents]);
   if (!canvas) return <p role="status" className="p-5">{locale === 'en' ? 'Loading evidence…' : '正在加载证据…'}</p>;
-  return <SpecimenStage study={canvas.study} patternCanvas={canvas} onBack={() => { window.location.hash = '#/patterns'; }} />;
+  return <SpecimenStage study={canvas.study} update={update} patternCanvas={canvas} onBack={() => { window.location.hash = '#/patterns'; }} />;
 }

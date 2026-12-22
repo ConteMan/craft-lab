@@ -15,6 +15,7 @@ import {
   Image as ImageIcon,
   ImagePlus,
   Inbox,
+  Info,
   Languages,
   Layers,
   MapPin,
@@ -37,6 +38,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import type { UpdateInfo } from '../../scripts/lib/update-check.mjs';
 import type {
   AnnotationAnchor,
   AnnotationItem,
@@ -60,6 +62,7 @@ import {
 import { applyCanvasSnapshot, captureCanvasSnapshot, createCanvasHistory, pushCanvasHistory, redoCanvasHistory, snapshotsEqual, undoCanvasHistory,
   type CanvasHistory, type CanvasHistorySnapshot } from '../lib/canvasHistory';
 import { computeMoveSnap, computeResizeSnap, type Rect, type SnapLine } from '../lib/canvasSnap';
+import { AboutModal } from './AboutModal';
 import { ArtboardCard } from './ArtboardCard';
 import { CanvasAnnotationDraftPin, CanvasAnnotationPin, CanvasAnnotationPopover } from './CanvasAnnotationPopover';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
@@ -95,6 +98,7 @@ import { clearLocalCanvasDraft, defaultStudyStorage, loadLocalCanvasDraft, saveL
 
 interface SpecimenStageProps {
   study: LoadedStudy;
+  update: UpdateInfo | null;
   onBack: () => void;
   backLabel?: string;
   docHref?: string;
@@ -193,12 +197,13 @@ function samePageContent(left: CanvasPage[], right: CanvasPage[]) {
   });
 }
 
-export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget, readerParams, readerAlternate, canvasLinks = [], patternCanvas }: SpecimenStageProps) {
+export function SpecimenStage({ study, update, onBack, backLabel, docHref, canvasTarget, readerParams, readerAlternate, canvasLinks = [], patternCanvas }: SpecimenStageProps) {
   const { t, locale, setLocale } = useI18n();
   const shell = useShellTheme();
   const [manifest, setManifest] = useState(study.manifest);
   const [editingStudy, setEditingStudy] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   const [SpecimenComp, setSpecimenComp] = useState<ComponentType<SpecimenProps> | null>(null);
   const status = normalizeStatus(manifest.status);
@@ -1233,7 +1238,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
 
   function handleKeyDown(event: KeyboardEvent) {
     const target = event.target as Element | null;
-    if (comparing) return;
+    if (comparing || aboutOpen) return;
     if (event.key === 'Alt' && nodeDrag.current?.delta) {
       const { delta, move } = nodeDrag.current;
       move(delta.dx, delta.dy, true);
@@ -2107,6 +2112,17 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
                     <span className="font-mono text-(color:--cl-text-subtle)">.json</span>
                   </button>
                 </div>
+                <div className="mt-1 border-t border-(--cl-border) pt-1">
+                  <button type="button" data-menu-item aria-haspopup="dialog" className={menuItemClass}
+                    onClick={() => { close(); setSpacePressed(false); setAboutOpen(true); }}>
+                    <Info aria-hidden="true" className="size-3.5 shrink-0" />
+                    <span className="mr-auto">{t('about.title')}</span>
+                    <span className="inline-flex items-center gap-1 font-mono text-(color:--cl-text-subtle)">
+                      v{__CRAFT_LAB_VERSION__}
+                      {update && <span role="img" aria-label={t('about.updateAvailable')} className="size-1.5 rounded-full bg-(--cl-accent)" />}
+                    </span>
+                  </button>
+                </div>
               </>}
             </CanvasPopover>
           </div>
@@ -2505,6 +2521,7 @@ export function SpecimenStage({ study, onBack, backLabel, docHref, canvasTarget,
         <a className="research-control" href={teardownHref(patternCanvas.evidence[evidenceId].slug, { snapshot: patternCanvas.evidence[evidenceId].snapshot.id })}>{reviewCopy[locale].review}</a>
       </EvidenceLightbox>}
       {guideOpen && <QuickGuideModal onClose={() => setGuideOpen(false)} />}
+      {aboutOpen && <AboutModal update={update} onClose={() => setAboutOpen(false)} />}
       {editingStudy && <StudyModal mode="edit" manifest={manifest} onClose={() => setEditingStudy(false)}
         onComplete={(notice, updatedManifest) => {
           setEditingStudy(false);

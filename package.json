@@ -1,6 +1,6 @@
 {
   "name": "craft-lab",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "description": "A local-first design context and research workbench for people and AI agents.",
   "license": "MIT",
   "homepage": "https://craftlab.conteman.com",
@@ -34,11 +34,13 @@
     "src",
     "public",
     "examples",
+    "build-revision.txt",
     "index.html",
     "vite.config.ts",
     "tsconfig.json"
   ],
   "scripts": {
+    "prepack": "node scripts/stamp-build-revision.mjs",
     "dev": "vite --host 127.0.0.1 --port 4330",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4330",

@@ -27,6 +27,10 @@ Edit the Markdown in an external editor. Use `## Heading {#stable-id}` for a sta
 
 案例内路由共享同一舞台实例。拆解、标注索引和规范共用非模态阅读分屏，长文出处可原位定位画板，证据灯箱展示原图与实测读数。
 
+Gallery version or canvas Environment menu → `AboutModal` ← `src/lib/changelog.ts` → `website/src/changelog.ts`. `App` shares one local update check between workbench routes. The static Demo bundles the release notes.
+
+画廊版本号与画布环境菜单共用关于弹窗。官网与工作台共用更新日志，本地工作台在应用层检查更新，静态演示随包提供最近版本记录。
+
 `CanvasPageSwitcher` → `SpecimenStage.updateLayout` → `canvas.json`. Drag or use Alt/Option + ↑ or ↓ on a focused page item. Order changes are tracked in undo/redo. `?page=` continues to resolve by page ID.
 
 页面切换器支持拖拽和键盘排序。顺序写入 `canvas.json` 并进入撤销/重做历史，深链仍按页面 ID 定位。
