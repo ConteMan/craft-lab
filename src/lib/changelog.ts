@@ -11,6 +11,16 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.29.1', date: '2026-12-22',
+    summary: { en: 'Translucent annotation highlights, precise inner-element picking, and draggable annotation pins.', 'zh-CN': '修复批注高亮遮挡与子元素无法选中，支持自由批注点位拖拽定位。' },
+    changes: {
+      fixed: [
+        { en: 'Use a translucent hover highlight in annotate mode and select specific inner elements inside [data-callout] regions instead of snapping to the outer container.', 'zh-CN': '批注悬停高亮改为 12% 半透明不再遮挡内容，并精准选中 [data-callout] 容器内的具体按钮、文字与控件。' },
+        { en: 'Support dragging draft and saved canvas/image annotation pins with live popover tracking and persisted coordinates.', 'zh-CN': '草稿 + 点位与已保存的自由/参考图批注点位均支持直接拖拽定位并持久化坐标。' },
+      ],
+    },
+  },
+  {
     version: '0.29.0', date: '2026-12-22',
     summary: { en: 'Quieter note & callout cards with floating toolbars, custom hex colors, and two-axis resizing.', 'zh-CN': '说明卡与拆解卡交互减噪：外沿轻工具条、单色点自由选色与宽高双向缩放。' },
     changes: {

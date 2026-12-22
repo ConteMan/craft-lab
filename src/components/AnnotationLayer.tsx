@@ -4,6 +4,7 @@ import { Check, Link2, Trash2, X } from 'lucide-react';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
 import type { AnnotationItem, AnnotationTag, CalloutItem } from '../types';
 import { getAnnotationAnchor } from '../lib/annotations';
+import { buildUniqueSelector, findUniqueTarget } from '../lib/annotationTarget';
 import type { AnnotationPayload } from '../lib/storageAdapter';
 import { getIframeTargetClip, observeCanvasContent } from './CalloutOverlay';
 import { CanvasTooltip } from './CanvasTooltip';
@@ -14,79 +15,6 @@ export const TAG_META: Record<AnnotationTag, { color: string; bg: string }> = {
   question: { color: 'text-(color:--cl-warning-text)', bg: 'bg-(--cl-warning)/10 border-(--cl-warning)/25' },
   pattern: { color: 'text-(color:--cl-accent-text)', bg: 'bg-(--cl-accent-soft) border-(--cl-accent)/25' },
 };
-
-function findUniqueTarget(root: HTMLElement | Document, selector: string) {
-  if (!selector) return null;
-  try {
-    const matches = root.querySelectorAll(selector);
-    return matches.length === 1 ? matches[0] : null;
-  } catch {
-    return null;
-  }
-}
-
-function buildUniqueSelector(
-  el: Element,
-  root: HTMLElement | Document
-): { selector: string; label: string; anchor: Element } {
-  const calloutEl = el.closest('[data-callout]');
-  if (calloutEl && root.contains(calloutEl)) {
-    const key = calloutEl.getAttribute('data-callout') || '';
-    const selector = `[data-callout="${CSS.escape(key)}"]`;
-    if (findUniqueTarget(root, selector) === calloutEl) {
-      return { selector, label: key, anchor: calloutEl };
-    }
-  }
-
-  const tag = el.tagName.toLowerCase();
-  const text = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24);
-  const shortClasses = Array.from(el.classList)
-    .filter((c) => c && !c.startsWith('__') && c.length < 32)
-    .slice(0, 2);
-  const shortDesc = shortClasses.length > 0 ? `${tag}.${shortClasses.join('.')}` : tag;
-  const label = text ? `${shortDesc} · "${text}"` : shortDesc;
-
-  if (el.id) {
-    const selector = `#${CSS.escape(el.id)}`;
-    if (findUniqueTarget(root, selector) === el) {
-      return { selector, label: `${tag}#${el.id}`, anchor: el };
-    }
-  }
-
-  // Walk up to build a unique CSS selector within root
-  const parts: string[] = [];
-  let cur: Element | null = el;
-  const stopNode = 'body' in root ? root.documentElement : root;
-
-  while (cur && cur !== stopNode && cur.tagName !== 'HTML') {
-    const curTag = cur.tagName.toLowerCase();
-    const cls = Array.from(cur.classList)
-      .filter((c) => c && !c.startsWith('__') && c.length < 32)
-      .slice(0, 2)
-      .map(CSS.escape);
-
-    const id = cur.id && `#${CSS.escape(cur.id)}`;
-    let seg = id || (cls.length > 0 ? `${curTag}.${cls.join('.')}` : curTag);
-
-    const parent: HTMLElement | null = cur.parentElement;
-    if (parent) {
-      const sameTagSiblings = Array.from(parent.children).filter(
-        (child) => child.tagName === cur!.tagName
-      );
-      if (sameTagSiblings.length > 1) {
-        const idx = sameTagSiblings.indexOf(cur) + 1;
-        seg += `:nth-of-type(${idx})`;
-      }
-    }
-
-    parts.unshift(seg);
-    const candidate = parts.join(' > ');
-    if (findUniqueTarget(root, candidate) === el) return { selector: candidate, label, anchor: el };
-    cur = parent;
-  }
-
-  return { selector: parts.join(' > ') || shortDesc, label, anchor: el };
-}
 
 export interface PickedCalloutTarget {
   selector: string;
@@ -556,8 +484,9 @@ export function AnnotationLayer({
       {/* Hover element highlight in annotate mode */}
       {(active || onPickTarget) && hoverBox && (
         <div
-          className="pointer-events-none absolute rounded border-[1.5px] border-(--cl-accent) bg-(--cl-accent-soft) transition-all duration-75"
+          className="pointer-events-none absolute rounded border-[1.5px] border-(--cl-accent) transition-all duration-75"
           style={{
+            backgroundColor: 'color-mix(in srgb, var(--cl-accent) 12%, transparent)',
             left: hoverBox.left,
             top: hoverBox.top,
             width: hoverBox.width,

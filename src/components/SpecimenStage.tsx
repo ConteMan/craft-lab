@@ -40,7 +40,6 @@ import {
 } from 'lucide-react';
 import type { UpdateInfo } from '../../scripts/lib/update-check.mjs';
 import type {
-  AnnotationAnchor,
   AnnotationItem,
   CalloutItem,
   LoadedStudy,
@@ -48,7 +47,7 @@ import type {
   StageMode,
   StudyStatus,
 } from '../types';
-import { annotationLocation, clampAnnotationPercent, getAnnotationAnchor } from '../lib/annotations';
+import { annotationLocation, clampAnnotationPercent, getAnnotationAnchor, type CanvasAnnotationAnchor as CanvasAnchor } from '../lib/annotations';
 import type { CanvasTarget } from '../lib/research-types';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
 import { getPresetsForKind, getStatusMeta, normalizeStatus } from '../lib/status';
@@ -126,6 +125,7 @@ const emptyAction = `${topControl} border border-(--cl-border) bg-(--cl-bg) px-2
 const textInput = 'input, textarea, select, [role="textbox"], [contenteditable]';
 const annotationBackgroundExclusions = '[data-artboard], [data-canvas-image], [data-canvas-note], [data-canvas-group], [data-annotation-ui], header, button, input, textarea';
 const annotationClickDistance = 5;
+const annotationPinDragDistance = 4;
 const dockStorageKey = 'craft-lab:dock-position:v1';
 const rulersStorageKey = 'craft-lab:show-rulers:v1';
 
@@ -162,9 +162,19 @@ function clampDockPosition(position: DockPosition, dock: HTMLElement): DockPosit
   };
 }
 
-type CanvasAnchor = Extract<AnnotationAnchor, { kind: 'node' | 'canvas' }>;
 type ImageAnchor = Extract<CanvasAnchor, { kind: 'node' }>;
 type CanvasAnnotation = { item: AnnotationItem; anchor: CanvasAnchor; number: number };
+type AnnotationPinDrag = {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  offsetX: number;
+  offsetY: number;
+  image?: HTMLImageElement;
+  anchor: CanvasAnchor;
+  item?: AnnotationItem;
+  moved: boolean;
+};
 
 function zoomCanvasAtPoint(camera: CanvasCamera, nextZoom: number, x: number, y: number) {
   if (camera.zoom < MIN_ZOOM && nextZoom <= camera.zoom) return camera;
@@ -228,6 +238,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   const [annotations, setAnnotations] = useState<AnnotationItem[]>(study.initialAnnotations);
   const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null);
   const [draftAnchor, setDraftAnchor] = useState<CanvasAnchor | null>(null);
+  const [pinPositions, setPinPositions] = useState(() => new Map<string, CanvasAnchor>());
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [docDrawerOpen, setDocDrawerOpen] = useState(Boolean(readerParams || patternCanvas));
   const [docTab, setDocTab] = useState<SpecDocTab>(readerParams ? 'teardown' : 'callouts');
@@ -337,6 +348,9 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   const deferredChanges = useRef<LayoutChange[]>([]);
   const panStart = useRef<{ pointerId: number; screenX: number; screenY: number; camera: CanvasCamera } | null>(null);
   const annotationPress = useRef<{ pointerId: number; x: number; y: number; screenX: number; screenY: number; image: HTMLImageElement | null; moved: boolean } | null>(null);
+  const annotationPinDrag = useRef<AnnotationPinDrag | null>(null);
+  const draggedPinClick = useRef<string | null>(null);
+  const savingPinPositions = useRef(new Set<string>());
   const annotationPin = useRef<HTMLElement | null>(null);
   const bindAnnotationPin = useCallback((element: HTMLElement | null) => { annotationPin.current = element; }, []);
   const followingBoard = useRef<{ id: string; viewId: string; fit?: boolean } | null>(null);
@@ -507,6 +521,9 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     gesturePointer.current = null;
     panStart.current = null;
     annotationPress.current = null;
+    const draggedItem = annotationPinDrag.current?.item;
+    if (draggedItem) previewPinPosition(draggedItem.id);
+    annotationPinDrag.current = null;
     setBoardGesture(false);
     setIsPanning(false);
     setSpacePressed(false);
@@ -1176,7 +1193,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     let mounted = true;
     const slug = study.manifest.slug;
     if (patternCanvas) { setCalloutsReady(true); return; }
-    if (import.meta.env.DEV) void defaultStudyStorage.loadAnnotations(slug, study.initialAnnotations).then((items) => {
+    void defaultStudyStorage.loadAnnotations(slug, study.initialAnnotations).then((items) => {
       if (mounted) setAnnotations(items);
     });
     const calloutSource = canvasTarget && !import.meta.env.DEV ? Promise.resolve(study.callouts) : defaultStudyStorage.loadCallouts(slug, study.callouts);
@@ -1197,7 +1214,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   const handleWheel = useCallback((event: WheelEvent, frame?: HTMLIFrameElement) => {
     const element = viewportRef.current;
     const target = event.target;
-    if (!element || gesturePointer.current !== null || panStart.current ||
+    if (!element || gesturePointer.current !== null || panStart.current || annotationPinDrag.current ||
         (target instanceof Element && target.closest('[data-floating-ui], [data-canvas-note] textarea'))) return;
     if (!event.ctrlKey && !event.metaKey && !handActive && target instanceof Element) {
       const scrollFrame = target.closest<HTMLElement>('[data-specimen-content].overflow-auto');
@@ -1347,7 +1364,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   });
 
   function startPan(pointerId: number, screenX: number, screenY: number) {
-    if (panStart.current || gesturePointer.current !== null) return false;
+    if (panStart.current || gesturePointer.current !== null || annotationPinDrag.current) return false;
     cameraUsed.current = true;
     followingBoard.current = null;
     followingImagePin.current = null;
@@ -1377,7 +1394,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
         !(event.button === 1 || (handActive && !target.closest('input, textarea, button'))))) return;
     if (target.closest('[data-canvas-guide], [data-canvas-ruler], [data-canvas-ruler-corner]')) return;
     if (event.button === 0) setSelectedGuideId(null);
-    if (event.button === 0 && target.closest('[data-canvas-pin]')) return;
+    if (event.button === 0 && (annotationPinDrag.current || target.closest('[data-canvas-pin], [data-canvas-annotation-draft]'))) return;
     if (event.button === 0 && event.isPrimary && annotatingCanvas && !annotationPress.current && !panStart.current && gesturePointer.current === null) {
       const image = target.closest<HTMLImageElement>('img[data-canvas-image-content]');
       const bounds = event.currentTarget.getBoundingClientRect();
@@ -1442,6 +1459,89 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
       setDraftAnchor({ kind: 'canvas', pageId: page.id, ...worldPoint(event.clientX - rect.left, event.clientY - rect.top) });
     }
     setSelectedAnnId(null);
+  }
+
+  function startAnnotationPinDrag(event: React.PointerEvent<HTMLElement>, anchor: CanvasAnchor, item?: AnnotationItem) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.stopPropagation();
+    draggedPinClick.current = null;
+    if (annotationPinDrag.current || panStart.current || gesturePointer.current !== null || (item && savingPinPositions.current.has(item.id))) return;
+
+    const pin = event.currentTarget;
+    const rect = pin.getBoundingClientRect();
+    const image = anchor.kind === 'node'
+      ? pin.closest('[data-canvas-image]')?.querySelector<HTMLImageElement>('[data-canvas-image-content]') ?? undefined
+      : undefined;
+    followingImagePin.current = null;
+    annotationPinDrag.current = {
+      pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+      offsetX: rect.left + rect.width / 2 - event.clientX, offsetY: rect.top + rect.height / 2 - event.clientY,
+      image, anchor, item, moved: false,
+    };
+    event.preventDefault();
+    pin.setPointerCapture(event.pointerId);
+  }
+
+  function movedPinAnchor(event: React.PointerEvent<HTMLElement>, drag: AnnotationPinDrag): CanvasAnchor | undefined {
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < annotationPinDragDistance) return;
+    drag.moved = true;
+    const clientX = event.clientX + drag.offsetX;
+    const clientY = event.clientY + drag.offsetY;
+    const { anchor } = drag;
+    if (anchor.kind === 'node') {
+      const bounds = drag.image?.getBoundingClientRect();
+      if (!bounds?.width || !bounds.height) return;
+      return { ...anchor, xPct: clampAnnotationPercent((clientX - bounds.left) / bounds.width),
+        yPct: clampAnnotationPercent((clientY - bounds.top) / bounds.height) };
+    }
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return { ...anchor, ...worldPoint(clientX - bounds.left, clientY - bounds.top) };
+  }
+
+  function previewPinPosition(id: string, anchor?: CanvasAnchor) {
+    setPinPositions((current) => {
+      if (!anchor && !current.has(id)) return current;
+      const next = new Map(current);
+      if (anchor) next.set(id, anchor);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  function moveAnnotationPin(event: React.PointerEvent<HTMLElement>) {
+    const drag = annotationPinDrag.current;
+    if (drag?.pointerId !== event.pointerId) return;
+    const anchor = movedPinAnchor(event, drag);
+    if (!anchor) return;
+    if (drag.item) previewPinPosition(drag.item.id, anchor);
+    else setDraftAnchor((current) => current && anchor);
+  }
+
+  async function persistPinPosition(item: AnnotationItem, anchor: CanvasAnchor) {
+    savingPinPositions.current.add(item.id);
+    try {
+      const result = await defaultStudyStorage.updateAnnotation(manifest.slug, item.id, { anchor, expectedUpdatedAt: item.updatedAt ?? item.createdAt });
+      if (result) setAnnotations((items) => items.map((entry) => entry.id === item.id ? result.annotation : entry));
+      else showCanvasNotice('error', t('canvas.annotationSaveFailed'));
+    } finally {
+      savingPinPositions.current.delete(item.id);
+      previewPinPosition(item.id);
+    }
+  }
+
+  function endAnnotationPinDrag(event: React.PointerEvent<HTMLElement>) {
+    const drag = annotationPinDrag.current;
+    if (drag?.pointerId !== event.pointerId) return;
+    annotationPinDrag.current = null;
+    const anchor = event.type === 'pointerup' ? movedPinAnchor(event, drag) : undefined;
+    if (!drag.moved) return;
+    if (!drag.item) {
+      setDraftAnchor((current) => current && (anchor ?? drag.anchor));
+      return;
+    }
+    draggedPinClick.current = drag.item.id;
+    previewPinPosition(drag.item.id, anchor);
+    if (anchor) void persistPinPosition(drag.item, anchor);
   }
 
   function handleFrameMiddlePan(event: PointerEvent) {
@@ -1764,7 +1864,8 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     setSelectedAnnId(null);
   }
 
-  function selectCanvasPin(item: AnnotationItem) {
+  function selectCanvasPin(item: AnnotationItem, event: React.MouseEvent<HTMLButtonElement>) {
+    if (event.detail > 0 && draggedPinClick.current === item.id) return;
     followingImagePin.current = null;
     setDraftAnchor(null);
     setSelectedAnnId(selectedAnnId === item.id ? null : item.id);
@@ -2158,20 +2259,22 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
         onDrop={handleDrop}
         onPointerDownCapture={handleCanvasPointerDown}
         onPointerMove={(event) => {
+          moveAnnotationPin(event);
           moveAnnotationPress(event);
           moveNodeDrag(event);
           moveGuideDrag(event);
           movePan(event.pointerId, event.screenX, event.screenY);
         }}
         onPointerUp={(event) => {
+          endAnnotationPinDrag(event);
           endAnnotationPress(event);
           endNodeDrag(event);
           endGuideDrag(event);
           movePan(event.pointerId, event.screenX, event.screenY);
           endPan(event.pointerId);
         }}
-        onPointerCancel={(event) => { endAnnotationPress(event); endNodeDrag(event); endGuideDrag(event); endPan(event.pointerId); }}
-        onLostPointerCapture={(event) => { endAnnotationPress(event); endNodeDrag(event); endGuideDrag(event); endPan(event.pointerId); }}
+        onPointerCancel={(event) => { endAnnotationPinDrag(event); endAnnotationPress(event); endNodeDrag(event); endGuideDrag(event); endPan(event.pointerId); }}
+        onLostPointerCapture={(event) => { endAnnotationPinDrag(event); endAnnotationPress(event); endNodeDrag(event); endGuideDrag(event); endPan(event.pointerId); }}
         className={`studio-canvas relative min-h-0 min-w-0 flex-1 overflow-clip ${isPanning ? 'cursor-grabbing' : handActive ? 'touch-none cursor-grab' : annotatingCanvas ? 'cursor-crosshair' : ''}`}
         style={{ visibility: comparing ? 'hidden' : undefined, backgroundPosition: `${camera.x}px ${camera.y}px`,
           backgroundSize: `${dotSpacing}px ${dotSpacing}px` }}
@@ -2306,23 +2409,32 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
               setMeasuredImageHeights((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== node.id)));
               setActiveNode(null);
             }}>
-            {showPins && pageAnnotations.map(({ item, anchor, number }) => anchor.kind === 'node' && anchor.nodeId === node.id && (
-              <CanvasAnnotationPin key={item.id} item={item} nodeId={node.id} number={number} zoom={camera.zoom}
-                position={{ left: `${anchor.xPct * 100}%`, top: `${anchor.yPct * 100}%` }}
-                selected={selectedAnnId === item.id} pinRef={selectedAnnId === item.id ? bindAnnotationPin : undefined}
-                onSelect={() => selectCanvasPin(item)} />
-            ))}
+            {showPins && pageAnnotations.map(({ item, anchor: savedAnchor, number }) => {
+              const anchor = pinPositions.get(item.id) ?? savedAnchor;
+              return anchor.kind === 'node' && anchor.nodeId === node.id && (
+                <CanvasAnnotationPin key={item.id} item={item} nodeId={node.id} number={number} zoom={camera.zoom}
+                  position={{ left: `${anchor.xPct * 100}%`, top: `${anchor.yPct * 100}%` }}
+                  selected={selectedAnnId === item.id} pinRef={selectedAnnId === item.id ? bindAnnotationPin : undefined}
+                  onPointerDown={(event) => startAnnotationPinDrag(event, anchor, item)} onSelect={(event) => selectCanvasPin(item, event)} />
+              );
+            })}
             {draftAnchor?.kind === 'node' && draftAnchor.nodeId === node.id && (
               <CanvasAnnotationDraftPin zoom={camera.zoom} pinRef={bindAnnotationPin}
+                onPointerDown={(event) => startAnnotationPinDrag(event, draftAnchor)}
                 position={{ left: `${draftAnchor.xPct * 100}%`, top: `${draftAnchor.yPct * 100}%` }} />
             )}
           </CanvasImageCard>)}
-          {showPins && pageAnnotations.map(({ item, anchor, number }) => anchor.kind === 'canvas' && (
-            <CanvasAnnotationPin key={item.id} item={item} number={number} zoom={camera.zoom}
-              position={{ left: anchor.x, top: anchor.y }} selected={selectedAnnId === item.id}
-              pinRef={selectedAnnId === item.id ? bindAnnotationPin : undefined} onSelect={() => selectCanvasPin(item)} />
-          ))}
+          {showPins && pageAnnotations.map(({ item, anchor: savedAnchor, number }) => {
+            const anchor = pinPositions.get(item.id) ?? savedAnchor;
+            return anchor.kind === 'canvas' && (
+              <CanvasAnnotationPin key={item.id} item={item} number={number} zoom={camera.zoom}
+                position={{ left: anchor.x, top: anchor.y }} selected={selectedAnnId === item.id}
+                pinRef={selectedAnnId === item.id ? bindAnnotationPin : undefined}
+                onPointerDown={(event) => startAnnotationPinDrag(event, anchor, item)} onSelect={(event) => selectCanvasPin(item, event)} />
+            );
+          })}
           {draftAnchor?.kind === 'canvas' && <CanvasAnnotationDraftPin zoom={camera.zoom} pinRef={bindAnnotationPin}
+            onPointerDown={(event) => startAnnotationPinDrag(event, draftAnchor)}
             position={{ left: draftAnchor.x, top: draftAnchor.y }} />}
         </div>
         {guides.map((guide) => renderGuide(guidePreview?.guide.id === guide.id ? guidePreview.guide : guide))}

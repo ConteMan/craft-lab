@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type RefCallback, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEventHandler, type RefCallback, type RefObject } from 'react';
 import { Check, Link2, RotateCcw, Trash2, X } from 'lucide-react';
 import { annotationTagKeys, useI18n } from '../lib/i18n';
 import type { AnnotationItem, AnnotationTag } from '../types';
@@ -9,14 +9,16 @@ interface PinProps {
   zoom: number;
   position: Pick<CSSProperties, 'left' | 'top'>;
   pinRef?: RefCallback<HTMLElement>;
+  onPointerDown: PointerEventHandler<HTMLElement>;
 }
 
-const pinClass = 'absolute z-40 grid size-6 place-items-center rounded-full border-2 border-(--cl-surface-solid) text-(length:--cl-font-caption) font-semibold text-(color:--cl-inverse-text) shadow-(--cl-shadow-float)';
+const pinClass = 'pointer-events-auto absolute z-40 grid size-6 touch-none cursor-grab select-none place-items-center rounded-full border-2 border-(--cl-surface-solid) text-(length:--cl-font-caption) font-semibold text-(color:--cl-inverse-text) shadow-(--cl-shadow-float) active:cursor-grabbing';
 
-export function CanvasAnnotationDraftPin({ zoom, position, pinRef }: PinProps) {
-  return <span ref={pinRef} aria-hidden="true" data-canvas-annotation-draft="true" data-annotation-ui="true"
-    className={`${pinClass} pointer-events-none bg-(--cl-accent-text)`}
-    style={{ ...position, transform: `translate(-50%, -50%) scale(${1 / zoom})` }}>+</span>;
+export function CanvasAnnotationDraftPin({ zoom, position, pinRef, onPointerDown }: PinProps) {
+  const { t } = useI18n();
+  return <CanvasTooltip label={t('canvas.moveAnnotationPin')}><span ref={pinRef} data-canvas-annotation-draft="true" data-annotation-ui="true"
+    aria-label={t('canvas.moveAnnotationPin')} onPointerDown={onPointerDown} className={`${pinClass} bg-(--cl-accent-text)`}
+    style={{ ...position, transform: `translate(-50%, -50%) scale(${1 / zoom})` }}>+</span></CanvasTooltip>;
 }
 
 interface CanvasAnnotationPinProps extends PinProps {
@@ -24,14 +26,14 @@ interface CanvasAnnotationPinProps extends PinProps {
   number: number;
   nodeId?: string;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (event: ReactMouseEvent<HTMLButtonElement>) => void;
 }
 
-export function CanvasAnnotationPin({ item, number, nodeId, selected, onSelect, zoom, position, pinRef }: CanvasAnnotationPinProps) {
+export function CanvasAnnotationPin({ item, number, nodeId, selected, onSelect, zoom, position, pinRef, onPointerDown }: CanvasAnnotationPinProps) {
   const resolved = item.status === 'resolved';
   return <CanvasTooltip label={item.note}><button ref={pinRef} type="button" data-annotation-ui="true"
     data-canvas-pin={nodeId ? 'image' : 'canvas'} data-annotation-id={item.id} data-pin-node-id={nodeId}
-    aria-label={item.note} aria-expanded={selected} onClick={onSelect}
+    aria-label={item.note} aria-expanded={selected} onClick={onSelect} onPointerDown={onPointerDown}
     className={`${pinClass} ${resolved ? 'bg-(--cl-success-text)' : selected ? 'bg-(--cl-accent-text)' : 'bg-(--cl-danger-text)'} ${selected ? 'ring-2 ring-(--cl-accent)' : ''}`}
     style={{ ...position, transform: `translate(-50%, -50%) scale(${1 / zoom})` }}>
     {resolved ? <Check aria-hidden="true" className="size-3" /> : number}
@@ -78,10 +80,22 @@ export function CanvasAnnotationPopover({ content, label, pinRef, viewportRef, o
       const margin = Math.min(12, bounds.width / 4, bounds.height / 4);
       panel.style.maxWidth = `${bounds.width - 2 * margin}px`;
       panel.style.maxHeight = `${bounds.height - 2 * margin}px`;
+      const pinX = point.left + point.width / 2 - bounds.left;
+      const pinY = point.top + point.height / 2 - bounds.top;
       const position = computeClampedPopoverPosition(
-        point.left + point.width / 2 - bounds.left, point.top + point.height / 2 - bounds.top,
-        bounds.width, bounds.height, panel.offsetWidth, panel.offsetHeight, margin,
+        pinX, pinY, bounds.width, bounds.height, panel.offsetWidth, panel.offsetHeight, margin,
       );
+      if (position.left < point.right - bounds.left && position.left + panel.offsetWidth > point.left - bounds.left) {
+        const above = point.top - bounds.top - 6;
+        const below = point.bottom - bounds.top + 6;
+        const spaceAbove = above - margin;
+        const spaceBelow = bounds.height - below - margin;
+        if (Math.max(spaceAbove, spaceBelow) > 0) {
+          const placeBelow = spaceBelow >= panel.offsetHeight || spaceBelow >= spaceAbove;
+          panel.style.maxHeight = `${placeBelow ? spaceBelow : spaceAbove}px`;
+          position.top = placeBelow ? below : above - panel.offsetHeight;
+        }
+      }
       panel.style.left = `${position.left}px`;
       panel.style.top = `${position.top}px`;
     }

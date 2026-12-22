@@ -27,6 +27,55 @@ assert.deepEqual(names(reviewMap).sort(), anchors.sort(), 'Anchor map drift');
 
 const transpile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
+const { buildUniqueSelector } = await import(moduleUrl(transpile(await read('src/lib/annotationTarget.ts')) + '\nconst CSS = { escape: (value) => value };'));
+
+function annotationElement(localName, parentElement, attributes = {}, textContent = '') {
+  const element = {
+    localName, parentElement, textContent, children: [], classList: [], id: attributes.id ?? '',
+    matches(selector) {
+      return selector.split(', ').some((part) => part === localName ||
+        (part === '[role="button"]' && attributes.role === 'button') ||
+        (part === '[data-callout]' && this.hasAttribute('data-callout')));
+    },
+    closest(selector) { return this.matches(selector) ? this : parentElement?.closest(selector) ?? null; },
+    hasAttribute(name) { return Object.hasOwn(attributes, name); },
+    getAttribute(name) { return attributes[name] ?? null; },
+  };
+  parentElement?.children.push(element);
+  return element;
+}
+
+const specimen = annotationElement('main', null);
+const snapshot = annotationElement('section', specimen, { 'data-callout': 'overview-snapshot' });
+const heading = annotationElement('h2', snapshot, {}, 'Overview');
+const actions = annotationElement('div', snapshot);
+const firstButton = annotationElement('button', actions, {}, 'Open');
+const iconWrapper = annotationElement('span', firstButton);
+const icon = annotationElement('svg', iconWrapper);
+const iconPath = annotationElement('path', icon);
+const secondButton = annotationElement('button', actions, {}, 'Edit');
+const link = annotationElement('a', actions, {}, 'History');
+const linkText = annotationElement('span', link, {}, 'History');
+const badge = annotationElement('span', snapshot, {}, 'Ready');
+const graphic = annotationElement('svg', snapshot);
+const graphicPath = annotationElement('path', graphic);
+const calloutPrefix = '[data-callout="overview-snapshot"]';
+const targets = new Map([
+  [calloutPrefix, snapshot], [`${calloutPrefix} > h2`, heading], [`${calloutPrefix} > div > button:nth-of-type(1)`, firstButton],
+  [`${calloutPrefix} > div > button:nth-of-type(2)`, secondButton], [`${calloutPrefix} > div > a`, link],
+  [`${calloutPrefix} > span`, badge], [`${calloutPrefix} > svg`, graphic],
+]);
+Object.assign(specimen, {
+  contains(element) { return element === this || (element.parentElement && this.contains(element.parentElement)); },
+  querySelectorAll(selector) { return targets.has(selector) ? [targets.get(selector)] : []; },
+});
+for (const [hit, expected] of [[snapshot, snapshot], [heading, heading], [iconPath, firstButton], [secondButton, secondButton],
+  [linkText, link], [badge, badge], [graphicPath, graphic]]) {
+  const { anchor, selector } = buildUniqueSelector(hit, specimen);
+  assert.equal(anchor, expected);
+  assert.equal(targets.get(selector), expected, `Selector must identify the picked ${expected.localName}`);
+}
+
 const [sharedChangelog, websiteChangelog] = await Promise.all([read('src/lib/changelog.ts'), read('website/src/changelog.ts')]);
 assert.match(websiteChangelog.trim(), /^export \* from ['"]\.\.\/\.\.\/src\/lib\/changelog['"];?$/, 'Website must re-export the shared changelog');
 const { releases } = await import(moduleUrl(transpile(sharedChangelog)));
@@ -78,7 +127,7 @@ const noteManifest = JSON.parse(await read('examples/starter-showcase/manifest.j
 const savedNotes = parseCanvasDocument(JSON.parse(JSON.stringify(noteDocument)), noteManifest).pages[0].notes;
 assert.deepEqual(savedNotes, noteLayout.pages[0].notes, 'Fixed size and custom note color survive a canvas round trip');
 
-async function checkCardPersistence(directory) {
+async function checkStudyPersistence(directory) {
   const previousDirectory = process.env.CRAFT_LAB_STUDIES_DIR;
   let config;
   try {
@@ -90,7 +139,8 @@ async function checkCardPersistence(directory) {
   }
   const plugin = config.config.plugins.find((entry) => entry.name === 'craft-lab-api');
   let middleware;
-  plugin.configureServer({ middlewares: { use: (handler) => { middleware = handler; } }, config: { logger: console } });
+  plugin.configureServer({ middlewares: { use: (handler) => { middleware = handler; } }, config: { logger: console },
+    moduleGraph: { onFileChange() {}, getModuleById() {} } });
   const slug = 'starter-showcase';
   async function request(method, resource, body, expectedStatus = 200) {
     const req = Object.assign(Readable.from(body === undefined ? [] : [JSON.stringify(body)]), { method, url: `/api/studies/${slug}/${resource}` });
@@ -132,6 +182,30 @@ async function checkCardPersistence(directory) {
   const redoResize = redoCanvasHistory(undoResize.history, undoResize.snapshot);
   await request('PUT', 'callouts', { callouts: redoResize.snapshot.callouts });
   assert.deepEqual((await request('GET', 'callouts')).callouts, callouts);
+
+  const freeAnchor = { kind: 'canvas', pageId: 'active', x: 10, y: 20 };
+  const imageAnchor = { kind: 'node', nodeType: 'image', pageId: 'active', nodeId: 'image', nodeTitle: 'Reference', xPct: 0.1, yPct: 0.2 };
+  const { annotation: freePin } = await request('POST', 'annotations', { note: 'Free pin', anchor: freeAnchor }, 201);
+  const { annotation: imagePin } = await request('POST', 'annotations', { note: 'Image pin', anchor: imageAnchor }, 201);
+  const freePath = `annotations/${freePin.id}`;
+  const imagePath = `annotations/${imagePin.id}`;
+  const movedFreeAnchor = { ...freeAnchor, x: -120.25, y: 400.5 };
+  const { annotation: movedFreePin } = await request('PATCH', freePath, { anchor: movedFreeAnchor, expectedUpdatedAt: freePin.updatedAt });
+  const movedImageAnchor = { ...imageAnchor, xPct: 0.75, yPct: 1 };
+  const { annotation: movedImagePin } = await request('PATCH', imagePath, { anchor: { ...movedImageAnchor, yPct: 1.4, nodeTitle: 'Ignored' } });
+  assert.deepEqual(movedFreePin, { ...freePin, anchor: movedFreeAnchor, updatedAt: movedFreePin.updatedAt });
+  assert.deepEqual(movedImagePin, { ...imagePin, anchor: movedImageAnchor, xPct: 0.75, yPct: 1, updatedAt: movedImagePin.updatedAt });
+  assert.ok(movedFreePin.updatedAt > freePin.updatedAt);
+  await request('PATCH', freePath, { anchor: freeAnchor, expectedUpdatedAt: freePin.updatedAt }, 409);
+  for (const anchor of [null, { ...freeAnchor, x: '10' }, { ...freeAnchor, pageId: 'other' }, imageAnchor]) {
+    await request('PATCH', freePath, { anchor }, 400);
+  }
+  for (const anchor of [{ ...imageAnchor, nodeId: 'other' }, { ...imageAnchor, yPct: undefined }]) {
+    await request('PATCH', imagePath, { anchor }, 400);
+  }
+  const { annotations } = await request('GET', 'annotations');
+  assert.deepEqual(annotations.filter(({ id }) => id === freePin.id || id === imagePin.id), [movedFreePin, movedImagePin]);
+  assert.deepEqual(JSON.parse(await readFile(path.join(directory, slug, 'annotations.json'), 'utf8')), annotations);
 }
 
 const routeUrl = moduleUrl(transpile(routeCode.replace('import.meta.env.BASE_URL', "'/'")));
@@ -198,7 +272,7 @@ try {
   assert.equal(json(examples, 'audit').diagnostics.length, 0);
   const sandbox = path.join(temp, 'examples');
   await cp(examples, sandbox, { recursive: true });
-  await checkCardPersistence(sandbox);
+  await checkStudyPersistence(sandbox);
   await cp(path.join(examples, 'starter-showcase'), path.join(sandbox, 'starter-showcase'), { recursive: true });
   for (const [slug, heading] of [['starter-showcase', 'Differences and follow-up'], ['starter-showcase-zh', '差异与待跟进']]) {
     const doc = parseVerifyDocument(JSON.parse(await read(`examples/${slug}/verify.json`)));
@@ -250,7 +324,7 @@ try {
   run(empty, 'init-demo');
   assert.equal(json(empty, 'audit').diagnostics.length, 0);
   assert.deepEqual(json(empty, 'patterns').patterns, []);
-  console.log('Page reordering and history, research flow map, native comparison canvas, public evidence, CLI review and Verify passed.');
+  console.log('Page reordering and history, annotation target selection and pin persistence, research flow map, native comparison canvas, public evidence, CLI review and Verify passed.');
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

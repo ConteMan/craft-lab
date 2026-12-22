@@ -1,5 +1,7 @@
 import type { AnnotationAnchor, AnnotationItem } from '../types';
 
+export type CanvasAnnotationAnchor = Extract<AnnotationAnchor, { kind: 'canvas' | 'node' }>;
+
 function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -55,6 +57,17 @@ export function sanitizeAnnotationAnchor(raw: unknown): AnnotationAnchor | undef
         ...(finite(scrollY) && { scrollY }),
       };
     }
+  }
+}
+
+export function moveAnnotationAnchor(previous: unknown, proposed: unknown): CanvasAnnotationAnchor | undefined {
+  const current = sanitizeAnnotationAnchor(previous);
+  const next = sanitizeAnnotationAnchor(proposed);
+  if (current?.kind === 'canvas' && next?.kind === 'canvas' && current.pageId === next.pageId) {
+    return { ...current, x: next.x, y: next.y };
+  }
+  if (current?.kind === 'node' && next?.kind === 'node' && current.pageId === next.pageId && current.nodeId === next.nodeId) {
+    return { ...current, xPct: next.xPct, yPct: next.yPct };
   }
 }
 

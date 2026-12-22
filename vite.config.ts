@@ -10,7 +10,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { version } from './package.json';
 import type { CalloutItem, StudyManifest, StudyViewDef } from './src/types';
-import { sanitizeAnnotationAnchor } from './src/lib/annotations';
+import { moveAnnotationAnchor, sanitizeAnnotationAnchor } from './src/lib/annotations';
 import { isCalloutCardSize } from './src/lib/canvasLayout';
 import { createEmptyVerifyDocument, parseVerifyDocument } from './src/lib/verify-document.mjs';
 import { importStarter, starterSlug } from './scripts/lib/import-starter.mjs';
@@ -896,7 +896,7 @@ function craftLabApiPlugin(): Plugin {
                 annotations.push(item);
                 return item;
               }
-              if (patch) return updateAnnotation(annotations, id, body);
+              if (patch) return updateAnnotation(annotations, id, body, moveAnnotationAnchor);
               const index = annotations.findIndex((item) => item.id === id);
               if (index >= 0) annotations.splice(index, 1);
             });

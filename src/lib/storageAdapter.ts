@@ -2,9 +2,14 @@ import type { AnnotationItem, CalloutItem, StudyManifest, VerifyDocument } from 
 import { createEmptyVerifyDocument, parseVerifyDocument } from './verify';
 import { isCalloutCardSize, type CanvasDocument } from './canvasLayout';
 import { importCanvasImage, type ShotFile } from './canvasImageFiles';
+import { moveAnnotationAnchor, type CanvasAnnotationAnchor } from './annotations';
 
 export type AnnotationPayload = Omit<AnnotationItem, 'id' | 'status' | 'resolution' | 'createdAt' | 'updatedAt'>;
 type AnnotationResponse = { annotation: AnnotationItem; annotations: AnnotationItem[] };
+type AnnotationPatch = Partial<Pick<AnnotationItem, 'note' | 'tag' | 'status' | 'resolution'>> & {
+  anchor?: CanvasAnnotationAnchor;
+  expectedUpdatedAt?: string;
+};
 type CalloutCoordinates = { cardX?: number | null; cardY?: number | null };
 export type CalloutPatch = Partial<Omit<CalloutItem, 'id' | 'cardX' | 'cardY' | 'cardHeight'>> & CalloutCoordinates & { cardHeight?: number | null };
 export type CalloutPayload = Omit<CalloutItem, 'id' | 'cardX' | 'cardY'> & CalloutCoordinates & { id?: string };
@@ -17,7 +22,7 @@ export interface StudyStorageAdapter {
   saveVerify(slug: string, doc: VerifyDocument): Promise<boolean>;
   loadAnnotations(slug: string, initial?: AnnotationItem[]): Promise<AnnotationItem[]>;
   createAnnotation(slug: string, payload: AnnotationPayload): Promise<AnnotationResponse | null>;
-  updateAnnotation(slug: string, id: string, patch: Partial<AnnotationItem> & { expectedUpdatedAt?: string }): Promise<AnnotationResponse | null>;
+  updateAnnotation(slug: string, id: string, patch: AnnotationPatch): Promise<AnnotationResponse | null>;
   deleteAnnotation(slug: string, id: string): Promise<AnnotationItem[] | null>;
   loadCallouts(slug: string, initial?: CalloutItem[]): Promise<CalloutItem[]>;
   createCallout(slug: string, payload: CalloutPayload): Promise<CalloutResponse | null>;
@@ -79,6 +84,7 @@ export function clearLocalCanvasDraft(slug: string, doc: unknown) {
 const localCallouts = new Map<string, CalloutItem[]>();
 const sessionVerify = new Map<string, VerifyDocument>();
 const sessionVerifyShots = new Map<string, ShotFile[]>();
+const sessionAnnotations = new Map<string, AnnotationItem[]>();
 const localCalloutKey = (slug: string) => `craft-lab:callouts:v1:${slug}`;
 
 function storeLocalCallouts(slug: string, items: CalloutItem[]) {
@@ -130,13 +136,29 @@ export const defaultStudyStorage: StudyStorageAdapter = {
     return Boolean(await request(studyPath(slug, 'verify'), 'PUT', doc));
   },
   async loadAnnotations(slug, initial = []) {
+    if (import.meta.env.PROD) {
+      const items = sessionAnnotations.get(slug) ?? initial;
+      sessionAnnotations.set(slug, items);
+      return items;
+    }
     const result = await request<{ annotations: AnnotationItem[] }>(studyPath(slug, 'annotations'));
     return Array.isArray(result?.annotations) ? result.annotations : initial;
   },
   createAnnotation(slug, payload) {
     return request<AnnotationResponse>(studyPath(slug, 'annotations'), 'POST', payload);
   },
-  updateAnnotation(slug, id, patch) {
+  async updateAnnotation(slug, id, patch) {
+    if (import.meta.env.PROD && patch.anchor) {
+      const items = sessionAnnotations.get(slug);
+      const current = items?.find((item) => item.id === id);
+      if (!items || !current || (patch.expectedUpdatedAt !== undefined && patch.expectedUpdatedAt !== (current.updatedAt ?? current.createdAt))) return null;
+      const anchor = moveAnnotationAnchor(current.anchor, patch.anchor);
+      if (!anchor) return null;
+      const annotation = { ...current, anchor, ...(anchor.kind === 'node' && { xPct: anchor.xPct, yPct: anchor.yPct }) };
+      const annotations = items.map((item) => item.id === id ? annotation : item);
+      sessionAnnotations.set(slug, annotations);
+      return { annotation, annotations };
+    }
     return request<AnnotationResponse>(studyPath(slug, 'annotations', id), 'PATCH', patch);
   },
   async deleteAnnotation(slug, id) {

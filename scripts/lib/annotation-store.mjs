@@ -27,7 +27,7 @@ export async function readAnnotations(file) {
   return items;
 }
 
-export function updateAnnotation(items, id, changes) {
+export function updateAnnotation(items, id, changes, moveAnchor) {
   const index = items.findIndex((item) => item.id === id);
   if (index < 0) throw new AnnotationStoreError(404, `Annotation not found: ${id}`);
   const current = items[index];
@@ -35,6 +35,15 @@ export function updateAnnotation(items, id, changes) {
     throw new AnnotationStoreError(409, 'Annotation has changed. Reload before editing.');
   }
   const updated = { ...current };
+  if (changes.anchor !== undefined) {
+    const anchor = moveAnchor?.(current.anchor, changes.anchor);
+    if (!anchor) throw new AnnotationStoreError(400, 'Invalid annotation anchor');
+    updated.anchor = anchor;
+    if (anchor.kind === 'node') {
+      updated.xPct = anchor.xPct;
+      updated.yPct = anchor.yPct;
+    }
+  }
   for (const key of ['tag', 'note', 'status', 'resolution']) {
     if (changes[key] === undefined) continue;
     if (typeof changes[key] !== 'string') throw new AnnotationStoreError(400, `Invalid ${key}`);

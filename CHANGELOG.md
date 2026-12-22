@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-22
+
+### Fixed
+- **Translucent annotation hover & inner element picking / 批注半透明高亮与子元素精准选中**：Replace the opaque hover fill on DOM annotation highlights with a 12% translucent accent tint so underlying UI stays readable, and stop `[data-callout]` ancestors from hijacking inner buttons, badges, and text while preserving `[data-callout]` as a stable selector prefix. 将批注悬停高亮由不透明实色改为 12% 半透明强调色，不再遮挡下方内容；修复 `[data-callout]` 外层容器劫持内部具体子元素的问题，同时保留其作为稳定选择器前缀。
+- **Draggable canvas & image annotation pins / 自由批注与参考图批注点位支持拖拽定位**：Draft `+` pins and saved canvas/image pins can now be dragged freely to any position with live popover tracking and `PATCH` anchor persistence to `annotations.json`. 草稿 `+` 点位与已保存的自由/参考图批注点位均支持直接拖拽定位，关联弹层实时跟随并持久化写回 `annotations.json`。
+
 ## [0.29.0] - 2026-12-22
 
 ### Changed
