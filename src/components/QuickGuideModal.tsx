@@ -104,14 +104,14 @@ export function QuickGuideModal({ onClose }: { onClose: () => void }) {
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) p-0 text-(length:--cl-font-body) text-(color:--cl-text) shadow-(--cl-shadow-window) outline-none backdrop:bg-(--cl-canvas)/75 backdrop:backdrop-blur-[2px]">
-      <div>
-        <header className="flex items-center justify-between gap-4 border-b border-(--cl-border) px-5 py-3 sm:px-6">
+      <div className="space-y-5 p-5 sm:p-6">
+        <header className="flex items-center justify-between gap-4">
           <h2 id={heading} className="text-(length:--cl-font-display) font-semibold tracking-tight">{t('guide.title')}</h2>
           <CanvasTooltip label={t('app.close')}><button type="button" aria-label={t('app.close')} onClick={onClose} className={`${iconControl} size-8`}>
             <X size={16} aria-hidden="true" />
           </button></CanvasTooltip>
         </header>
-        <div className="grid gap-6 p-5 sm:grid-cols-[1fr_1.08fr] sm:p-6">
+        <div className="grid gap-6 sm:grid-cols-[1fr_1.08fr]">
           <section>
             <h3 className="mb-3 font-semibold">{t('guide.shortcuts')}</h3>
             <div className="space-y-4">

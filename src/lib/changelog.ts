@@ -11,6 +11,16 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.31.1', date: '2026-12-22',
+    summary: { en: 'Divider-free quiet modals, uniform grouped rows, and zero-shift custom accent popover.', 'zh-CN': '弹窗去分隔线、等高柔和分组与零跳动自定义主题色弹层。' },
+    changes: {
+      changed: [
+        { en: 'Replace modal header/section dividers with whitespace and soft grouped surfaces with uniform 42px rows and concise copy.', 'zh-CN': '去掉全局设置、快速指南与 About 弹窗的横线切割，改用留白、等高柔和分组与克制文案。' },
+        { en: 'Make Custom accent a 6th equal-width peer in a fixed 3×2 grid with a floating color popover for zero layout shift.', 'zh-CN': '主题色改为 3×2 等宽网格 + 平级「自定义」原地浮出取色弹层，切换零跳动。' },
+      ],
+    },
+  },
+  {
     version: '0.31.0', date: '2026-12-22',
     summary: { en: 'Monochrome default accent, custom theme colors, and unified Global Settings modal.', 'zh-CN': '默认纯黑白灰主题色、自由自定义配色与全局设置弹窗（单键 ,）。' },
     changes: {

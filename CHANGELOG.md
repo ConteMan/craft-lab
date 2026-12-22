@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-22
+
+### Changed
+- **Divider-free quiet modals & zero-shift accent selector / 弹窗去分隔线、共同区域分组与零跳动主题色选择器**：Remove header and section divider lines across Settings, Quick Guide, and About modals in favor of whitespace separation, soft grouped surfaces with uniform 42px rows, and concise non-redundant copy; upgrade Custom accent into a 6th equal-width peer button in a fixed 3×2 grid with a floating color popover so switching themes never shifts layout. 去掉全局设置、快速指南与 About 弹窗的标题栏及分区横线，改用共同区域柔和分组、等高行与精简文案；主题色改为固定 3×2 等宽网格（5 预设 + 平级「自定义」按钮 + 原地浮出取色弹层），切换零跳动。
+
 ## [0.31.0] - 2026-12-22
 
 ### Added

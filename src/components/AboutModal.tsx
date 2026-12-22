@@ -61,8 +61,8 @@ export function AboutModal({ update, onClose }: { update: UpdateInfo | null; onC
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) p-0 text-(length:--cl-font-body) text-(color:--cl-text) shadow-(--cl-shadow-window) outline-none backdrop:bg-(--cl-canvas)/75 backdrop:backdrop-blur-[2px]">
-      <div>
-        <header className="border-b border-(--cl-border) px-5 py-4 sm:px-6">
+      <div className="space-y-5 p-5 sm:p-6">
+        <header>
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <BrandLogo size={28} mono className="shrink-0" />
@@ -82,11 +82,10 @@ export function AboutModal({ update, onClose }: { update: UpdateInfo | null; onC
               </button>
             </CanvasTooltip>
           </div>
-          <p className="mt-2 text-(color:--cl-text-subtle)">{t('about.description')}</p>
-          <p className="mt-1 text-(length:--cl-font-caption) text-(color:--cl-text-muted)">{t('about.license')}</p>
+          <p className="mt-2 text-(color:--cl-text-subtle)">{t('about.description')} · {t('about.license')}</p>
         </header>
 
-        <div className="grid gap-4 px-5 py-4 sm:px-6">
+        <div className="grid gap-4">
           {update && <section className="rounded-(--cl-radius-control) border border-(--cl-border) bg-(--cl-bg) p-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h3 className="font-semibold">{t('about.updateAvailable')}</h3>
