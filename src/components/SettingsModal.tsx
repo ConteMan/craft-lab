@@ -85,10 +85,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
     <div>
       <header className="flex items-center justify-between gap-4 border-b border-(--cl-border) px-5 py-3.5">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 id={heading} className="text-(length:--cl-font-title) font-semibold tracking-tight">{t('settings.title')}</h2>
-            <kbd className="rounded border border-(--cl-border) bg-(--cl-hover) px-1.5 py-0.5 font-mono text-(length:--cl-font-caption) text-(color:--cl-text-muted)">,</kbd>
-          </div>
+          <h2 id={heading} className="text-(length:--cl-font-title) font-semibold tracking-tight">{t('settings.title')}</h2>
           <p className={hintClass}>{t('settings.savedLocally')}</p>
         </div>
         <CanvasTooltip label={t('app.close')}><button type="button" className={iconControl} aria-label={t('app.close')} onClick={onClose}><X size={16} aria-hidden="true" /></button></CanvasTooltip>
