@@ -16,9 +16,9 @@
   --cl-pressed: light-dark(rgb(0 0 0 / 0.095), rgb(255 255 255 / 0.13));
   --cl-inverse: light-dark(#171717, #f0f0f0);
   --cl-inverse-text: light-dark(#ffffff, #171717);
-  --cl-accent: light-dark(#52778b, #8eafc2);
-  --cl-accent-soft: light-dark(#e6edf0, #303e45);
-  --cl-accent-text: light-dark(#35596e, #b1cbd9);
+  --cl-accent: light-dark(#171717, #ededed);
+  --cl-accent-soft: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.10));
+  --cl-accent-text: light-dark(#171717, #ededed);
   --cl-danger: light-dark(#b85a53, #df928a);
   --cl-danger-text: light-dark(#973f38, #efb1a8);
   --cl-success: light-dark(#478565, #83b69a);

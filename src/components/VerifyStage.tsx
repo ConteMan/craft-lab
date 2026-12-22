@@ -139,13 +139,13 @@ export function VerifyStage({ manifest, entry, board, shot, Specimen, specimenPr
   }
 
   const design = !view || (entry.artboardId && !board) ? <PreviewMessage>{t('verify.designMissing')}</PreviewMessage>
-    : liveUrl ? <iframe src={getProxiedUrl(liveUrl, manifest.slug)} title={designTitle} className="block size-full border-0" />
+    : liveUrl ? <iframe src={getProxiedUrl(liveUrl, manifest.slug)} aria-label={designTitle} className="block size-full border-0" />
     : Specimen ? <div data-specimen-content={specimenProps.theme} className="flow-root size-full overflow-auto">
         <Specimen {...specimenProps} view={view.id} />
       </div>
     : <PreviewMessage>{t('stage.loadingSpecimen')}</PreviewMessage>;
 
-  const actual = actualUrl ? <iframe key={`${actualUrl}:${refresh}`} src={actualUrl} title={actualName}
+  const actual = actualUrl ? <iframe key={`${actualUrl}:${refresh}`} src={actualUrl} aria-label={actualName}
       sandbox="allow-scripts" referrerPolicy="no-referrer" className="block size-full border-0" />
     : shot ? <ShotPreview key={shot.url} shot={shot} label={actualName} />
     : <PreviewMessage>{t(entry.actual ? 'verify.shotMissing' : 'verify.noSource')}</PreviewMessage>;

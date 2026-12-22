@@ -27,6 +27,49 @@ assert.deepEqual(names(reviewMap).sort(), anchors.sort(), 'Anchor map drift');
 
 const transpile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
+const { ACCENT_PRESETS, parseHex, readPreferences, savePreferences, resolveAccentTokens } =
+  await import(moduleUrl(transpile(await read('src/lib/preferences.ts'))));
+const preferencesStore = new Map();
+const preferencesStorage = { getItem: (key) => preferencesStore.get(key) ?? null, setItem: (key, value) => preferencesStore.set(key, value) };
+const defaultPreferences = { accentPreset: 'monochrome', customHex: '#4f5d75', defaultSpecimenTheme: 'light', defaultShowRulers: false, enableSnap: true };
+assert.deepEqual(readPreferences(preferencesStorage), defaultPreferences);
+assert.deepEqual(readPreferences({ getItem() { throw new Error('Storage unavailable'); } }), defaultPreferences);
+assert.equal(parseHex('  #Ab12CD '), '#ab12cd');
+for (const invalid of ['#abc', 'abcdef', '#12345678', '#gggggg', '#12345', 'red', '']) assert.equal(parseHex(invalid), null);
+assert.deepEqual(ACCENT_PRESETS, {
+  monochrome: { light: '#171717', dark: '#ededed' }, slate: { light: '#52778b', dark: '#8eafc2' },
+  forest: { light: '#3f7a5c', dark: '#7eb899' }, amber: { light: '#a66d32', dark: '#d4a36a' }, rose: { light: '#9a5560', dark: '#d4949e' },
+});
+for (const [preset, colors] of Object.entries(ACCENT_PRESETS)) {
+  for (const theme of ['light', 'dark']) {
+    const tokens = resolveAccentTokens(preset, '#123456', theme);
+    assert.equal(tokens['--cl-accent'], colors[theme]);
+    if (preset === 'monochrome') {
+      assert.equal(tokens['--cl-accent-text'], colors[theme]);
+      assert.equal(tokens['--cl-accent-soft'], theme === 'dark' ? 'rgb(255 255 255 / 0.10)' : 'rgb(0 0 0 / 0.06)');
+    } else assert.match(tokens['--cl-accent-soft'], /color-mix/);
+  }
+}
+const customLight = resolveAccentTokens('custom', '#AABBCC', 'light');
+const customDark = resolveAccentTokens('custom', '#AABBCC', 'dark');
+for (const key of ['--cl-accent', '--cl-accent-soft', '--cl-accent-text']) {
+  assert.match(customLight[key], /color-mix.*#aabbcc/);
+  assert.match(customDark[key], /color-mix.*#aabbcc/);
+  assert.notEqual(customLight[key], customDark[key]);
+}
+preferencesStore.set('craft-lab:show-rulers:v1', 'true');
+assert.equal(readPreferences(preferencesStorage).defaultShowRulers, true);
+preferencesStore.set('craft-lab-shell-theme', 'system');
+preferencesStore.set('craft-lab-locale', 'en');
+const customPreferences = { accentPreset: 'custom', customHex: '#123456', defaultSpecimenTheme: 'dark', defaultShowRulers: true, enableSnap: false };
+savePreferences(preferencesStorage, customPreferences);
+assert.deepEqual(readPreferences(preferencesStorage), customPreferences);
+assert.equal(preferencesStore.get('craft-lab-shell-theme'), 'system');
+assert.equal(preferencesStore.get('craft-lab-locale'), 'en');
+preferencesStore.set('craft-lab-accent-preset', 'unknown');
+preferencesStore.set('craft-lab-accent-custom', 'invalid');
+assert.equal(readPreferences(preferencesStorage).accentPreset, 'monochrome');
+assert.equal(readPreferences(preferencesStorage).customHex, defaultPreferences.customHex);
 const { buildUniqueSelector } = await import(moduleUrl(transpile(await read('src/lib/annotationTarget.ts')) + '\nconst CSS = { escape: (value) => value };'));
 
 function annotationElement(localName, parentElement, attributes = {}, textContent = '') {
@@ -324,7 +367,7 @@ try {
   run(empty, 'init-demo');
   assert.equal(json(empty, 'audit').diagnostics.length, 0);
   assert.deepEqual(json(empty, 'patterns').patterns, []);
-  console.log('Page reordering and history, annotation target selection and pin persistence, research flow map, native comparison canvas, public evidence, CLI review and Verify passed.');
+  console.log('Global preferences and accent tokens, page reordering and history, annotation target selection and pin persistence, research flow map, native comparison canvas, public evidence, CLI review and Verify passed.');
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

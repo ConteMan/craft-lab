@@ -27,6 +27,7 @@ import { AboutModal } from './AboutModal';
 import { CanvasTooltip } from './CanvasTooltip';
 import { LocaleToggle } from './LocaleToggle';
 import { QuickGuideButton, QuickGuideModal, handleQuickGuideShortcut } from './QuickGuideModal';
+import { SettingsButton, handleSettingsShortcut } from './SettingsModal';
 import { SiteHomeLink } from './SiteHomeLink';
 import { SelectField } from './SelectField';
 import { StudyModal, type StudyNotice } from './StudyModal';
@@ -84,7 +85,7 @@ export function Gallery({ studies, documents, patterns, diagnostics, update, ini
   const [importState, setImportState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [notice, setNotice] = useState(readNotice);
   const searchRef = useRef<HTMLInputElement>(null);
-  const { mode, resolved, cycleTheme } = useShellTheme();
+  const { mode, resolved, cycleTheme, settingsOpen, setSettingsOpen } = useShellTheme();
   const ThemeIcon = mode === 'system' ? Monitor : mode === 'light' ? Sun : Moon;
   const themeName = t(resolved === 'dark' ? 'stage.themeDark' : 'stage.themeLight');
   const themeLabel = t(mode === 'system' ? 'gallery.themeSystem' : 'gallery.themeExplicit', { theme: themeName });
@@ -97,7 +98,8 @@ export function Gallery({ studies, documents, patterns, diagnostics, update, ini
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
-      if (modal || guideOpen || aboutOpen || event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (modal || guideOpen || aboutOpen || settingsOpen || event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (handleSettingsShortcut(event, () => setSettingsOpen(true))) return;
       if (handleQuickGuideShortcut(event, () => setGuideOpen(true))) return;
       const editing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]');
       if (event.key === '/' && !editing) {
@@ -111,7 +113,7 @@ export function Gallery({ studies, documents, patterns, diagnostics, update, ini
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [modal, guideOpen, aboutOpen, query]);
+  }, [modal, guideOpen, aboutOpen, settingsOpen, setSettingsOpen, query]);
 
   useEffect(() => {
     if (!notice) return;
@@ -228,6 +230,7 @@ export function Gallery({ studies, documents, patterns, diagnostics, update, ini
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <SiteHomeLink />
             <QuickGuideButton className={utilityClass} onClick={() => setGuideOpen(true)} />
+            <SettingsButton className={utilityClass} onClick={() => setSettingsOpen(true)} />
             <CanvasTooltip label={themeLabel}>
               <button type="button" onClick={cycleTheme} aria-label={themeLabel} className={utilityClass}>
                 <ThemeIcon size={15} strokeWidth={1.75} aria-hidden="true" />

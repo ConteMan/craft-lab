@@ -11,6 +11,16 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.31.0', date: '2026-12-22',
+    summary: { en: 'Monochrome default accent, custom theme colors, and unified Global Settings modal.', 'zh-CN': '默认纯黑白灰主题色、自由自定义配色与全局设置弹窗（单键 ,）。' },
+    changes: {
+      added: [
+        { en: 'Default to zero-chroma monochrome accent (#171717 / #ededed) with 4 restrained presets and custom #RRGGBB color picking.', 'zh-CN': '工作台默认主题色回归纯黑白灰，内置 4 个克制预设并支持 #RRGGBB 自由取色与浅/深色自动对比度适配。' },
+        { en: 'Add Global Settings modal (press , or open from Projects topbar / canvas main menu) for appearance, accent color, language, and canvas defaults (specimen theme, rulers, snap).', 'zh-CN': '新增全局设置弹窗（单键 ,、项目列表顶栏齿轮或画布左上角主菜单打开），集中管理外观、主题色、语言及画布默认偏好。' },
+      ],
+    },
+  },
+  {
     version: '0.30.1', date: '2026-12-22',
     summary: { en: 'Crisper shortcut modifier glyphs and calmer initial focus in Quick Guide & About modals.', 'zh-CN': '修复快捷键修饰符偏小与打开弹窗默认聚焦关闭按钮的问题。' },
     changes: {

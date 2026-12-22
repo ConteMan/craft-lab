@@ -3,8 +3,9 @@ import { research } from 'virtual:craft-lab-studies';
 import type { UpdateInfo } from '../scripts/lib/update-check.mjs';
 import { getAllStudies, getStudyBySlug } from './lib/registry';
 import { I18nProvider, useI18n } from './lib/i18n';
-import { ShellThemeProvider } from './lib/theme';
+import { ShellThemeProvider, useShellTheme } from './lib/theme';
 import { Gallery } from './components/Gallery';
+import { SettingsModal } from './components/SettingsModal';
 import { readRoute, teardownHref } from './lib/research-routes';
 
 const PatternStage = lazy(() => import('./components/PatternStage').then((module) => ({ default: module.PatternStage })));
@@ -73,11 +74,17 @@ function Workspace() {
   return <Gallery key={route.patterns ? 'patterns' : 'all'} studies={studies} update={update} patterns={research.patterns} diagnostics={research.diagnostics} initialKind={route.patterns ? 'pattern' : 'all'} documents={research.documents} onOpenStudy={(slug) => { window.location.hash = `#/study/${slug}`; }} />;
 }
 
+function GlobalSettings() {
+  const { settingsOpen, setSettingsOpen } = useShellTheme();
+  return settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />;
+}
+
 export default function App() {
   return (
     <I18nProvider>
       <ShellThemeProvider>
         <Workspace />
+        <GlobalSettings />
       </ShellThemeProvider>
     </I18nProvider>
   );

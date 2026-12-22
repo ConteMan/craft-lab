@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-22
+
+### Added
+- **Global Settings modal (`,`) & Monochrome / Custom Accent Theme System / 全局设置弹窗（单键 `,`）与默认黑白灰 / 自定义主题色系统**：Restore zero-chroma monochrome (`#171717` / `#ededed`) as the default accent across the workbench, add 4 restrained accent presets plus custom `#RRGGBB` color picking with automatic light/dark contrast adaptation, and consolidate appearance, accent color, language, default specimen theme, rulers, and snap preferences into a unified Global Settings modal accessible from the Projects topbar gear, the canvas top-left `[Logo ▾]` menu, or single-key `,`. 将工作台默认主题色回归零色偏纯黑白灰（`#171717` / `#ededed`），新增 4 个克制色预设与自由 `#RRGGBB` 取色（浅/深色自动适配对比度）；新增全局设置弹窗集中管理外观、主题色、语言与画布默认偏好（标本主题、标尺、吸附），可通过项目列表顶栏齿轮、画布左上角 `[Logo ▾]` 主菜单或单键 `,` 呼出。
+
 ## [0.30.1] - 2026-12-22
 
 ### Fixed

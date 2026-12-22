@@ -27,6 +27,7 @@ const shortcutGroups = [
   ['guide.groupGeneral', [
     ['callout.cancelPick', 'Esc'],
     ['guide.search', '/'],
+    ['settings.shortcut', ','],
     ['guide.toggle', '?'],
   ]],
 ] as const;

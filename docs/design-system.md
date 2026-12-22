@@ -131,8 +131,9 @@
   --cl-hover: rgb(24 24 27 / 0.06);
   --cl-inverse: #18181b;
   --cl-inverse-text: #ffffff;
-  --cl-accent: #6366f1;
-  --cl-accent-soft: rgb(99 102 241 / 0.15);
+  --cl-accent: #171717;
+  --cl-accent-soft: rgb(0 0 0 / 0.06);
+  --cl-accent-text: #171717;
   --cl-danger: #f43f5e;
   --cl-success: #10b981;
   --cl-warning: #f59e0b;
@@ -158,8 +159,9 @@
   --cl-hover: rgb(255 255 255 / 0.08);
   --cl-inverse: #ffffff;
   --cl-inverse-text: #09090b;
-  --cl-accent: #818cf8;
-  --cl-accent-soft: rgb(129 140 248 / 0.15);
+  --cl-accent: #ededed;
+  --cl-accent-soft: rgb(255 255 255 / 0.10);
+  --cl-accent-text: #ededed;
   --cl-danger: #f43f5e;
   --cl-success: #10b981;
   --cl-warning: #f59e0b;
@@ -184,7 +186,7 @@
 | `--cl-text` / `--cl-text-muted` / `--cl-text-faint` | `zinc-900`–`zinc-800`、`zinc-500`、`zinc-400` 与暗色对应阶。纯透明度弱化文字改为 `--cl-text-faint`。 |
 | `--cl-hover` | `hover:bg-zinc-900/[0.06]` 与 `hover:bg-white/10` 一类覆层。 |
 | `--cl-inverse` / `--cl-inverse-text` | 选中的模式胶囊与实心主按钮。 |
-| `--cl-accent` / `--cl-accent-soft` | indigo 焦点、选中图层、批注选区。 |
+| `--cl-accent` / `--cl-accent-soft` / `--cl-accent-text` | 焦点、选中图层、批注选区，默认黑白灰；全局设置可选石板蓝、森林绿、暖琥珀、玫瑰灰或自定义 Hex。 |
 | `--cl-danger` | rose 待处理、批注模式、`tweak`。 |
 | `--cl-success` | emerald 已处理、`adopt`、状态「已沉淀 / 已合入」。 |
 | `--cl-warning` | amber 预设与 `question`。 |

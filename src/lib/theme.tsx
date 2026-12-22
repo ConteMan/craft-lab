@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { readPreferences, resolveAccentTokens, savePreferences, type Preferences } from './preferences';
 
 type ShellThemeMode = 'system' | 'light' | 'dark';
 
@@ -7,6 +8,10 @@ interface ShellTheme {
   resolved: Exclude<ShellThemeMode, 'system'>;
   cycleTheme: () => void;
   setMode: (mode: ShellThemeMode) => void;
+  preferences: Preferences;
+  updatePreferences: (patch: Partial<Preferences>) => void;
+  settingsOpen: boolean;
+  setSettingsOpen: (open: boolean) => void;
 }
 
 const STORAGE_KEY = 'craft-lab-shell-theme';
@@ -26,6 +31,8 @@ function readMode(): ShellThemeMode {
 
 export function ShellThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<ShellThemeMode>(readMode);
+  const [preferences, setPreferences] = useState(() => readPreferences());
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia(DARK_SCHEME).matches);
 
   useEffect(() => {
@@ -44,12 +51,20 @@ export function ShellThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [mode]);
 
+  useEffect(() => {
+    try {
+      savePreferences(window.localStorage, preferences);
+    } catch {}
+  }, [preferences]);
+
   const resolved = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
   const cycleTheme = () => setMode((current) => NEXT_MODE[current]);
+  const updatePreferences = (patch: Partial<Preferences>) => setPreferences((current) => ({ ...current, ...patch }));
+  const accentStyle = resolveAccentTokens(preferences.accentPreset, preferences.customHex, resolved) as CSSProperties;
 
   return (
-    <ShellThemeContext.Provider value={{ mode, resolved, cycleTheme, setMode }}>
-      <div data-craft-lab-shell data-shell-theme={mode}>
+    <ShellThemeContext.Provider value={{ mode, resolved, cycleTheme, setMode, preferences, updatePreferences, settingsOpen, setSettingsOpen }}>
+      <div data-craft-lab-shell data-shell-theme={mode} style={accentStyle}>
         {children}
       </div>
     </ShellThemeContext.Provider>

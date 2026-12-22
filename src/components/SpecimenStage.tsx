@@ -32,6 +32,7 @@ import {
   RotateCcw,
   Ruler,
   Scan,
+  Settings,
   Sliders,
   StickyNote,
   Sun,
@@ -91,6 +92,7 @@ import { getStudyBySlug } from '../lib/registry';
 import { reviewCopy } from './review-copy';
 import { BrandLogo } from './BrandLogo';
 import { handleQuickGuideShortcut, QuickGuideModal } from './QuickGuideModal';
+import { handleSettingsShortcut } from './SettingsModal';
 import { SiteHomeLink, siteHomeEnabled } from './SiteHomeLink';
 import { StudyModal } from './StudyModal';
 import { isImageTransfer, resolveStudyAssetUrl, type ShotFile } from '../lib/canvasImageFiles';
@@ -129,21 +131,12 @@ const annotationBackgroundExclusions = '[data-artboard], [data-canvas-image], [d
 const annotationClickDistance = 5;
 const annotationPinDragDistance = 4;
 const dockStorageKey = 'craft-lab:dock-position:v1';
-const rulersStorageKey = 'craft-lab:show-rulers:v1';
 
 type CanvasNodeKind = 'artboard' | 'note' | 'image' | 'group';
 type GuideDrag = { pointerId: number; guide: CanvasGuide; isNew: boolean; start: number; offset: number; moved: boolean; beforeSnapshot: CanvasHistorySnapshot };
 type LayoutChange = (current: StudyCanvasLayout) => StudyCanvasLayout;
 type GuidePreview = { guide: CanvasGuide; x: number; y: number };
 type CalloutPickState = { kind: 'create' } | { kind: 'attach-note'; noteId: string } | { kind: 'retarget-callout'; calloutId: string };
-
-function loadShowRulers() {
-  try {
-    return window.localStorage.getItem(rulersStorageKey) === 'true';
-  } catch {
-    return false;
-  }
-}
 
 type DockPosition = { x: number; y: number };
 
@@ -212,6 +205,7 @@ function samePageContent(left: CanvasPage[], right: CanvasPage[]) {
 export function SpecimenStage({ study, update, onBack, backLabel, docHref, canvasTarget, readerParams, readerAlternate, canvasLinks = [], patternCanvas }: SpecimenStageProps) {
   const { t, locale, setLocale } = useI18n();
   const shell = useShellTheme();
+  const { preferences, settingsOpen, setSettingsOpen, updatePreferences } = shell;
   const [manifest, setManifest] = useState(study.manifest);
   const [editingStudy, setEditingStudy] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -222,7 +216,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   const [customStatusInput, setCustomStatusInput] = useState<string>('');
 
   const [mode, setMode] = useState<StageMode>('spec');
-  const [theme, setTheme] = useState<'light' | 'dark'>(manifest.defaultTheme ?? 'dark');
+  const [theme, setTheme] = useState<'light' | 'dark'>(preferences.defaultSpecimenTheme);
   const [windowFocused, setWindowFocused] = useState<boolean>(true);
   const [activeLayer, setActiveLayer] = useState<string>('all');
   const [hoverCalloutId, setHoverCalloutId] = useState<string | null>(null);
@@ -305,10 +299,11 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   const { activePageId, pages } = layout;
   const page = pages.find((entry) => entry.id === activePageId) ?? pages[0];
   const { artboards, notes, groups, images, guides, camera = initialCamera } = page;
-  const [showRulers, setShowRulers] = useState(loadShowRulers);
+  const showRulers = preferences.defaultShowRulers;
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
   const [guidePreview, setGuidePreview] = useState<GuidePreview | null>(null);
   const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
+  useEffect(() => { setTheme(preferences.defaultSpecimenTheme); }, [preferences.defaultSpecimenTheme]);
   const [activeArtboardId, setActiveArtboardId] = useState<string | null>(artboards[0]?.id ?? null);
   const activeArtboard = artboards.find((node) => node.id === activeArtboardId) ?? artboards[0] ?? null;
   const view = activeArtboard?.viewId ?? manifest.views[0]?.id ?? '';
@@ -370,14 +365,6 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   const bounds = computePageBounds(artboards, notes, groups, measuredHeights, measuredNoteHeights, images, measuredImageHeights);
   const { minX, minY, maxX, maxY } = bounds;
   const { width: viewportWidth, height: viewportHeight } = viewport;
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(rulersStorageKey, String(showRulers));
-    } catch {
-      return;
-    }
-  }, [showRulers]);
 
   const defaultTokens = useMemo(() => Object.fromEntries(
     (manifest.tokens ?? []).map((token) => [token.key, token.defaultValue]),
@@ -729,7 +716,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
 
   function handlePaste(event: ClipboardEvent) {
     const target = event.target as HTMLElement | null;
-    if (comparing || patternCanvas || target?.closest?.('[data-research-panel]') || !canvasReady || editingStudy || guideOpen || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
+    if (comparing || patternCanvas || target?.closest?.('[data-research-panel]') || !canvasReady || editingStudy || guideOpen || aboutOpen || settingsOpen || event.defaultPrevented || target?.closest?.(textInput) || target?.isContentEditable) return;
     const clipboard = event.clipboardData;
     if (!clipboard) return;
     const files = Array.from(clipboard.files).filter((file) => file.type.startsWith('image/'));
@@ -846,7 +833,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     const dy = event.clientY - start.y;
     if (!dx && !dy && !start.delta) return;
     start.delta = { dx, dy };
-    start.move(dx, dy, event.altKey);
+    start.move(dx, dy, !preferences.enableSnap || event.altKey);
   }
 
   function endNodeDrag(event: React.PointerEvent) {
@@ -943,7 +930,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   }
 
   function toggleRulers() {
-    if (!guideDrag.current) setShowRulers((visible) => !visible);
+    if (!guideDrag.current) updatePreferences({ defaultShowRulers: !showRulers });
   }
 
   function renderGuide(guide: CanvasGuide, preview = false) {
@@ -1261,12 +1248,14 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
 
   function handleKeyDown(event: KeyboardEvent) {
     const target = event.target as Element | null;
-    if (comparing || aboutOpen) return;
+    if (aboutOpen || settingsOpen || guideOpen || editingStudy || evidenceId) return;
+    if (handleSettingsShortcut(event, () => { setSpacePressed(false); setSettingsOpen(true); })) return;
+    if (comparing) return;
     if (event.key === 'Alt' && nodeDrag.current?.delta) {
       const { delta, move } = nodeDrag.current;
       move(delta.dx, delta.dy, true);
     }
-    if (target?.closest?.('[data-research-panel]') || editingStudy || guideOpen || event.defaultPrevented || event.altKey || event.isComposing) return;
+    if (target?.closest?.('[data-research-panel]') || event.defaultPrevented || event.altKey || event.isComposing) return;
     if (event.key === 'Escape' && calloutPickState) {
       event.preventDefault();
       setCalloutPickState(null);
@@ -1345,9 +1334,9 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
 
   function handleKeyUp(event: KeyboardEvent) {
     if (event.code === 'Space') setSpacePressed(false);
-    if (event.key === 'Alt' && nodeDrag.current?.delta) {
+    if (event.key === 'Alt' && !settingsOpen && nodeDrag.current?.delta) {
       const { delta, move } = nodeDrag.current;
-      move(delta.dx, delta.dy, event.altKey);
+      move(delta.dx, delta.dy, !preferences.enableSnap || event.altKey);
     }
   }
 
@@ -2084,7 +2073,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
         className="relative z-40 grid h-11 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 border-b border-(--cl-border) bg-(--cl-surface) px-1 sm:gap-3 sm:px-3">
         <div className="flex min-w-0 items-center gap-0.5 sm:gap-1.5">
           <CanvasPopover panelClassName="w-72" tooltip={{ label: t('stage.mainMenu') }} trigger={
-            <button type="button" aria-label={t('stage.mainMenu')} className={`${topControl} gap-0.5 px-1`}>
+            <button type="button" aria-label={t('stage.mainMenu')} data-settings-return className={`${topControl} gap-0.5 px-1`}>
               <BrandLogo size={18} className="shrink-0" />
               <ChevronDown size={12} aria-hidden="true" className="shrink-0" />
             </button>
@@ -2113,6 +2102,12 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
               </div>
               <div className="mt-1 border-t border-(--cl-border) pt-1">
                 <div className={menuHeading}>{t('stage.menuPreferences')}</div>
+                <button type="button" data-menu-item className={menuItemClass} aria-haspopup="dialog" aria-keyshortcuts=","
+                  onClick={() => { close(); setSpacePressed(false); setSettingsOpen(true); }}>
+                  <Settings aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="mr-auto">{t('settings.title')}</span>
+                  <kbd className="font-mono text-(color:--cl-text-subtle)">,</kbd>
+                </button>
                 <button type="button" data-menu-item className={menuItemClass} onClick={() => shell.cycleTheme()}>
                   <ShellThemeIcon aria-hidden="true" className="size-3.5 shrink-0" />
                   <span className="mr-auto">{t('stage.workbenchTheme')}</span>
