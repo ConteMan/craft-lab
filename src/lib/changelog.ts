@@ -11,6 +11,15 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.30.1', date: '2026-12-22',
+    summary: { en: 'Crisper shortcut modifier glyphs and calmer initial focus in Quick Guide & About modals.', 'zh-CN': '修复快捷键修饰符偏小与打开弹窗默认聚焦关闭按钮的问题。' },
+    changes: {
+      fixed: [
+        { en: 'Render Quick Guide keycaps with the system UI font stack so macOS symbols (⌘ ⇧ ⌥ ↑ ↓ ← →) stay crisp, and focus the dialog container instead of the close button on open.', 'zh-CN': '快速指南按键改用系统字体栈使 ⌘ ⇧ ⌥ ↑ ↓ ← → 清晰等大，打开快速指南与 About 弹窗时不再默认聚焦关闭按钮并误弹提示。' },
+      ],
+    },
+  },
+  {
     version: '0.30.0', date: '2026-12-22',
     summary: { en: 'Top-left Craft Lab main menu, cleaner Quick Guide, and minimalist status selector.', 'zh-CN': '左上角 pen.dev 风格主菜单、快速指南减噪与状态下拉极简化。' },
     changes: {

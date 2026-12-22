@@ -31,7 +31,7 @@ const shortcutGroups = [
   ]],
 ] as const;
 
-const kbdClass = 'min-w-6 rounded border border-(--cl-border) bg-(--cl-hover) px-1.5 py-0.5 text-center font-mono text-xs leading-tight';
+const kbdClass = 'inline-flex min-w-6 items-center justify-center rounded border border-(--cl-border) bg-(--cl-hover) px-1.5 py-0.5 text-center font-sans text-xs font-medium tracking-wide leading-tight';
 
 const commands = [
   'pnpm lab:demo',
@@ -67,7 +67,6 @@ export function QuickGuideModal({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const heading = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const [copyResult, setCopyResult] = useState<{ command: string; success: boolean } | null>(null);
 
   useEffect(() => {
@@ -75,10 +74,10 @@ export function QuickGuideModal({ onClose }: { onClose: () => void }) {
     if (!dialog) return;
     const previousFocus = document.activeElement;
     dialog.showModal();
-    closeRef.current?.focus();
+    dialog.focus({ preventScroll: true });
     return () => {
       dialog.close();
-      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+      if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
     };
   }, []);
 
@@ -99,15 +98,15 @@ export function QuickGuideModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <dialog ref={dialogRef} data-quick-guide-modal="true" data-floating-ui="true" aria-labelledby={heading}
+    <dialog ref={dialogRef} tabIndex={-1} data-quick-guide-modal="true" data-floating-ui="true" aria-labelledby={heading}
       onKeyDown={(event) => handleQuickGuideShortcut(event.nativeEvent, onClose)}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) p-0 text-(length:--cl-font-body) text-(color:--cl-text) shadow-(--cl-shadow-window) backdrop:bg-(--cl-canvas)/75 backdrop:backdrop-blur-[2px]">
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) p-0 text-(length:--cl-font-body) text-(color:--cl-text) shadow-(--cl-shadow-window) outline-none backdrop:bg-(--cl-canvas)/75 backdrop:backdrop-blur-[2px]">
       <div>
         <header className="flex items-center justify-between gap-4 border-b border-(--cl-border) px-5 py-3 sm:px-6">
           <h2 id={heading} className="text-(length:--cl-font-display) font-semibold tracking-tight">{t('guide.title')}</h2>
-          <CanvasTooltip label={t('app.close')}><button ref={closeRef} type="button" aria-label={t('app.close')} onClick={onClose} className={`${iconControl} size-8`}>
+          <CanvasTooltip label={t('app.close')}><button type="button" aria-label={t('app.close')} onClick={onClose} className={`${iconControl} size-8`}>
             <X size={16} aria-hidden="true" />
           </button></CanvasTooltip>
         </header>

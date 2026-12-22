@@ -20,7 +20,6 @@ export function AboutModal({ update, onClose }: { update: UpdateInfo | null; onC
   const heading = useId();
   const releasesHeading = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const upgradeCodeRef = useRef<HTMLElement>(null);
   const [copyResult, setCopyResult] = useState<{ target: CopyTarget; success: boolean } | null>(null);
   const versionCopied = copyResult?.target === 'version' && copyResult.success;
@@ -33,7 +32,7 @@ export function AboutModal({ update, onClose }: { update: UpdateInfo | null; onC
     if (!dialog) return;
     const previousFocus = document.activeElement;
     dialog.showModal();
-    closeRef.current?.focus({ preventScroll: true });
+    dialog.focus({ preventScroll: true });
     return () => {
       dialog.close();
       if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
@@ -58,10 +57,10 @@ export function AboutModal({ update, onClose }: { update: UpdateInfo | null; onC
   }
 
   return (
-    <dialog ref={dialogRef} data-about-modal="true" data-floating-ui="true" aria-labelledby={heading}
+    <dialog ref={dialogRef} tabIndex={-1} data-about-modal="true" data-floating-ui="true" aria-labelledby={heading}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) p-0 text-(length:--cl-font-body) text-(color:--cl-text) shadow-(--cl-shadow-window) backdrop:bg-(--cl-canvas)/75 backdrop:backdrop-blur-[2px]">
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-(--cl-radius-panel) border border-(--cl-border) bg-(--cl-surface-solid) p-0 text-(length:--cl-font-body) text-(color:--cl-text) shadow-(--cl-shadow-window) outline-none backdrop:bg-(--cl-canvas)/75 backdrop:backdrop-blur-[2px]">
       <div>
         <header className="border-b border-(--cl-border) px-5 py-4 sm:px-6">
           <div className="flex items-start justify-between gap-2">
@@ -78,7 +77,7 @@ export function AboutModal({ update, onClose }: { update: UpdateInfo | null; onC
               </CanvasTooltip>
             </div>
             <CanvasTooltip label={t('app.close')}>
-              <button ref={closeRef} type="button" aria-label={t('app.close')} onClick={onClose} className={`${iconControl} size-8`}>
+              <button type="button" aria-label={t('app.close')} onClick={onClose} className={`${iconControl} size-8`}>
                 <X size={16} aria-hidden="true" />
               </button>
             </CanvasTooltip>

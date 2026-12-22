@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-22
+
+### Fixed
+- **Crisper shortcut keycaps & calmer modal focus / 快捷键符号清晰度与弹窗初始焦点优化**：Switch Quick Guide `<kbd>` keycaps to the system UI font stack so macOS modifiers (`⌘ ⇧ ⌥ ↑ ↓ ← →`) render at full optical size, and focus the `<dialog>` container instead of the close button when opening Quick Guide or About modals so the Close tooltip no longer pops up immediately. 快速指南 `<kbd>` 改用系统字体栈修复 `⌘ ⇧ ⌥ ↑ ↓ ← →` 符号偏小问题；打开快速指南与 About 弹窗时改为聚焦 `<dialog>` 容器本身，避免默认高亮右上角关闭按钮并弹出「关闭」提示。
+
 ## [0.30.0] - 2026-12-22
 
 ### Changed
