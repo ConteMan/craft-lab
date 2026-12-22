@@ -98,6 +98,8 @@ export interface CalloutItem {
   accent?: string;
   cardX?: number;
   cardY?: number;
+  cardWidth?: number;
+  cardHeight?: number;
 }
 
 export type AnnotationAnchor =

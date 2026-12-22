@@ -1,10 +1,9 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { Maximize, Minus, Plus } from 'lucide-react';
-import { DEFAULT_NOTE_HEIGHT, imageRect, type ArtboardNode, type CanvasCamera,
+import { DEFAULT_NOTE_HEIGHT, imageRect, resolveNoteColor, type ArtboardNode, type CanvasCamera,
   type CanvasGroupNode, type CanvasImageNode, type CanvasNoteNode, type WorldBounds } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import { groupToneColors } from './CanvasGroupFrame';
-import { noteToneColors } from './CanvasNoteCard';
 import { CanvasTooltip } from './CanvasTooltip';
 
 interface CanvasMinimapProps {
@@ -111,8 +110,8 @@ export function CanvasMinimap({
         {notes.map((node) => (
           <span key={node.id} data-minimap-note={node.id} aria-hidden="true"
             className="pointer-events-none absolute rounded-[2px]"
-            style={{ ...mapRect(node.x, node.y, node.width, measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT),
-              backgroundColor: `color-mix(in srgb, ${noteToneColors[node.tone ?? 'neutral']} 60%, transparent)` }} />
+            style={{ ...mapRect(node.x, node.y, node.width, node.height ?? measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT),
+              backgroundColor: `color-mix(in srgb, ${resolveNoteColor(node.tone, node.color)} 60%, transparent)` }} />
         ))}
         {images.map((node) => (
           <span key={node.id} data-minimap-image={node.id} aria-hidden="true"

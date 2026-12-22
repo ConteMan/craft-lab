@@ -35,6 +35,10 @@ Gallery version or canvas Environment menu → `AboutModal` ← `src/lib/changel
 
 页面切换器支持拖拽和键盘排序。顺序写入 `canvas.json` 并进入撤销/重做历史，深链仍按页面 ID 定位。
 
+`CanvasNoteCard` and `CalloutOverlay` share the card toolbar and resize handles. Free note edits go through `SpecimenStage` to `canvas.json`. Anchored card edits go through the storage adapter to `callouts.json`. Undo and redo capture both files together when converting between cards.
+
+自由说明卡和锚定拆解卡共用工具栏与缩放手柄，分别写入 `canvas.json` 和 `callouts.json`。互转在同一个撤销步骤中记录两份数据的变化。
+
 `PatternStage` loads source documents; `buildPatternCanvas` chooses one localized member per product and projects groups, original-image nodes and dimension notes into the same `SpecimenStage`. `PatternInsights` focuses those native nodes. Comparison drafts use a local storage key scoped by pattern, language and source content.
 
 模式按独立产品选择界面语言成员，投影为产品组、原始证据卡及维度观察卡，洞察面板聚焦对应节点。布局本地保存，依据模式、语言和来源内容隔离。

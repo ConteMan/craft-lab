@@ -56,7 +56,7 @@ import { useShellTheme } from '../lib/theme';
 import {
   DEFAULT_NOTE_HEIGHT, IMAGE_HEADER_HEIGHT, MIN_ZOOM, alignImageToArtboard, centerCameraOnWorldPoint, computeFitCamera, computeGroupFitRect, computePageBounds,
   clampImageWidth, createCanvasGuide, createDefaultPage, createNextArtboard, createNextGroup, createNextImage, createNextNote, createNextPage, imageRect, isRectInsideGroup,
-  loadLegacyLocalCanvas, loadLocalActivePage, loadLocalCameras, mergeCanvasDocumentWithCameras, parseCanvasDocument, reorderCanvasPages, resolveViewLiveUrl, saveLocalActivePage, saveLocalCameras, toCanvasDocument, zoomAtPoint,
+  loadLegacyLocalCanvas, loadLocalActivePage, loadLocalCameras, mergeCanvasDocumentWithCameras, parseCanvasDocument, parseNoteHex, reorderCanvasPages, resolveNoteColor, resolveViewLiveUrl, saveLocalActivePage, saveLocalCameras, toCanvasDocument, zoomAtPoint,
   type ArtboardNode, type CanvasCamera, type CanvasDocument, type CanvasGroupNode, type CanvasGuide, type CanvasImageNode, type CanvasNoteNode, type CanvasPage, type CanvasTool, type StudyCanvasLayout,
 } from '../lib/canvasLayout';
 import { applyCanvasSnapshot, captureCanvasSnapshot, createCanvasHistory, pushCanvasHistory, redoCanvasHistory, snapshotsEqual, undoCanvasHistory,
@@ -68,7 +68,7 @@ import { CanvasAnnotationDraftPin, CanvasAnnotationPin, CanvasAnnotationPopover 
 import { CanvasGroupFrame } from './CanvasGroupFrame';
 import { CanvasImageCard } from './CanvasImageCard';
 import { CanvasMinimap } from './CanvasMinimap';
-import { CanvasNoteCard, noteToneColors, type StartCanvasDrag } from './CanvasNoteCard';
+import { CanvasNoteCard, type StartCanvasDrag } from './CanvasNoteCard';
 import { calloutTone } from './CalloutOverlay';
 import type { PickedCalloutTarget } from './AnnotationLayer';
 import { CanvasPageSwitcher } from './CanvasPageSwitcher';
@@ -317,7 +317,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
   const [measuredNoteHeights, setMeasuredNoteHeights] = useState<Record<string, number>>({});
   const [measuredImageHeights, setMeasuredImageHeights] = useState<Record<string, number>>({});
-  const [activeNode, setActiveNode] = useState<{ kind: 'note' | 'group' | 'image'; id: string } | null>(null);
+  const [activeNode, setActiveNode] = useState<{ kind: 'note' | 'group' | 'image' | 'callout'; id: string } | null>(null);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [dockPosition, setDockPosition] = useState(loadDockPosition);
@@ -578,8 +578,11 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     } else {
       setSelectedGuideId((id) => targetPage.guides.some((guide) => guide.id === id) ? id : null);
       setActiveArtboardId((id) => targetPage.artboards.some((node) => node.id === id) ? id : targetPage.artboards[0]?.id ?? null);
-      setActiveNode((selected) => selected &&
-        targetPage[`${selected.kind}s`].some((node) => node.id === selected.id) ? selected : null);
+      setActiveNode((selected) => {
+        if (!selected) return null;
+        const nodes = selected.kind === 'callout' ? snapshot.callouts : targetPage[`${selected.kind}s`];
+        return nodes.some(({ id }) => id === selected.id) ? selected : null;
+      });
       setFocusNoteId((id) => targetPage.notes.some((node) => node.id === id) ? id : null);
       setSelectedAnnId(null);
       setDraftAnchor(null);
@@ -606,7 +609,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     setFocusNoteId(node.id);
     setCanvasTool('select');
     updateCamera((current) => {
-      const height = source ? measuredNoteHeights[source.id] ?? DEFAULT_NOTE_HEIGHT : DEFAULT_NOTE_HEIGHT;
+      const height = node.height ?? (source ? measuredNoteHeights[source.id] : undefined) ?? DEFAULT_NOTE_HEIGHT;
       const zoom = Math.min(Math.max(current.zoom, 0.75), (viewportWidth - 24) / node.width, (viewportHeight - 24) / height);
       return centerCameraOnWorldPoint({ ...current, zoom: zoom > 0 ? zoom : current.zoom },
         node.x + node.width / 2, node.y + height / 2, viewportWidth, viewportHeight);
@@ -767,7 +770,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
       event.currentTarget.setPointerCapture(event.pointerId);
       const targets = ([
         ['artboard', artboards.map((node) => ({ ...node, height: measuredHeights[node.id] ?? node.height }))],
-        ['note', notes.map((node) => ({ ...node, height: measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT }))],
+        ['note', notes.map((node) => ({ ...node, height: node.height ?? measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT }))],
         ['image', images.map((node) => ({ id: node.id, ...imageRect(node, measuredImageHeights) }))],
         ['group', groups],
       ] as const).flatMap(([targetKind, nodes]) => nodes.filter((node) => {
@@ -840,7 +843,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     const memberBoards = new Map(artboards.filter((node) => isRectInsideGroup({ ...node,
       height: measuredHeights[node.id] ?? node.height }, group)).map((node) => [node.id, node]));
     const memberNotes = new Map(notes.filter((node) => isRectInsideGroup({ ...node,
-      height: measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT }, group)).map((node) => [node.id, node]));
+      height: node.height ?? measuredNoteHeights[node.id] ?? DEFAULT_NOTE_HEIGHT }, group)).map((node) => [node.id, node]));
     const memberImages = new Map(images.filter((node) => isRectInsideGroup(imageRect(node, measuredImageHeights), group)).map((node) => [node.id, node]));
     startNodeDrag('group', group.id, group)(event, group, { kind: 'move', apply: (x, y) => {
       const dx = x - group.x;
@@ -1116,7 +1119,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     if (!id || !deepLinkBoard || !calloutsReady) return;
     const item = calloutsRef.current.find((entry) => entry.id === id && (!entry.views?.length || entry.views.includes(deepLinkBoard.viewId)));
     if (!item) { setDeepLinkMissing(true); return; }
-    setHoverCalloutId(id);
+    selectCallout(id);
     setCalloutReveal({ id, edit: false, boardId: deepLinkBoard.id });
     initialTargetPending.current = false;
   }, [calloutsReady, deepLinkBoard]);
@@ -1231,6 +1234,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   function changeMode(next: StageMode) {
     if (next === 'annotate' && !import.meta.env.DEV) return;
     setCalloutPickState(null);
+    if (next !== 'spec') setActiveNode((node) => node?.kind === 'callout' ? null : node);
     if (next === 'annotate' || next === 'interact') setCanvasTool('select');
     if (next !== 'annotate') setDraftAnchor(null);
     setMode(next);
@@ -1266,6 +1270,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
       }
       setSelectedAnnId(null);
       setSelectedGuideId(null);
+      setActiveNode((node) => node?.kind === 'callout' ? null : node);
       return;
     }
     if (target?.closest?.(textInput) || (target as HTMLElement | null)?.isContentEditable) return;
@@ -1366,7 +1371,10 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
 
   function handleCanvasPointerDown(event: React.PointerEvent<HTMLElement>) {
     const target = event.target;
-    if (!(target instanceof Element) || target.closest('[data-floating-ui]')) return;
+    if (!(target instanceof Element)) return;
+    const floating = target.closest('[data-floating-ui]');
+    if (floating && (!floating.matches('[data-callout-card]') ||
+        !(event.button === 1 || (handActive && !target.closest('input, textarea, button'))))) return;
     if (target.closest('[data-canvas-guide], [data-canvas-ruler], [data-canvas-ruler-corner]')) return;
     if (event.button === 0) setSelectedGuideId(null);
     if (event.button === 0 && target.closest('[data-canvas-pin]')) return;
@@ -1512,6 +1520,11 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     return writeCallouts(() => defaultStudyStorage.updateCallout(manifest.slug, id, patch));
   }
 
+  function selectCallout(id: string) {
+    setActiveNode({ kind: 'callout', id });
+    setFocusNoteId(null);
+  }
+
   function finishCalloutDrag(pointerId: number, id: string, patch?: CalloutPatch) {
     if (gesturePointer.current !== pointerId) return Promise.resolve(false);
     endBoardGesture(pointerId);
@@ -1550,7 +1563,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     const anchor = { ...target, views: [board.viewId] };
     const reveal = (id: string, edit: boolean) => {
       if (layoutRef.current.activePageId !== page.id) return;
-      setHoverCalloutId(id);
+      selectCallout(id);
       setCalloutReveal({ id, edit, boardId: board.id });
     };
     void writeCallouts(async () => {
@@ -1562,7 +1575,9 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
       const result = await defaultStudyStorage.createCallout(manifest.slug, {
         ...anchor, layer: 'notes', layerLabel: t('callout.notesLayer'),
         title: note?.title ?? t('canvas.defaultNote'), note: note?.body ?? '',
-        accent: note ? noteToneColors[note.tone ?? 'neutral'] : undefined,
+        accent: note ? resolveNoteColor(note.tone, note.color) : undefined,
+        cardWidth: note?.width,
+        cardHeight: note?.height,
       });
       if (!result) return null;
       reveal(result.callout.id, intent.kind === 'create');
@@ -1582,8 +1597,10 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     }, () => {
       let newNote: CanvasNoteNode | undefined;
       changeConvertedNotes((current) => {
-        newNote = { ...createNextNote(current.notes, current.artboards), ...position,
-          title: item.title, body: item.note, tone: calloutTone(item) };
+        const placement = createNextNote(current.notes, current.artboards);
+        newNote = { ...placement, ...position,
+          title: item.title, body: item.note, tone: calloutTone(item), color: parseNoteHex(item.accent),
+          width: item.cardWidth ?? placement.width, height: item.cardHeight };
         return { ...current, notes: [...current.notes, newNote] };
       });
       if (newNote && layoutRef.current.activePageId === page.id) setActiveNode({ kind: 'note', id: newNote.id });
@@ -1614,6 +1631,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     if (!targetPage || !node) { setDeepLinkMissing(true); return; }
     const matchingCallout = target.calloutId && calloutsRef.current.find((item) => item.id === target.calloutId && (!item.views?.length || item.views.includes(node.viewId)));
     setHoverCalloutId(null);
+    setActiveNode(null);
     setCalloutReveal(undefined);
     setDeepLinkMissing(false);
     animateTarget();
@@ -1628,7 +1646,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
       updatePage((entry) => ({ ...entry, camera: computeFitCamera(computePageBounds([node], [], [], { [node.id]: height }), viewportWidth, viewportHeight) }), false);
     }
     if (matchingCallout) {
-      setHoverCalloutId(matchingCallout.id);
+      selectCallout(matchingCallout.id);
       setCalloutReveal({ id: matchingCallout.id, edit: false, boardId: node.id });
     } else if (target.calloutId) setDeepLinkMissing(true);
   }
@@ -1644,7 +1662,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     const group = groups.find((node) => node.id === id);
     const note = notes.find((node) => node.id === id);
     const image = images.find((node) => node.id === id);
-    const rect = group ?? (note && { ...note, height: measuredNoteHeights[id] ?? DEFAULT_NOTE_HEIGHT }) ?? (image && imageRect(image, measuredImageHeights));
+    const rect = group ?? (note && { ...note, height: note.height ?? measuredNoteHeights[id] ?? DEFAULT_NOTE_HEIGHT }) ?? (image && imageRect(image, measuredImageHeights));
     if (!rect) { setDeepLinkMissing(true); return; }
     setDeepLinkMissing(false);
     animateTarget();
@@ -2230,18 +2248,23 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
               }}
               callout={mode === 'spec' && node.id === activeArtboard?.id ? {
                 slug: manifest.slug, pageId: page.id, boardId: node.id,
-                callouts: visibleCallouts, activeId: hoverCalloutId, onHoverId: setHoverCalloutId,
+                callouts: visibleCallouts, activeId: activeNode?.kind === 'callout' ? activeNode.id : null,
+                hoverId: activeNode && activeNode.kind !== 'callout' ? null : hoverCalloutId,
+                onActivate: selectCallout, onHoverId: setHoverCalloutId,
                 onUpdateCallout: handleUpdateCallout,
                 onDragStart: startBoardGesture, onDragEnd: finishCalloutDrag,
                 onRetarget: (calloutId) => beginCalloutPick({ kind: 'retarget-callout', calloutId }),
                 onDetach: detachCallout,
                 onDelete: (id) => void writeCallouts(async () => {
                   const items = await defaultStudyStorage.deleteCallout(manifest.slug, id);
-                  if (items) setHoverCalloutId((current) => current === id ? null : current);
+                  if (items) {
+                    setHoverCalloutId((current) => current === id ? null : current);
+                    setActiveNode((node) => node?.kind === 'callout' && node.id === id ? null : node);
+                  }
                   return items;
                 }),
                 reveal: calloutReveal?.boardId === node.id ? calloutReveal : undefined,
-                onReveal: revealCallout, picking: Boolean(calloutPickState), busy: calloutBusy || !canvasReady || !calloutsReady,
+                onReveal: revealCallout, picking: Boolean(calloutPickState), busy: calloutBusy || !canvasReady || !calloutsReady, handActive,
               } : undefined}
               frameInput={{ onWheel: handleWheel, onKeyDown: handleKeyDown, onKeyUp: handleKeyUp, onMiddlePan: handleFrameMiddlePan, onPaste: handlePaste }}
               onActivate={() => activateArtboard(node.id)}
@@ -2254,7 +2277,7 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
             />
           ))}
           {notes.map((node) => <CanvasNoteCard key={node.id} node={node} zoom={camera.zoom}
-            active={activeNode?.kind === 'note' && activeNode.id === node.id} autoFocus={focusNoteId === node.id}
+            active={activeNode?.kind === 'note' && activeNode.id === node.id} autoFocus={focusNoteId === node.id} handActive={handActive}
             onActivate={() => {
               setActiveNode({ kind: 'note', id: node.id });
               if (focusNoteId !== node.id) setFocusNoteId(null);
@@ -2386,7 +2409,12 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
             }>
               {(close) => layerOptions.map((layer) => (
                 <button key={layer.id} type="button" data-menu-item className={menuItemClass} aria-pressed={currentLayer.id === layer.id}
-                  onClick={() => { setActiveLayer(layer.id); setHoverCalloutId(null); close(); }}>
+                  onClick={() => {
+                    setActiveLayer(layer.id);
+                    setHoverCalloutId(null);
+                    setActiveNode((node) => node?.kind === 'callout' ? null : node);
+                    close();
+                  }}>
                   <span className="mr-auto truncate">{layer.label}</span>
                   <span className="font-mono tabular-nums">{layer.count}</span>
                   {currentLayer.id === layer.id && <Check aria-hidden="true" className="size-3.5 shrink-0" />}

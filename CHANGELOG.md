@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-22
+
+### Changed
+- **Quieter note & callout cards with floating toolbar and custom colors / 说明卡与拆解卡减噪、外沿轻工具条与自由选色**：Hide color pickers and action buttons on idle note and callout cards, revealing a compact floating top toolbar on hover, selection, or open menus (`grip + color swatch + primary action + More …`) that never overflows narrow cards. The single color swatch opens presets plus custom color picker / `#RRGGBB` hex input and neutral reset. 自由说明卡与锚定拆解卡静态态完全隐藏颜色与操作按钮，Hover/选中时在卡片顶部外沿浮出紧凑轻工具栏（拖拽 + 单色点 + 高频动作 + 更多 `…`），窄卡永不溢出；单色点支持语义预设、原生自由取色与 `#RRGGBB` 输入。
+- **Two-axis card resizing with minimum bounds / 说明卡与拆解卡宽高双向缩放**：Both free notes and anchored callouts now support width, height, and corner resizing (`min 180 × 88`), internal scroll when text overflows a fixed height, double-click/menu fit-to-content height reset, persistence to `canvas.json` / `callouts.json`, and full `⌘Z / ⌘⇧Z` undo/redo. 自由说明卡与锚定拆解卡统一支持右边缘调宽、底边缘调高与右下角同时缩放（保留最小尺寸 `180 × 88`）、定高内部滚动与适配内容高度重置，完整持久化并接入撤销栈。
+
 ## [0.28.0] - 2026-12-22
 
 ### Added

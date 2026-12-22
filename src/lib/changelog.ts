@@ -11,6 +11,16 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.29.0', date: '2026-12-22',
+    summary: { en: 'Quieter note & callout cards with floating toolbars, custom hex colors, and two-axis resizing.', 'zh-CN': '说明卡与拆解卡交互减噪：外沿轻工具条、单色点自由选色与宽高双向缩放。' },
+    changes: {
+      changed: [
+        { en: 'Hide card controls at rest and reveal a compact top floating toolbar on hover or selection (color swatch, primary action, and More menu) with presets plus custom hex color picking.', 'zh-CN': '卡片静态态隐藏颜色与操作按钮，Hover/选中时顶部外沿浮出轻工具条（单色点自由取色 + 高频按钮 + 更多菜单），彻底消除窄卡溢出。' },
+        { en: 'Support width, height, and corner resizing (min 180 × 88) plus fit-content height reset on both free notes and anchored callouts, persisted with full undo/redo.', 'zh-CN': '自由说明卡与锚定拆解卡统一支持宽高双向缩放（最小 180 × 88）与适配内容高度重置，持久化写入并接入撤销栈。' },
+      ],
+    },
+  },
+  {
     version: '0.28.0', date: '2026-12-22',
     summary: { en: 'Built-in About modal with project links, offline release notes, and integrated update prompts.', 'zh-CN': '工作台内置 About 弹窗：项目外链闭环、离线最近更新日志与整合升级提示。' },
     changes: {

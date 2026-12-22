@@ -1,12 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent, RefObject } from 'react';
-import { Check, Copy, Crosshair, GripHorizontal, Link2, Pencil, Trash2, Unlink2 } from 'lucide-react';
-import { DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH, NOTE_TONES } from '../lib/canvasLayout';
+import { Check, Copy, Crosshair, FoldVertical, Link2, Pencil, Trash2, Unlink2 } from 'lucide-react';
+import { clampNoteHeight, clampNoteWidth, DEFAULT_NOTE_WIDTH, MIN_NOTE_HEIGHT, NOTE_TONES, noteSurface, noteToneColors, parseNoteHex } from '../lib/canvasLayout';
 import { useI18n } from '../lib/i18n';
 import { canvasHref, copyDeepLink } from '../lib/research-routes';
 import type { CalloutItem } from '../types';
 import type { CalloutPatch } from '../lib/storageAdapter';
-import { NoteTonePicker, noteActionClass, noteBodyClass, noteCardClass, noteFieldClass, noteSurface, noteTitleClass, noteToneColors } from './CanvasNoteCard';
+import { CanvasCardMenuItem, CanvasCardResizeHandles, CanvasCardToolbar, noteActionClass, noteBodyClass, noteCardClass, noteFieldClass, noteTitleClass, type CardResizeAxis } from './CanvasCardControls';
 import { CanvasTooltip } from './CanvasTooltip';
 
 interface MeasuredCallout {
@@ -20,6 +20,8 @@ interface PositionedCallout extends MeasuredCallout {
   placement: 'top' | 'bottom' | 'left' | 'right';
   cardX: number;
   cardY: number;
+  width: number;
+  fixedHeight?: number;
   sx: number;
   sy: number;
   ex: number;
@@ -28,8 +30,9 @@ interface PositionedCallout extends MeasuredCallout {
 }
 
 type CardPosition = { cardX: number; cardY: number };
-type DragPreview = CardPosition & { id: string };
-type CardDrag = { id: string; pointerId: number; startX: number; startY: number; origin: CardPosition; moved: boolean };
+type DragPreview = CardPosition & { id: string; cardWidth?: number; cardHeight?: number };
+type CardDrag = { id: string; pointerId: number; startX: number; startY: number; origin: CardPosition;
+  width: number; height: number; axis?: CardResizeAxis; moved: boolean };
 
 interface CalloutOverlayProps {
   slug: string;
@@ -40,10 +43,12 @@ interface CalloutOverlayProps {
   iframeRef?: RefObject<HTMLIFrameElement | null>;
   callouts: CalloutItem[];
   activeId: string | null;
+  hoverId: string | null;
+  onActivate: (id: string) => void;
   onHoverId: (id: string | null) => void;
   onUpdateCallout: (id: string, patch: CalloutPatch) => Promise<boolean>;
   onDragStart: (pointerId: number) => boolean;
-  onDragEnd: (pointerId: number, id: string, position?: CardPosition) => Promise<boolean>;
+  onDragEnd: (pointerId: number, id: string, patch?: CalloutPatch) => Promise<boolean>;
   onRetarget: (id: string) => void;
   onDetach: (item: CalloutItem, rect: DOMRect) => void;
   onDelete: (id: string) => void;
@@ -51,11 +56,11 @@ interface CalloutOverlayProps {
   onReveal: (rect: DOMRect) => void;
   picking: boolean;
   busy: boolean;
+  handActive: boolean;
   zoom?: number;
   layoutKey?: string | number;
 }
 
-const CARD_WIDTH = DEFAULT_NOTE_WIDTH;
 const HORIZ_GAP = 18;
 const CARD_HEIGHT_EST = 108;
 const VERT_GAP = 16;
@@ -167,18 +172,18 @@ function customPosition(item: CalloutItem): CardPosition | undefined {
     ? { cardX: item.cardX, cardY: item.cardY } : undefined;
 }
 
-function manualConnector(position: CardPosition, height: number, box: MeasuredCallout['box']) {
+function manualConnector(position: CardPosition, width: number, height: number, box: MeasuredCallout['box']) {
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
   const { cardX, cardY } = position;
   const right = box.left + box.width;
   const bottom = box.top + box.height;
   const targetX = box.left + box.width / 2;
   const targetY = box.top + box.height / 2;
-  const centerX = cardX + CARD_WIDTH / 2;
+  const centerX = cardX + width / 2;
   const centerY = cardY + height / 2;
   const candidates = [
     { x: cardX, y: centerY, outward: targetX <= cardX },
-    { x: cardX + CARD_WIDTH, y: centerY, outward: targetX >= cardX + CARD_WIDTH },
+    { x: cardX + width, y: centerY, outward: targetX >= cardX + width },
     { x: centerX, y: cardY, outward: targetY <= cardY },
     { x: centerX, y: cardY + height, outward: targetY >= cardY + height },
   ];
@@ -221,6 +226,8 @@ export function CalloutOverlay({
   iframeRef,
   callouts,
   activeId,
+  hoverId,
+  onActivate,
   onHoverId,
   onUpdateCallout,
   onDragStart,
@@ -232,6 +239,7 @@ export function CalloutOverlay({
   onReveal,
   picking,
   busy,
+  handActive,
   zoom = 1,
   layoutKey,
 }: CalloutOverlayProps) {
@@ -378,13 +386,17 @@ export function CalloutOverlay({
     };
 
     const result: PositionedCallout[] = [];
+    const cardHeight = (item: CalloutItem) => item.cardHeight ?? cardHeights[item.id] ?? CARD_HEIGHT_EST;
     for (const m of measured) {
       const placement = m.item.placement;
       const side = placement && Object.hasOwn(groups, placement) ? placement : 'bottom';
-      const position = dragPreview?.id === m.item.id ? dragPreview : customPosition(m.item);
+      const preview = dragPreview?.id === m.item.id ? dragPreview : undefined;
+      const position = preview ?? customPosition(m.item);
       if (position) {
-        result.push({ ...m, placement: side, cardX: position.cardX, cardY: position.cardY, manual: true,
-          ...manualConnector(position, cardHeights[m.item.id] ?? CARD_HEIGHT_EST, m.box) });
+        const width = preview?.cardWidth ?? m.item.cardWidth ?? DEFAULT_NOTE_WIDTH;
+        const fixedHeight = preview?.cardHeight ?? m.item.cardHeight;
+        result.push({ ...m, placement: side, cardX: position.cardX, cardY: position.cardY, width, fixedHeight, manual: true,
+          ...manualConnector(position, width, fixedHeight ?? cardHeight(m.item), m.box) });
       } else groups[side].push(m);
     }
 
@@ -393,7 +405,7 @@ export function CalloutOverlay({
         (a, b) => a.box.left + a.box.width / 2 - (b.box.left + b.box.width / 2)
       );
       const desiredXs = list.map((m) => m.box.left + m.box.width / 2);
-      const resolvedXs = resolve1D(desiredXs, list.map(() => CARD_WIDTH), HORIZ_GAP);
+      const resolvedXs = resolve1D(desiredXs, list.map(({ item }) => item.cardWidth ?? DEFAULT_NOTE_WIDTH), HORIZ_GAP);
 
       list.forEach((m, i) => {
         const cx = resolvedXs[i];
@@ -402,6 +414,8 @@ export function CalloutOverlay({
         const ey = side === 'top' ? m.windowRect.top - 36 : m.windowRect.bottom + 36;
         result.push({
           ...m,
+          width: m.item.cardWidth ?? DEFAULT_NOTE_WIDTH,
+          fixedHeight: m.item.cardHeight,
           placement: side,
           cardX: cx,
           cardY: side === 'top' ? ey - 6 : ey + 6,
@@ -418,7 +432,7 @@ export function CalloutOverlay({
         (a, b) => a.box.top + a.box.height / 2 - (b.box.top + b.box.height / 2)
       );
       const desiredYs = list.map((m) => m.box.top + Math.min(m.box.height * 0.4, 72));
-      const resolvedYs = resolve1D(desiredYs, list.map(({ item }) => cardHeights[item.id] ?? CARD_HEIGHT_EST), VERT_GAP);
+      const resolvedYs = resolve1D(desiredYs, list.map(({ item }) => cardHeight(item)), VERT_GAP);
 
       list.forEach((m, i) => {
         const cy = resolvedYs[i];
@@ -427,6 +441,8 @@ export function CalloutOverlay({
         const ex = side === 'left' ? m.windowRect.left - 34 : m.windowRect.right + 34;
         result.push({
           ...m,
+          width: m.item.cardWidth ?? DEFAULT_NOTE_WIDTH,
+          fixedHeight: m.item.cardHeight,
           placement: side,
           cardX: side === 'left' ? ex - 6 : ex + 6,
           cardY: cy,
@@ -456,41 +472,50 @@ export function CalloutOverlay({
     return () => observer.disconnect();
   }, [measured]);
 
-  function startCardDrag(event: PointerEvent<HTMLElement>, item: CalloutItem) {
-    if (event.button !== 0 || busy || picking || (event.target as Element).closest('button')) return;
+  function startCardDrag(event: PointerEvent<HTMLElement>, item: CalloutItem, axis?: CardResizeAxis) {
+    if (event.button !== 0 || busy || picking || handActive) return;
     const card = event.currentTarget.closest<HTMLElement>('[data-callout-card]');
     const stage = stageRef.current;
     if (!card || !stage || !onDragStart(event.pointerId)) return;
     const rect = card.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
     const origin = { cardX: (rect.left - stageRect.left) / zoom, cardY: (rect.top - stageRect.top) / zoom };
-    drag.current = { id: item.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin, moved: false };
-    const handle = (event.target as Element).closest<HTMLElement>('[data-callout-drag]') ?? event.currentTarget;
+    drag.current = { id: item.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin,
+      width: item.cardWidth ?? DEFAULT_NOTE_WIDTH, height: item.cardHeight ?? rect.height / zoom, axis, moved: false };
+    const handle = (event.target as Element).closest<HTMLElement>('[data-card-grip]') ?? event.currentTarget;
     handle.setPointerCapture(event.pointerId);
     event.preventDefault();
   }
 
-  function dragPosition(event: PointerEvent<HTMLElement>, current: CardDrag): CardPosition {
-    return { cardX: current.origin.cardX + (event.clientX - current.startX) / zoom,
-      cardY: current.origin.cardY + (event.clientY - current.startY) / zoom };
+  function dragGeometry(event: PointerEvent<HTMLElement>, current: CardDrag): Omit<DragPreview, 'id'> | undefined {
+    const dx = (event.clientX - current.startX) / zoom;
+    const dy = (event.clientY - current.startY) / zoom;
+    if (!current.axis) return dx || dy ? { cardX: current.origin.cardX + dx, cardY: current.origin.cardY + dy } : undefined;
+    const width = clampNoteWidth(current.width + dx);
+    const height = clampNoteHeight(current.height + dy);
+    const cardWidth = current.axis !== 'height' && dx !== 0 && width !== current.width ? width : undefined;
+    const cardHeight = current.axis !== 'width' && dy !== 0 && height !== Math.round(current.height) ? height : undefined;
+    return cardWidth !== undefined || cardHeight !== undefined ? { ...current.origin, cardWidth, cardHeight } : undefined;
   }
 
   function moveCardDrag(event: PointerEvent<HTMLElement>) {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
     if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) >= 3) current.moved = true;
-    if (current.moved) setDragPreview({ id: current.id, ...dragPosition(event, current) });
+    if (!current.moved) return;
+    const geometry = dragGeometry(event, current);
+    setDragPreview(geometry ? { id: current.id, ...geometry } : null);
   }
 
   async function finishCardDrag(event: PointerEvent<HTMLElement>) {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
     drag.current = null;
-    const position = event.type === 'pointerup' && (current.moved ||
-      Math.hypot(event.clientX - current.startX, event.clientY - current.startY) >= 3) ? dragPosition(event, current) : undefined;
-    if (position) setDragPreview({ id: current.id, ...position });
+    const geometry = event.type === 'pointerup' && (current.moved ||
+      Math.hypot(event.clientX - current.startX, event.clientY - current.startY) >= 3) ? dragGeometry(event, current) : undefined;
+    setDragPreview(geometry ? { id: current.id, ...geometry } : null);
     try {
-      await onDragEnd(current.pointerId, current.id, position);
+      await onDragEnd(current.pointerId, current.id, geometry);
     } finally {
       setDragPreview(null);
     }
@@ -536,6 +561,8 @@ export function CalloutOverlay({
 
   if (positioned.length === 0) return null;
 
+  const highlightedId = activeId ?? hoverId;
+
   return (
     <div ref={overlayRef} className={`pointer-events-none absolute inset-0 z-20 overflow-visible ${picking ? 'invisible' : ''}`}>
       <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
@@ -570,8 +597,8 @@ export function CalloutOverlay({
         {positioned.map(({ item, placement, sx, sy, ex, ey, missing, manual }, index) => {
           if (missing) return null;
           const color = item.accent || 'var(--cl-text-muted)';
-          const isActive = activeId === item.id || editingId === item.id;
-          const dimmed = (activeId !== null || editingId !== null) && !isActive;
+          const isActive = highlightedId === item.id;
+          const dimmed = highlightedId !== null && !isActive;
 
           const c1x = placement === 'top' || placement === 'bottom' ? sx : (sx + ex) / 2;
           const c1y = placement === 'top' || placement === 'bottom' ? (sy + ey) / 2 : sy;
@@ -600,54 +627,20 @@ export function CalloutOverlay({
         })}
       </svg>
 
-      {positioned.map(({ item, box, placement, cardX, cardY, missing, manual }) => {
-        const color = item.accent || 'var(--cl-text-muted)';
+      {positioned.map(({ item, box, placement, cardX, cardY, width, fixedHeight, missing, manual }) => {
+        const color = parseNoteHex(item.accent) ?? (item.accent || noteToneColors.neutral);
         const tone = calloutTone(item);
         const selectedTone = color === noteToneColors[tone] ? tone : undefined;
         const isEditing = editingId === item.id;
-        const isActive = activeId === item.id || isEditing;
-        const dimmed = (activeId !== null || editingId !== null) && !isActive;
-        const actions = [
-          { label: t('callout.copyTitle'), Icon: copiedId === item.id ? Check : Copy, run: () => handleCopy(item) },
-          { label: t('callout.copyLinkTitle'), Icon: copiedLinkId === item.id ? Check : Link2, run: (card: HTMLElement, event?: React.MouseEvent) => handleCopyLink(item, Boolean(event?.altKey)), attrs: { 'data-copy-callout-link': 'true' } },
-          { label: t('callout.editTitle'), Icon: Pencil, run: () => startEdit(item) },
-          { label: t('callout.retarget'), Icon: Crosshair, run: () => onRetarget(item.id), attrs: { 'data-callout-retarget': 'true' } },
-          { label: t('callout.detach'), Icon: Unlink2, run: (card: HTMLElement) => onDetach(item, card.getBoundingClientRect()), attrs: { 'data-callout-detach': 'true' } },
-          { label: t('callout.delete'), Icon: Trash2, run: () => onDelete(item.id), attrs: { 'data-callout-delete': 'true' } },
-        ];
-
-        let cardStyle: React.CSSProperties = {};
-        if (manual) {
-          cardStyle = { left: cardX, top: cardY, width: CARD_WIDTH };
-        } else if (placement === 'top') {
-          cardStyle = {
-            left: cardX,
-            top: cardY,
-            width: CARD_WIDTH,
-            transform: 'translate(-50%, -100%)',
-          };
-        } else if (placement === 'bottom') {
-          cardStyle = {
-            left: cardX,
-            top: cardY,
-            width: CARD_WIDTH,
-            transform: 'translate(-50%, 0)',
-          };
-        } else if (placement === 'left') {
-          cardStyle = {
-            left: cardX,
-            top: cardY,
-            width: CARD_WIDTH,
-            transform: 'translate(-100%, -50%)',
-          };
-        } else {
-          cardStyle = {
-            left: cardX,
-            top: cardY,
-            width: CARD_WIDTH,
-            transform: 'translate(0, -50%)',
-          };
-        }
+        const isActive = activeId === item.id;
+        const highlighted = highlightedId === item.id;
+        const dimmed = highlightedId !== null && !highlighted;
+        const disabled = busy || picking;
+        const fitHeight = () => {
+          if (!disabled && item.cardHeight !== undefined) void onUpdateCallout(item.id, { cardHeight: null });
+        };
+        const transform = { top: 'translate(-50%, -100%)', bottom: 'translateX(-50%)',
+          left: 'translate(-100%, -50%)', right: 'translateY(-50%)' }[placement];
 
         return (
           <div key={item.id}>
@@ -662,7 +655,7 @@ export function CalloutOverlay({
                 width: box.width + 4,
                 height: box.height + 4,
                 border: `1.5px dashed ${color}`,
-                backgroundColor: isActive ? `color-mix(in srgb, ${color} 7%, transparent)` : 'transparent',
+                backgroundColor: highlighted ? `color-mix(in srgb, ${color} 7%, transparent)` : 'transparent',
                 opacity: dimmed ? 0.2 : 1,
               }}
             />}
@@ -673,46 +666,57 @@ export function CalloutOverlay({
               data-callout-card={item.id}
               data-tone={selectedTone}
               data-floating-ui="true"
+              tabIndex={0}
               onMouseEnter={() => onHoverId(item.id)}
-              onMouseLeave={() => {
-                if (!isEditing) onHoverId(null);
+              onMouseLeave={() => onHoverId(null)}
+              onFocus={() => onActivate(item.id)}
+              onPointerDown={(event) => {
+                if (event.button !== 0 || handActive) return;
+                event.stopPropagation();
+                onActivate(item.id);
+                if (event.target === event.currentTarget) startCardDrag(event, item);
               }}
-              onPointerDown={(e) => e.stopPropagation()}
-              className={`group/callout pointer-events-auto ${noteCardClass} border-(--cl-border-strong) text-left transition-opacity duration-150`}
+              onPointerMove={moveCardDrag} onPointerUp={finishCardDrag}
+              onPointerCancel={finishCardDrag} onLostPointerCapture={finishCardDrag}
+              className={`pointer-events-auto ${noteCardClass} flex flex-col text-left focus:outline-none ${isEditing || isActive ? 'z-40' : 'z-20 hover:z-30'}`}
               style={{
-                ...cardStyle,
-                minHeight: DEFAULT_NOTE_HEIGHT,
-                backgroundColor: noteSurface(selectedTone, color),
+                left: cardX, top: cardY, width, height: fixedHeight,
+                transform: manual ? undefined : transform,
+                minHeight: MIN_NOTE_HEIGHT,
+                backgroundColor: noteSurface(color),
                 borderColor: isActive ? color : undefined,
-                opacity: dimmed ? 0.25 : 1,
-                zIndex: isEditing ? 50 : isActive ? 30 : 20,
               }}
             >
-              <div className="flex h-6 touch-none cursor-grab select-none items-center justify-between gap-1 px-0.5 text-(color:--cl-text-subtle) active:cursor-grabbing"
-                onPointerDown={(event) => { if (!isEditing) startCardDrag(event, item); }} onPointerMove={moveCardDrag}
-                onPointerUp={finishCardDrag} onPointerCancel={finishCardDrag} onLostPointerCapture={finishCardDrag}>
-                <CanvasTooltip label={t('callout.moveCard')}><span data-callout-drag="true" className="shrink-0"
-                  onDoubleClick={() => { if (!busy && !picking && !isEditing && customPosition(item)) void onUpdateCallout(item.id, { cardX: null, cardY: null }); }}>
-                  <GripHorizontal aria-hidden="true" className="size-4" />
-                </span></CanvasTooltip>
-                <NoteTonePicker tone={selectedTone} disabled={busy || picking} onChange={(next) => {
-                  if (next !== selectedTone) void onUpdateCallout(item.id, { accent: noteToneColors[next] });
-                }} />
-                <div className={`flex items-center gap-0.5 transition-opacity ${isEditing ? 'invisible' : 'opacity-70 group-hover/callout:opacity-100 group-focus-within/callout:opacity-100 pointer-coarse:opacity-100'}`}>
-                  {actions.map(({ label, Icon, run, attrs }) => <CanvasTooltip key={label} label={label}>
-                    <button type="button" className={noteActionClass} aria-label={label} {...attrs} disabled={busy || picking || isEditing}
-                        onClick={(event) => {
-                        const card = event.currentTarget.closest<HTMLElement>('[data-callout-card]');
-                          if (card) run(card, event);
-                      }}>
-                      <Icon aria-hidden="true" className="size-3.5" />
-                    </button>
-                  </CanvasTooltip>)}
-                </div>
-              </div>
+              <CanvasCardToolbar visible={isActive || isEditing} color={color} disabled={disabled} moveLabel={t('callout.moveCard')}
+                onMove={(event) => startCardDrag(event, item)}
+                onResetPosition={() => { if (!disabled && !handActive && customPosition(item)) void onUpdateCallout(item.id, { cardX: null, cardY: null }); }}
+                onColor={({ tone: nextTone, color: hex }) => void onUpdateCallout(item.id, { accent: hex ?? noteToneColors[nextTone ?? 'neutral'] })}
+                primary={<CanvasTooltip label={t('callout.editTitle')}><button type="button" className={noteActionClass} aria-label={t('callout.editTitle')}
+                  disabled={disabled || isEditing} onClick={() => startEdit(item)}><Pencil aria-hidden="true" className="size-3.5" /></button></CanvasTooltip>}
+                more={(close) => <>
+                  <CanvasCardMenuItem onClick={() => handleCopy(item)}>{copiedId === item.id ? <Check aria-hidden="true" className="size-3.5" /> : <Copy aria-hidden="true" className="size-3.5" />}{t('callout.copyTitle')}</CanvasCardMenuItem>
+                  <CanvasCardMenuItem data-copy-callout-link="true" onClick={(event) => handleCopyLink(item, event.altKey)}>
+                    {copiedLinkId === item.id ? <Check aria-hidden="true" className="size-3.5" /> : <Link2 aria-hidden="true" className="size-3.5" />}{t('callout.copyLinkTitle')}
+                  </CanvasCardMenuItem>
+                  <CanvasCardMenuItem data-callout-retarget="true" disabled={disabled || isEditing} onClick={() => { close(); onRetarget(item.id); }}>
+                    <Crosshair aria-hidden="true" className="size-3.5" />{t('callout.retarget')}
+                  </CanvasCardMenuItem>
+                  <CanvasCardMenuItem data-callout-detach="true" disabled={disabled || isEditing} onClick={() => {
+                    const card = overlayRef.current?.querySelector<HTMLElement>(`[data-callout-card="${CSS.escape(item.id)}"]`);
+                    if (!card) return;
+                    close();
+                    onDetach(item, card.getBoundingClientRect());
+                  }}><Unlink2 aria-hidden="true" className="size-3.5" />{t('callout.detach')}</CanvasCardMenuItem>
+                  <CanvasCardMenuItem disabled={disabled || fixedHeight === undefined} onClick={() => { close(); fitHeight(); }}>
+                    <FoldVertical aria-hidden="true" className="size-3.5" />{t('canvas.fitNoteHeight')}
+                  </CanvasCardMenuItem>
+                  <CanvasCardMenuItem data-callout-delete="true" disabled={disabled || isEditing} danger onClick={() => { close(); onDelete(item.id); }}>
+                    <Trash2 aria-hidden="true" className="size-3.5" />{t('callout.delete')}
+                  </CanvasCardMenuItem>
+                </>} />
               {missing && <p className="px-1.5 text-(length:--cl-font-caption) text-(color:--cl-text-subtle)">{t('callout.targetMissing')}</p>}
               {isEditing ? (
-                <div className="space-y-1.5">
+                <div className={`flex flex-col gap-1 ${fixedHeight === undefined ? '' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}`}>
                   <input
                     autoFocus
                     type="text"
@@ -723,7 +727,7 @@ export function CalloutOverlay({
                       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void saveEdit();
                       else if (e.key === 'Escape') setEditingId(null);
                     }}
-                    className={`${noteFieldClass} ${noteTitleClass}`}
+                    className={`${noteFieldClass} ${noteTitleClass} shrink-0`}
                   />
                   <textarea
                     rows={3}
@@ -734,9 +738,9 @@ export function CalloutOverlay({
                       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void saveEdit();
                       else if (e.key === 'Escape') setEditingId(null);
                     }}
-                    className={`${noteFieldClass} ${noteBodyClass} resize-y`}
+                    className={`${noteFieldClass} ${noteBodyClass} ${fixedHeight === undefined ? 'resize-y' : 'min-h-6 flex-1 resize-none overscroll-contain'}`}
                   />
-                  <div className="flex items-center justify-end gap-1">
+                  <div className="flex shrink-0 items-center justify-end gap-1">
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
@@ -756,10 +760,11 @@ export function CalloutOverlay({
                 </div>
               ) : (
                 <>
-                  <h3 className={`${noteTitleClass} select-text [overflow-wrap:anywhere]`}>{item.title}</h3>
-                  <p className={`${noteBodyClass} select-text whitespace-pre-wrap [overflow-wrap:anywhere]`}>{item.note}</p>
+                  <h3 className={`${noteTitleClass} shrink-0 select-text [overflow-wrap:anywhere] ${fixedHeight === undefined ? '' : 'line-clamp-1'}`}>{item.title}</h3>
+                  <p className={`${noteBodyClass} select-text whitespace-pre-wrap [overflow-wrap:anywhere] ${fixedHeight === undefined ? '' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}`}>{item.note}</p>
                 </>
               )}
+              <CanvasCardResizeHandles zoom={zoom} disabled={picking || handActive} onResize={(event, axis) => startCardDrag(event, item, axis)} onFitHeight={fitHeight} />
             </article>
           </div>
         );

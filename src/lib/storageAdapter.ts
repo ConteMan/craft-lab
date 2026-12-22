@@ -1,12 +1,12 @@
 import type { AnnotationItem, CalloutItem, StudyManifest, VerifyDocument } from '../types';
 import { createEmptyVerifyDocument, parseVerifyDocument } from './verify';
-import type { CanvasDocument } from './canvasLayout';
+import { isCalloutCardSize, type CanvasDocument } from './canvasLayout';
 import { importCanvasImage, type ShotFile } from './canvasImageFiles';
 
 export type AnnotationPayload = Omit<AnnotationItem, 'id' | 'status' | 'resolution' | 'createdAt' | 'updatedAt'>;
 type AnnotationResponse = { annotation: AnnotationItem; annotations: AnnotationItem[] };
 type CalloutCoordinates = { cardX?: number | null; cardY?: number | null };
-export type CalloutPatch = Partial<Omit<CalloutItem, 'id' | 'cardX' | 'cardY'>> & CalloutCoordinates;
+export type CalloutPatch = Partial<Omit<CalloutItem, 'id' | 'cardX' | 'cardY' | 'cardHeight'>> & CalloutCoordinates & { cardHeight?: number | null };
 export type CalloutPayload = Omit<CalloutItem, 'id' | 'cardX' | 'cardY'> & CalloutCoordinates & { id?: string };
 type CalloutResponse = { callout: CalloutItem; callouts: CalloutItem[] };
 
@@ -92,13 +92,20 @@ function storeLocalCallouts(slug: string, items: CalloutItem[]) {
 }
 
 function applyCalloutPatch(item: CalloutItem, patch: CalloutPatch): CalloutItem {
-  const { cardX, cardY, ...fields } = patch;
+  const { cardX, cardY, cardHeight, ...fields } = patch;
   const next = { ...item, ...fields };
   if (cardX === null) delete next.cardX;
   else if (cardX !== undefined) next.cardX = cardX;
   if (cardY === null) delete next.cardY;
   else if (cardY !== undefined) next.cardY = cardY;
+  if (cardHeight === null) delete next.cardHeight;
+  else if (cardHeight !== undefined) next.cardHeight = cardHeight;
   return next;
+}
+
+function validCalloutSize(fields: Pick<CalloutPatch, 'cardWidth' | 'cardHeight'>) {
+  return (fields.cardWidth === undefined || isCalloutCardSize('cardWidth', fields.cardWidth)) &&
+    (fields.cardHeight == null || isCalloutCardSize('cardHeight', fields.cardHeight));
 }
 
 export const defaultStudyStorage: StudyStorageAdapter = {
@@ -154,6 +161,7 @@ export const defaultStudyStorage: StudyStorageAdapter = {
     return items;
   },
   async createCallout(slug, payload) {
+    if (!validCalloutSize(payload)) return null;
     const local = localCallouts.get(slug);
     if (!local) return request<CalloutResponse>(studyPath(slug, 'callouts'), 'POST', payload);
     const { cardX, cardY, ...fields } = payload;
@@ -162,6 +170,7 @@ export const defaultStudyStorage: StudyStorageAdapter = {
     return { callout, callouts: storeLocalCallouts(slug, [...local, callout]) };
   },
   async updateCallout(slug, id, patch) {
+    if (!validCalloutSize(patch)) return null;
     const local = localCallouts.get(slug);
     if (local) return local.some((item) => item.id === id)
       ? storeLocalCallouts(slug, local.map((item) => item.id === id ? applyCalloutPatch(item, patch) : item)) : null;
@@ -176,6 +185,7 @@ export const defaultStudyStorage: StudyStorageAdapter = {
     return result?.callouts ?? null;
   },
   async replaceCallouts(slug, callouts) {
+    if (callouts.some((item) => !validCalloutSize(item))) return null;
     if (localCallouts.has(slug)) return storeLocalCallouts(slug, callouts);
     const result = await request<{ callouts: CalloutItem[] }>(studyPath(slug, 'callouts'), 'PUT', { callouts });
     return result?.callouts ?? null;

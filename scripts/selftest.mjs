@@ -3,7 +3,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import ts from 'typescript';
+import { loadConfigFromFile } from 'vite';
 import { buildResearchIndex } from './lib/research.mjs';
 import { CRAFT_LAB_ROOT as root } from './lib/studies-dir.mjs';
 import { createEmptyVerifyDocument, parseVerifyDocument } from '../src/lib/verify-document.mjs';
@@ -33,7 +35,7 @@ for (const { version, summary } of releases) {
   assert.ok(summary.en?.trim() && summary['zh-CN']?.trim(), `Release ${version} must have both summaries`);
 }
 const layoutUrl = moduleUrl(transpile(await read('src/lib/canvasLayout.ts')));
-const { reorderCanvasPages, toCanvasDocument } = await import(layoutUrl);
+const { clampNoteWidth, clampNoteHeight, noteSurface, parseNoteHex, resolveNoteColor, parseCanvasDocument, reorderCanvasPages, toCanvasDocument } = await import(layoutUrl);
 const { applyCanvasSnapshot, captureCanvasSnapshot, createCanvasHistory, pushCanvasHistory, redoCanvasHistory, undoCanvasHistory } =
   await import(moduleUrl(transpile(await read('src/lib/canvasHistory.ts')).replace("'./canvasLayout'", JSON.stringify(layoutUrl))));
 const pages = Object.freeze(['first', 'active', 'last'].map((id) => ({
@@ -60,6 +62,77 @@ const undone = undoCanvasHistory(reorderHistory, afterReorder);
 const redone = redoCanvasHistory(undone.history, undone.snapshot);
 assert.deepEqual(applyCanvasSnapshot(reorderedLayout, undone.snapshot), layout);
 assert.deepEqual(applyCanvasSnapshot(layout, redone.snapshot), reorderedLayout);
+
+assert.deepEqual([120, 216.8, 900].map(clampNoteWidth), [180, 217, 640]);
+assert.deepEqual([0, 125.4, 900].map(clampNoteHeight), [88, 125, 720]);
+assert.equal(parseNoteHex('#1ab23F'), '#1AB23F');
+for (const invalid of ['#abcd', '#badhex', 'FFFFFF', '#000000\n', null, 123456]) assert.equal(parseNoteHex(invalid), undefined);
+assert.equal(resolveNoteColor('mint', 'invalid'), 'var(--cl-success)');
+assert.equal(noteSurface(resolveNoteColor()), 'var(--cl-surface-solid)');
+assert.equal(noteSurface(resolveNoteColor('mint', '#1ab23f')), 'color-mix(in srgb, #1AB23F 9%, var(--cl-surface-solid))');
+const legacyNote = { id: 'test-note', x: 7, y: 11, width: 240, title: 'Card', body: 'Description', tone: 'warm' };
+const resizedNote = { ...legacyNote, width: 320, height: 145, color: '#1AB23F' };
+const noteLayout = { ...layout, pages: [{ ...layout.pages[0], notes: [resizedNote, { ...legacyNote, id: 'legacy' }] }, ...layout.pages.slice(1)] };
+const noteDocument = toCanvasDocument(noteLayout);
+const noteManifest = JSON.parse(await read('examples/starter-showcase/manifest.json'));
+const savedNotes = parseCanvasDocument(JSON.parse(JSON.stringify(noteDocument)), noteManifest).pages[0].notes;
+assert.deepEqual(savedNotes, noteLayout.pages[0].notes, 'Fixed size and custom note color survive a canvas round trip');
+
+async function checkCardPersistence(directory) {
+  const previousDirectory = process.env.CRAFT_LAB_STUDIES_DIR;
+  let config;
+  try {
+    process.env.CRAFT_LAB_STUDIES_DIR = directory;
+    config = await loadConfigFromFile({ command: 'serve', mode: 'development' }, path.join(root, 'vite.config.ts'), root, 'silent', undefined, 'runner');
+  } finally {
+    if (previousDirectory === undefined) delete process.env.CRAFT_LAB_STUDIES_DIR;
+    else process.env.CRAFT_LAB_STUDIES_DIR = previousDirectory;
+  }
+  const plugin = config.config.plugins.find((entry) => entry.name === 'craft-lab-api');
+  let middleware;
+  plugin.configureServer({ middlewares: { use: (handler) => { middleware = handler; } }, config: { logger: console } });
+  const slug = 'starter-showcase';
+  async function request(method, resource, body, expectedStatus = 200) {
+    const req = Object.assign(Readable.from(body === undefined ? [] : [JSON.stringify(body)]), { method, url: `/api/studies/${slug}/${resource}` });
+    const res = { setHeader() {}, end(payload) { this.body = JSON.parse(payload); } };
+    await middleware(req, res, () => assert.fail(`Missing handler for ${method} ${resource}`));
+    assert.equal(res.statusCode, expectedStatus, JSON.stringify(res.body));
+    return res.body;
+  }
+  await request('PUT', 'canvas', noteDocument);
+  const { canvas } = await request('GET', 'canvas');
+  assert.deepEqual(parseCanvasDocument(canvas, noteManifest).pages[0].notes, savedNotes);
+
+  const { callouts: original } = await request('GET', 'callouts');
+  const { callout: created } = await request('POST', 'callouts', {
+    selector: '#note-target', layer: 'notes', title: resizedNote.title, note: resizedNote.body,
+    accent: resizedNote.color, cardWidth: resizedNote.width, cardHeight: resizedNote.height,
+  }, 201);
+  assert.deepEqual([created.cardWidth, created.cardHeight, created.accent], [320, 145, '#1AB23F']);
+  const resource = `callouts/${created.id}`;
+  const { callout: resized, callouts } = await request('PATCH', resource, { cardWidth: 180, cardHeight: 720, accent: '#89ABCD' });
+  assert.deepEqual(resized, { ...created, cardWidth: 180, cardHeight: 720, accent: '#89ABCD' });
+  await request('PATCH', resource, { cardWidth: 179 }, 400);
+  await request('PUT', 'callouts', { callouts: [{ ...resized, cardHeight: 721 }] }, 400);
+  assert.deepEqual(JSON.parse(await readFile(path.join(directory, slug, 'callouts.json'), 'utf8')), callouts);
+
+  const { callout: fitted } = await request('PATCH', resource, { cardHeight: null });
+  assert.equal(Object.hasOwn(fitted, 'cardHeight'), false);
+  assert.deepEqual([fitted.cardWidth, fitted.accent], [180, '#89ABCD']);
+  const attachedLayout = { ...noteLayout, pages: [{ ...noteLayout.pages[0], notes: savedNotes.slice(1) }, ...noteLayout.pages.slice(1)] };
+  const beforeAttach = captureCanvasSnapshot(noteLayout, original);
+  const afterAttach = captureCanvasSnapshot(attachedLayout, [...original, created]);
+  const attachHistory = pushCanvasHistory(createCanvasHistory(), beforeAttach, afterAttach);
+  const beforeResize = afterAttach;
+  const afterResize = captureCanvasSnapshot(attachedLayout, callouts);
+  const resizeHistory = pushCanvasHistory(attachHistory, beforeResize, afterResize);
+  const undoResize = undoCanvasHistory(resizeHistory, afterResize);
+  const undoAttach = undoCanvasHistory(undoResize.history, undoResize.snapshot);
+  assert.deepEqual(applyCanvasSnapshot(attachedLayout, undoAttach.snapshot).pages[0].notes, savedNotes);
+  const redoResize = redoCanvasHistory(undoResize.history, undoResize.snapshot);
+  await request('PUT', 'callouts', { callouts: redoResize.snapshot.callouts });
+  assert.deepEqual((await request('GET', 'callouts')).callouts, callouts);
+}
 
 const routeUrl = moduleUrl(transpile(routeCode.replace('import.meta.env.BASE_URL', "'/'")));
 const { readRoute } = await import(routeUrl);
@@ -125,6 +198,8 @@ try {
   assert.equal(json(examples, 'audit').diagnostics.length, 0);
   const sandbox = path.join(temp, 'examples');
   await cp(examples, sandbox, { recursive: true });
+  await checkCardPersistence(sandbox);
+  await cp(path.join(examples, 'starter-showcase'), path.join(sandbox, 'starter-showcase'), { recursive: true });
   for (const [slug, heading] of [['starter-showcase', 'Differences and follow-up'], ['starter-showcase-zh', '差异与待跟进']]) {
     const doc = parseVerifyDocument(JSON.parse(await read(`examples/${slug}/verify.json`)));
     const manifest = JSON.parse(await read(`examples/${slug}/manifest.json`));

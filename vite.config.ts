@@ -11,6 +11,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { version } from './package.json';
 import type { CalloutItem, StudyManifest, StudyViewDef } from './src/types';
 import { sanitizeAnnotationAnchor } from './src/lib/annotations';
+import { isCalloutCardSize } from './src/lib/canvasLayout';
 import { createEmptyVerifyDocument, parseVerifyDocument } from './src/lib/verify-document.mjs';
 import { importStarter, starterSlug } from './scripts/lib/import-starter.mjs';
 import { checkForUpdate } from './scripts/lib/update-check.mjs';
@@ -200,6 +201,13 @@ function parseCalloutFields(body: Record<string, unknown>, create: boolean) {
     if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) throw invalid(key);
     fields[key] = value === null ? undefined : value;
   }
+  for (const key of ['cardWidth', 'cardHeight'] as const) {
+    const value = body[key];
+    if (value === undefined) continue;
+    if (key === 'cardHeight' && value === null) fields.cardHeight = undefined;
+    else if (isCalloutCardSize(key, value)) fields[key] = value;
+    else throw invalid(key);
+  }
   return fields;
 }
 
@@ -215,6 +223,7 @@ function parseCalloutArray(raw: unknown): CalloutItem[] {
     const callout = { ...item };
     if (callout.cardX === null) delete callout.cardX;
     if (callout.cardY === null) delete callout.cardY;
+    if (callout.cardHeight === null) delete callout.cardHeight;
     return callout;
   });
 }

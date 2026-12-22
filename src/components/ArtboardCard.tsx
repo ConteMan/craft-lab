@@ -249,8 +249,14 @@ export function ArtboardCard({
       data-active={active}
       className={`absolute overflow-visible ${active ? 'z-10' : 'z-0'}`}
       style={{ left: node.x, top: node.y, width: node.width }}
-      onPointerDownCapture={(event) => { if (event.button === 0 && !onPickTarget) onActivate(); }}
-      onFocus={onActivate}
+      onPointerDownCapture={(event) => {
+        const target = event.target as Element;
+        if (event.button === 0 && !onPickTarget && event.currentTarget.contains(target) && !target.closest('[data-callout-card]')) onActivate();
+      }}
+      onFocus={(event) => {
+        const target = event.target;
+        if (event.currentTarget.contains(target) && !target.closest('[data-callout-card]')) onActivate();
+      }}
     >
       <header
         data-annotation-ui="true"

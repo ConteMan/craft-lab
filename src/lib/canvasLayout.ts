@@ -45,6 +45,8 @@ export interface CanvasNoteNode extends Omit<CanvasRect, 'height'> {
   title: string;
   body: string;
   tone?: NoteTone;
+  color?: string;
+  height?: number;
 }
 
 export interface CanvasGroupNode extends CanvasRect {
@@ -123,8 +125,10 @@ export const MAX_ARTBOARD_WIDTH = 2400;
 export const MIN_ARTBOARD_HEIGHT = 320;
 export const MAX_ARTBOARD_HEIGHT = 4800;
 export const ARTBOARD_HEADER_HEIGHT = 32;
-export const MIN_NOTE_WIDTH = 220;
+export const MIN_NOTE_WIDTH = 180;
 export const MAX_NOTE_WIDTH = 640;
+export const MIN_NOTE_HEIGHT = 88;
+export const MAX_NOTE_HEIGHT = 720;
 export const DEFAULT_NOTE_WIDTH = 280;
 export const DEFAULT_NOTE_HEIGHT = 104;
 export const MIN_IMAGE_WIDTH = 200;
@@ -138,6 +142,9 @@ export const MAX_GROUP_HEIGHT = 4800;
 export const GROUP_HEADER_HEIGHT = 30;
 export const GROUP_BADGE_MAX_LENGTH = 24;
 export const NOTE_TONES: readonly NoteTone[] = ['neutral', 'accent', 'warm', 'mint'];
+export const noteToneColors: Record<NoteTone, string> = {
+  neutral: 'var(--cl-text-muted)', accent: 'var(--cl-accent)', warm: 'var(--cl-warning)', mint: 'var(--cl-success)',
+};
 export const GROUP_TONES: readonly GroupTone[] = ['neutral', 'accent', 'success', 'warning'];
 
 export const VIEWPORT_PRESETS: readonly ViewportPreset[] = [
@@ -164,6 +171,27 @@ export function clampArtboardHeight(height: number) {
 
 export function clampNoteWidth(width: number) {
   return Math.round(Math.min(MAX_NOTE_WIDTH, Math.max(MIN_NOTE_WIDTH, width)));
+}
+
+export function clampNoteHeight(height: number) {
+  return Math.round(Math.min(MAX_NOTE_HEIGHT, Math.max(MIN_NOTE_HEIGHT, height)));
+}
+
+export function parseNoteHex(value: unknown) {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toUpperCase() : undefined;
+}
+
+export function resolveNoteColor(tone?: NoteTone, color?: string) {
+  return parseNoteHex(color) ?? noteToneColors[tone ?? 'neutral'];
+}
+
+export function noteSurface(color: string) {
+  return color === noteToneColors.neutral ? 'var(--cl-surface-solid)' : `color-mix(in srgb, ${color} 9%, var(--cl-surface-solid))`;
+}
+
+export function isCalloutCardSize(key: 'cardWidth' | 'cardHeight', value: unknown): value is number {
+  const [min, max] = key === 'cardWidth' ? [MIN_NOTE_WIDTH, MAX_NOTE_WIDTH] : [MIN_NOTE_HEIGHT, MAX_NOTE_HEIGHT];
+  return isFiniteNumber(value) && value >= min && value <= max;
 }
 
 export function clampImageWidth(width: number) {
@@ -339,8 +367,11 @@ function readPage(value: unknown, manifest: StudyManifest, legacyCoordinates: bo
     id: value.id, name: value.name, ...(legacy && isCamera(value.camera) && { camera: value.camera }),
     guides: readGuides(value.guides),
     artboards: value.artboards.map((node) => normalizeArtboard({ ...node, y: node.y + (legacyCoordinates ? 36 : 0) }, manifest)),
-    notes: value.notes.map(({ id, x, y, title, body, tone, width }) => ({ id, x, y, title, body,
-      ...(tone !== undefined && { tone }), width: clampNoteWidth(width) })),
+    notes: value.notes.map(({ id, x, y, title, body, tone, width, height, color }) => {
+      const hex = parseNoteHex(color);
+      return { id, x, y, title, body, ...(tone !== undefined && { tone }), width: clampNoteWidth(width),
+        ...(isFiniteNumber(height) && { height: clampNoteHeight(height) }), ...(hex && { color: hex }) };
+    }),
     groups: value.groups.map(({ id, x, y, title, badge, tone, width, height }) => ({ id, x, y, title,
       ...(badge !== undefined && { badge }), ...(tone !== undefined && { tone }),
       width: clampGroupWidth(width), height: clampGroupHeight(height) })),
@@ -480,7 +511,7 @@ function artboardRect(node: ArtboardNode, heights?: Heights): CanvasRect {
 }
 
 function noteRect(node: CanvasNoteNode, heights?: Heights): CanvasRect {
-  return { ...node, height: heights?.[node.id] ?? DEFAULT_NOTE_HEIGHT };
+  return { ...node, height: node.height ?? heights?.[node.id] ?? DEFAULT_NOTE_HEIGHT };
 }
 
 export function imageRect(node: CanvasImageNode, heights?: Heights): CanvasRect {
