@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.31.2] - 2026-12-24
+
+### Fixed
+- **Nested and open-shadow scrollports keep the wheel / 嵌套与开放 Shadow DOM 滚动口优先消费滚轮**：Pointer wheel over a real nested scrollport, including an open Shadow DOM scrollport inside the hit specimen, scrolls that content instead of panning the canvas. A container with no scroll range, such as the original activity drawer, still pans the canvas. Ctrl/Meta zoom, the hand tool, and wheels that are already cancelled or not cancelable stay unchanged. 指针滚轮落在真实嵌套滚动口上时，包括命中标本内的开放 Shadow DOM 滚动口，改为滚动该内容而不是平移画布。没有滚动范围的容器（例如原活动抽屉）仍平移画布。Ctrl/Meta 缩放、抓手，以及已取消或不可取消的滚轮保持原行为。
+
 ## [0.31.1] - 2026-12-22
 
 ### Changed

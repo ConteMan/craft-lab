@@ -11,6 +11,15 @@ interface Release {
 
 export const releases: readonly Release[] = [
   {
+    version: '0.31.2', date: '2026-12-24',
+    summary: { en: 'Pointer wheel scrolls real nested and open Shadow DOM scrollports instead of panning the canvas.', 'zh-CN': '指针滚轮优先滚动真实嵌套与开放 Shadow DOM 滚动口，不再误平移画布。' },
+    changes: {
+      fixed: [
+        { en: 'Scroll a real nested scrollport, including an open Shadow DOM scrollport inside the hit specimen, instead of panning the canvas. A container with no scroll range still pans. Ctrl/Meta zoom, the hand tool, and already-cancelled or non-cancelable wheels stay unchanged.', 'zh-CN': '真实嵌套滚动口，以及命中标本内的开放 Shadow DOM 滚动口，改为消费滚轮。没有滚动范围的容器仍平移画布。Ctrl/Meta 缩放、抓手，以及已取消或不可取消的滚轮保持原行为。' },
+      ],
+    },
+  },
+  {
     version: '0.31.1', date: '2026-12-22',
     summary: { en: 'Divider-free quiet modals, uniform grouped rows, and zero-shift custom accent popover.', 'zh-CN': '弹窗去分隔线、等高柔和分组与零跳动自定义主题色弹层。' },
     changes: {
