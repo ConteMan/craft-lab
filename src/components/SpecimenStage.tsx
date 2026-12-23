@@ -176,6 +176,30 @@ function zoomCanvasAtPoint(camera: CanvasCamera, nextZoom: number, x: number, y:
   return zoomAtPoint(camera, nextZoom, x, y);
 }
 
+function axisScrollport(element: HTMLElement, axis: 'x' | 'y') {
+  const style = getComputedStyle(element);
+  const overflow = axis === 'x' ? style.overflowX : style.overflowY;
+  if (overflow !== 'auto' && overflow !== 'scroll' && overflow !== 'overlay') return false;
+  return axis === 'x' ? element.scrollWidth > element.clientWidth : element.scrollHeight > element.clientHeight;
+}
+
+// The specimen frame used to be the only scrollport the canvas would yield to.
+// Nested overflow (changelog body, drawers) must keep the wheel, including at
+// the scroll edge, so the browser can chain or honor overscroll-behavior.
+function specimenContentOwnsWheel(target: Element, deltaX: number, deltaY: number) {
+  const root = target.closest<HTMLElement>('[data-specimen-content]');
+  if (!root) return false;
+  if (root.classList.contains('overflow-auto') &&
+      (root.scrollHeight > root.clientHeight || root.scrollWidth > root.clientWidth)) return true;
+  if (deltaX === 0 && deltaY === 0) return false;
+  for (let node: Element | null = target; node && node !== root; node = node.parentElement) {
+    if (!(node instanceof HTMLElement)) continue;
+    if (deltaY !== 0 && axisScrollport(node, 'y')) return true;
+    if (deltaX !== 0 && axisScrollport(node, 'x')) return true;
+  }
+  return false;
+}
+
 function restoreCanvas(study: LoadedStudy, raw: unknown, useLocal = true): StudyCanvasLayout {
   const manifest = study.manifest;
   const document = parseCanvasDocument(raw, manifest);
@@ -1203,12 +1227,11 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
   const handleWheel = useCallback((event: WheelEvent, frame?: HTMLIFrameElement) => {
     const element = viewportRef.current;
     const target = event.target;
+    const hit = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
     if (!element || gesturePointer.current !== null || panStart.current || annotationPinDrag.current ||
-        (target instanceof Element && target.closest('[data-floating-ui], [data-canvas-note] textarea'))) return;
-    if (!event.ctrlKey && !event.metaKey && !handActive && target instanceof Element) {
-      const scrollFrame = target.closest<HTMLElement>('[data-specimen-content].overflow-auto');
-      if (scrollFrame && (scrollFrame.scrollHeight > scrollFrame.clientHeight || scrollFrame.scrollWidth > scrollFrame.clientWidth)) return;
-    }
+        hit?.closest('[data-floating-ui], [data-canvas-note] textarea')) return;
+    if (!event.cancelable || event.defaultPrevented) return;
+    if (!event.ctrlKey && !event.metaKey && !handActive && hit && specimenContentOwnsWheel(hit, event.deltaX, event.deltaY)) return;
     event.preventDefault();
     const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
     if (event.ctrlKey || event.metaKey) {
