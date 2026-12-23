@@ -27,6 +27,45 @@ assert.deepEqual(names(reviewMap).sort(), anchors.sort(), 'Anchor map drift');
 
 const transpile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
+const { specimenOwnsWheel, settleSpecimenWheel, wheelBoxesFromComposedPath } =
+  await import(moduleUrl(transpile(await read('src/lib/wheelOwnership.ts'))));
+const stageSource = await read('src/components/SpecimenStage.tsx');
+assert.match(stageSource, /wheelBoxesFromComposedPath\(event/, 'Stage wheel handling must walk the composed path');
+const wheelBox = (fields) => ({
+  overflowX: 'visible', overflowY: 'visible', clientWidth: 100, clientHeight: 100, scrollWidth: 100, scrollHeight: 100,
+  specimenRoot: false, legacyOverflowAuto: false, ...fields,
+});
+const specimenRoot = wheelBox({
+  specimenRoot: true, legacyOverflowAuto: true, clientWidth: 1000, clientHeight: 640, scrollWidth: 1000, scrollHeight: 640,
+});
+const nestedInner = wheelBox({ overflowX: 'auto', overflowY: 'auto', clientWidth: 300, clientHeight: 140, scrollWidth: 800, scrollHeight: 500 });
+const shadowHost = wheelBox({ clientWidth: 210, clientHeight: 72, scrollWidth: 210, scrollHeight: 72 });
+const shadowPort = wheelBox({ overflowX: 'auto', overflowY: 'auto', clientWidth: 210, clientHeight: 72, scrollWidth: 210, scrollHeight: 520 });
+const nestedWheel = settleSpecimenWheel({
+  path: wheelBoxesFromComposedPath({ composedPath: () => [nestedInner, specimenRoot] }, (node) => node),
+  deltaX: 0, deltaY: 92, scrollTop: 0, scrollMax: 360, cameraX: 300, cameraY: 174,
+});
+assert.deepEqual(nestedWheel, { scrollTop: 92, cameraX: 300, cameraY: 174, prevented: false });
+const shadowNodes = [shadowPort, shadowHost, specimenRoot];
+const shadowWheel = settleSpecimenWheel({
+  path: wheelBoxesFromComposedPath({ target: shadowHost, composedPath: () => shadowNodes }, (node) => node),
+  deltaX: 0, deltaY: 69, scrollTop: 0, scrollMax: 448, cameraX: 300, cameraY: 174,
+});
+assert.deepEqual(shadowWheel, { scrollTop: 69, cameraX: 300, cameraY: 174, prevented: false });
+const retargetedHost = settleSpecimenWheel({
+  path: [shadowHost, specimenRoot], deltaX: 0, deltaY: 69, scrollTop: 0, scrollMax: 448, cameraX: 300, cameraY: 174,
+});
+assert.deepEqual(retargetedHost, { scrollTop: 0, cameraX: 300, cameraY: 105, prevented: true });
+const unscrolledDrawer = wheelBox({ overflowX: 'auto', overflowY: 'auto', clientWidth: 438, clientHeight: 1209, scrollWidth: 438, scrollHeight: 1209 });
+const drawerWheel = settleSpecimenWheel({
+  path: [unscrolledDrawer, specimenRoot], deltaX: 0, deltaY: 146, scrollTop: 0, scrollMax: 0, cameraX: 172.545, cameraY: 88,
+});
+assert.deepEqual(drawerWheel, { scrollTop: 0, cameraX: 172.545, cameraY: -58, prevented: true });
+assert.equal(specimenOwnsWheel([wheelBox({ overflowY: 'hidden', clientHeight: 72, scrollHeight: 520 }), specimenRoot], 0, 69), false);
+assert.equal(specimenOwnsWheel([shadowPort], 0, 69), false);
+assert.equal(specimenOwnsWheel([shadowPort, specimenRoot], 0, 0), false);
+const overflowingRoot = wheelBox({ ...specimenRoot, scrollHeight: 900 });
+assert.equal(specimenOwnsWheel([wheelBox(), overflowingRoot], 52, 0), true);
 const { ACCENT_PRESETS, parseHex, readPreferences, savePreferences, resolveAccentTokens } =
   await import(moduleUrl(transpile(await read('src/lib/preferences.ts'))));
 const preferencesStore = new Map();
@@ -367,7 +406,7 @@ try {
   run(empty, 'init-demo');
   assert.equal(json(empty, 'audit').diagnostics.length, 0);
   assert.deepEqual(json(empty, 'patterns').patterns, []);
-  console.log('Global preferences and accent tokens, page reordering and history, annotation target selection and pin persistence, research flow map, native comparison canvas, public evidence, CLI review and Verify passed.');
+  console.log('Global preferences and accent tokens, page reordering and history, annotation target selection and pin persistence, research flow map, native comparison canvas, public evidence, CLI review, Verify, and specimen wheel ownership passed.');
 } finally {
   await rm(temp, { recursive: true, force: true });
 }
