@@ -177,6 +177,27 @@ function zoomCanvasAtPoint(camera: CanvasCamera, nextZoom: number, x: number, y:
   return zoomAtPoint(camera, nextZoom, x, y);
 }
 
+// The stage listener applies this result and does not decide the wheel again.
+// A scrollport yield returns before preventDefault. Pan and zoom return the next camera.
+export function applySpecimenWheel(
+  event: WheelEvent,
+  path: readonly WheelBox[],
+  handActive: boolean,
+  camera: CanvasCamera,
+  viewportHeight: number,
+  zoomX: number,
+  zoomY: number,
+): CanvasCamera | undefined {
+  if (!event.cancelable || event.defaultPrevented) return;
+  if (!event.ctrlKey && !event.metaKey && !handActive && specimenOwnsWheel(path, event.deltaX, event.deltaY)) return;
+  event.preventDefault();
+  const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewportHeight : 1;
+  if (event.ctrlKey || event.metaKey) {
+    return zoomCanvasAtPoint(camera, camera.zoom * Math.exp(-event.deltaY * factor * 0.006), zoomX, zoomY);
+  }
+  return { ...camera, x: camera.x - event.deltaX * factor, y: camera.y - event.deltaY * factor };
+}
+
 function boxFromElement(element: HTMLElement): WheelBox {
   const style = getComputedStyle(element);
   return {
@@ -1221,24 +1242,18 @@ export function SpecimenStage({ study, update, onBack, backLabel, docHref, canva
     const hit = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
     if (!element || gesturePointer.current !== null || panStart.current || annotationPinDrag.current ||
         hit?.closest('[data-floating-ui], [data-canvas-note] textarea')) return;
-    if (!event.cancelable || event.defaultPrevented) return;
     // Outside an open shadow tree, event.target is the host. composedPath still
     // lists the inner scrollport. Stop at the hit specimen root so a port
     // outside that root cannot claim the wheel.
     const path = wheelBoxesFromComposedPath(event, (node) => node instanceof HTMLElement ? boxFromElement(node) : null);
-    if (!event.ctrlKey && !event.metaKey && !handActive && specimenOwnsWheel(path, event.deltaX, event.deltaY)) return;
-    event.preventDefault();
-    const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
-    if (event.ctrlKey || event.metaKey) {
-      const rect = element.getBoundingClientRect();
-      const frameRect = frame?.getBoundingClientRect();
-      const frameScale = frame && frameRect ? frameRect.width / frame.clientWidth : 1;
-      const x = (frameRect?.left ?? 0) + event.clientX * frameScale - rect.left;
-      const y = (frameRect?.top ?? 0) + event.clientY * frameScale - rect.top;
-      updateCamera((current) => zoomCanvasAtPoint(current, current.zoom * Math.exp(-event.deltaY * factor * 0.006), x, y));
-    } else {
-      updateCamera((current) => ({ ...current, x: current.x - event.deltaX * factor, y: current.y - event.deltaY * factor }));
-    }
+    const rect = element.getBoundingClientRect();
+    const frameRect = frame?.getBoundingClientRect();
+    const frameScale = frame && frameRect ? frameRect.width / frame.clientWidth : 1;
+    const x = (frameRect?.left ?? 0) + event.clientX * frameScale - rect.left;
+    const y = (frameRect?.top ?? 0) + event.clientY * frameScale - rect.top;
+    const active = layoutRef.current.pages.find((entry) => entry.id === layoutRef.current.activePageId);
+    const next = applySpecimenWheel(event, path, handActive, active?.camera ?? initialCamera, element.clientHeight, x, y);
+    if (next) updateCamera(() => next);
   }, [handActive, updateCamera]);
 
   useEffect(() => {

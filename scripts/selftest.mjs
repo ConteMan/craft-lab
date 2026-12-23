@@ -27,10 +27,25 @@ assert.deepEqual(names(reviewMap).sort(), anchors.sort(), 'Anchor map drift');
 
 const transpile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
-const { specimenOwnsWheel, settleSpecimenWheel, wheelBoxesFromComposedPath } =
-  await import(moduleUrl(transpile(await read('src/lib/wheelOwnership.ts'))));
+const wheelUrl = moduleUrl(transpile(await read('src/lib/wheelOwnership.ts')));
+const wheelLayoutUrl = moduleUrl(transpile(await read('src/lib/canvasLayout.ts')));
+const { specimenOwnsWheel, wheelBoxesFromComposedPath } = await import(wheelUrl);
+const { zoomAtPoint } = await import(wheelLayoutUrl);
+function stageFunctions(source, names) {
+  const file = ts.createSourceFile('SpecimenStage.tsx', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX);
+  const found = new Map();
+  const visit = (node) => {
+    if (ts.isFunctionDeclaration(node) && node.name && names.includes(node.name.text)) found.set(node.name.text, node.getText(file));
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  for (const name of names) assert.ok(found.has(name), `stage wheel path missing ${name}`);
+  return names.map((name) => found.get(name)).join('\n');
+}
 const stageSource = await read('src/components/SpecimenStage.tsx');
-assert.match(stageSource, /wheelBoxesFromComposedPath\(event/, 'Stage wheel handling must walk the composed path');
+const { applySpecimenWheel } = await import(moduleUrl(transpile(
+  `import { specimenOwnsWheel } from ${JSON.stringify(wheelUrl)};\nimport { MIN_ZOOM, zoomAtPoint } from ${JSON.stringify(wheelLayoutUrl)};\n${stageFunctions(stageSource, ['zoomCanvasAtPoint', 'applySpecimenWheel'])}\n`,
+)));
 const wheelBox = (fields) => ({
   overflowX: 'visible', overflowY: 'visible', clientWidth: 100, clientHeight: 100, scrollWidth: 100, scrollHeight: 100,
   specimenRoot: false, legacyOverflowAuto: false, ...fields,
@@ -41,26 +56,43 @@ const specimenRoot = wheelBox({
 const nestedInner = wheelBox({ overflowX: 'auto', overflowY: 'auto', clientWidth: 300, clientHeight: 140, scrollWidth: 800, scrollHeight: 500 });
 const shadowHost = wheelBox({ clientWidth: 210, clientHeight: 72, scrollWidth: 210, scrollHeight: 72 });
 const shadowPort = wheelBox({ overflowX: 'auto', overflowY: 'auto', clientWidth: 210, clientHeight: 72, scrollWidth: 210, scrollHeight: 520 });
-const nestedWheel = settleSpecimenWheel({
-  path: wheelBoxesFromComposedPath({ composedPath: () => [nestedInner, specimenRoot] }, (node) => node),
-  deltaX: 0, deltaY: 92, scrollTop: 0, scrollMax: 360, cameraX: 300, cameraY: 174,
-});
-assert.deepEqual(nestedWheel, { scrollTop: 92, cameraX: 300, cameraY: 174, prevented: false });
-const shadowNodes = [shadowPort, shadowHost, specimenRoot];
-const shadowWheel = settleSpecimenWheel({
-  path: wheelBoxesFromComposedPath({ target: shadowHost, composedPath: () => shadowNodes }, (node) => node),
-  deltaX: 0, deltaY: 69, scrollTop: 0, scrollMax: 448, cameraX: 300, cameraY: 174,
-});
-assert.deepEqual(shadowWheel, { scrollTop: 69, cameraX: 300, cameraY: 174, prevented: false });
-const retargetedHost = settleSpecimenWheel({
-  path: [shadowHost, specimenRoot], deltaX: 0, deltaY: 69, scrollTop: 0, scrollMax: 448, cameraX: 300, cameraY: 174,
-});
-assert.deepEqual(retargetedHost, { scrollTop: 0, cameraX: 300, cameraY: 105, prevented: true });
+const wheelCamera = { x: 300, y: 174, zoom: 1 };
+const trackedWheel = (deltaX, deltaY, fields = {}) => {
+  const prevented = [];
+  const event = {
+    ctrlKey: false, metaKey: false, deltaX, deltaY, deltaMode: 0, cancelable: true, defaultPrevented: false,
+    preventDefault() { prevented.push(true); },
+    ...fields,
+  };
+  return { event, prevented };
+};
+const shadowPath = wheelBoxesFromComposedPath({ composedPath: () => [shadowPort, shadowHost, specimenRoot] }, (node) => node);
+const shadow = trackedWheel(0, 69);
+assert.equal(applySpecimenWheel(shadow.event, shadowPath, false, wheelCamera, 1000, 0, 0), undefined);
+assert.deepEqual(shadow.prevented, []);
+const nested = trackedWheel(0, 92);
+const nestedPath = wheelBoxesFromComposedPath({ composedPath: () => [nestedInner, specimenRoot] }, (node) => node);
+assert.equal(applySpecimenWheel(nested.event, nestedPath, false, wheelCamera, 1000, 0, 0), undefined);
+assert.deepEqual(nested.prevented, []);
+const hostOnly = trackedWheel(0, 69);
+assert.deepEqual(applySpecimenWheel(hostOnly.event, [shadowHost, specimenRoot], false, wheelCamera, 1000, 0, 0), { x: 300, y: 105, zoom: 1 });
+assert.deepEqual(hostOnly.prevented, [true]);
+const drawer = trackedWheel(0, 146);
 const unscrolledDrawer = wheelBox({ overflowX: 'auto', overflowY: 'auto', clientWidth: 438, clientHeight: 1209, scrollWidth: 438, scrollHeight: 1209 });
-const drawerWheel = settleSpecimenWheel({
-  path: [unscrolledDrawer, specimenRoot], deltaX: 0, deltaY: 146, scrollTop: 0, scrollMax: 0, cameraX: 172.545, cameraY: 88,
-});
-assert.deepEqual(drawerWheel, { scrollTop: 0, cameraX: 172.545, cameraY: -58, prevented: true });
+assert.deepEqual(applySpecimenWheel(drawer.event, [unscrolledDrawer, specimenRoot], false, { x: 172.545, y: 88, zoom: 1 }, 1000, 0, 0), { x: 172.545, y: -58, zoom: 1 });
+assert.deepEqual(drawer.prevented, [true]);
+const handed = trackedWheel(0, 69);
+assert.deepEqual(applySpecimenWheel(handed.event, shadowPath, true, wheelCamera, 1000, 0, 0), { x: 300, y: 105, zoom: 1 });
+assert.deepEqual(handed.prevented, [true]);
+const zoomed = trackedWheel(0, -24, { ctrlKey: true });
+assert.deepEqual(applySpecimenWheel(zoomed.event, shadowPath, false, wheelCamera, 1000, 12, 20), zoomAtPoint(wheelCamera, wheelCamera.zoom * Math.exp(-zoomed.event.deltaY * 1 * 0.006), 12, 20));
+assert.deepEqual(zoomed.prevented, [true]);
+const handled = trackedWheel(0, 85, { defaultPrevented: true });
+assert.equal(applySpecimenWheel(handled.event, shadowPath, false, wheelCamera, 1000, 0, 0), undefined);
+assert.deepEqual(handled.prevented, []);
+const synthetic = trackedWheel(0, 87, { cancelable: false });
+assert.equal(applySpecimenWheel(synthetic.event, [wheelBox(), specimenRoot], false, wheelCamera, 1000, 0, 0), undefined);
+assert.deepEqual(synthetic.prevented, []);
 assert.equal(specimenOwnsWheel([wheelBox({ overflowY: 'hidden', clientHeight: 72, scrollHeight: 520 }), specimenRoot], 0, 69), false);
 assert.equal(specimenOwnsWheel([shadowPort], 0, 69), false);
 assert.equal(specimenOwnsWheel([shadowPort, specimenRoot], 0, 0), false);
@@ -406,7 +438,7 @@ try {
   run(empty, 'init-demo');
   assert.equal(json(empty, 'audit').diagnostics.length, 0);
   assert.deepEqual(json(empty, 'patterns').patterns, []);
-  console.log('Global preferences and accent tokens, page reordering and history, annotation target selection and pin persistence, research flow map, native comparison canvas, public evidence, CLI review, Verify, and specimen wheel ownership passed.');
+  console.log('Global preferences and accent tokens, page reordering and history, annotation target selection and pin persistence, research flow map, native comparison canvas, public evidence, CLI review, Verify, and stage wheel disposition passed.');
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

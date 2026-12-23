@@ -9,13 +9,6 @@ export interface WheelBox {
   legacyOverflowAuto: boolean;
 }
 
-export interface WheelSettlement {
-  scrollTop: number;
-  cameraX: number;
-  cameraY: number;
-  prevented: boolean;
-}
-
 const scrollableOverflow = new Set(['auto', 'scroll', 'overlay']);
 
 function scrollsOn(box: WheelBox, axis: 'x' | 'y') {
@@ -36,32 +29,6 @@ export function specimenOwnsWheel(path: readonly WheelBox[], deltaX: number, del
     if ((deltaY !== 0 && scrollsOn(node, 'y')) || (deltaX !== 0 && scrollsOn(node, 'x'))) return true;
   }
   return false;
-}
-
-/**
- * Stage decision for one wheel. A claimed port keeps its remaining range and
- * does not move the camera. Ancestor scroll chaining stays with the browser.
- */
-export function settleSpecimenWheel(input: {
-  path: readonly WheelBox[];
-  deltaX: number;
-  deltaY: number;
-  scrollTop: number;
-  scrollMax: number;
-  cameraX: number;
-  cameraY: number;
-}): WheelSettlement {
-  if (specimenOwnsWheel(input.path, input.deltaX, input.deltaY)) {
-    const room = Math.max(0, input.scrollMax - input.scrollTop);
-    const applied = input.deltaY > 0 ? Math.min(input.deltaY, room) : Math.max(input.deltaY, -input.scrollTop);
-    return { scrollTop: input.scrollTop + applied, cameraX: input.cameraX, cameraY: input.cameraY, prevented: false };
-  }
-  return {
-    scrollTop: input.scrollTop,
-    cameraX: input.cameraX - input.deltaX,
-    cameraY: input.cameraY - input.deltaY,
-    prevented: true,
-  };
 }
 
 /** Read the open-shadow composed path and stop at the hit specimen root. */
